@@ -98,3 +98,12 @@ textarea.io{height:96px;font-family:ui-monospace,Menlo,monospace;font-size:11px;
 .rbadge.L{background:linear-gradient(180deg,#ff9fcf,#e0488f)}
 .rbadge.M{background:linear-gradient(180deg,#ff7a5a,#c01a10);box-shadow:inset 0 -1px 0 rgba(0,0,0,.25),0 0 7px rgba(255,70,40,.75);animation:flick 1.4s ease-in-out infinite}
 @keyframes flick{50%{filter:brightness(1.35)}}
+
+/* 字型：簡體專用：切到簡體（html lang="zh-Hans"，由 i18n.js 切換）時，改用簡體字型清單。
+   原本的清單是繁體字型排在前面（例如微軟正黑體），簡體字會被它畫、缺的字再跳去別的字型，所以字體不統一。
+   繁體模式完全不受影響。 */
+html[lang="zh-Hans"] body,
+html[lang="zh-Hans"] button,
+html[lang="zh-Hans"] input,
+html[lang="zh-Hans"] select,
+html[lang="zh-Hans"] textarea:not(.io){font-family:-apple-system,"PingFang SC","HarmonyOS Sans SC","Noto Sans SC","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei","WenQuanYi Micro Hei",sans-serif}
