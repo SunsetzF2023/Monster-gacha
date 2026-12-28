@@ -8,7 +8,7 @@ function refreshLite(){
   const tp = totalPacks(); $("nav-n").textContent = tp;
   const ck = (S.packs[S.sel] || 0) > 0 ? S.sel : (ownedKeys()[0] || "basic"), pk = $("nav-pk");
   if(pk.dataset.k !== ck){ pk.dataset.k = ck; pk.innerHTML = ""; pk.appendChild(packEl(ck, 36)); }
-  $("nav-open").classList.toggle("empty", !tp); $("s-opened").textContent = S.opened;
+  $("nav-open").classList.toggle("nopack", !tp); $("s-opened").textContent = S.opened;
   mkTick(); const bm = $("b-mkt"), n = S.mk.stock + shelf().items.filter(x => !x.got).length; bm.textContent = n; bm.classList.toggle("on", n > 0);
   const rd = daily().list.filter(taskReady).length; $("b-daily").textContent = rd; $("b-daily").classList.toggle("on", rd > 0);
   const own = ownedSpecies(), ownE = ownedEntries(), gr = GROUPS.filter(g => !S.claimedG.includes(g.id) && groupDone(g, own, ownE)).length;
