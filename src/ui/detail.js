@@ -22,6 +22,7 @@ function showDetail(card, o = {}){
       <div class="wish"><small>此刻的心聲</small><p>「${esc(I.quote)}」</p></div>
       <div class="radar" id="dt-radar"></div>
       <div class="trs"><small>特性</small><div class="tgrid" id="dt-tr"></div></div>
+      <div class="trs"><small>戰鬥技能</small><div class="skl" id="dt-sk"></div></div>
       ${card.from ? `<div class="from">🎁 來自 ${esc(card.from)} 的禮物</div>` : ""}
     </div></div></div>
   ${o.fate ? `<div class="dacts"><button class="pbtn gold" type="button" id="dt-fs">分享命運</button><button class="obtn" type="button" id="dt-fa">換個名字</button></div>`
@@ -30,6 +31,8 @@ function showDetail(card, o = {}){
   const art = $("dt-art"); art.appendChild(scene(card));
   art.insertAdjacentHTML("beforeend", `<span class="no">NO. ${card.no}</span>` + (rIdx(e.r) >= 2 ? '<i class="holo"></i>' : ""));
   radar($("dt-radar"), I.st, card);
+  /* 戰鬥技能：普攻、物種技、形態技、必殺（說明由效果自動產生） */
+  $("dt-sk").innerHTML = skillsOf(card).map(k => `<div class="sk${k.ult ? " ult" : ""}"><div class="sn"><b>${esc(k.n)}</b><span>${k.basic ? "不限次數" : k.ult ? "必殺 · 1 次" : "可用 " + k.uses + " 次"}</span></div><p>${esc(skillDesc(k))}</p></div>`).join("");
   const tr = $("dt-tr"); I.traits.slice(0, 3).forEach(t => tr.appendChild(traitChip(t)));
   if(I.traits.length > 3){ const b = document.createElement("button"); b.type = "button"; b.className = "tchip more"; b.innerHTML = `查看更多 <i>${I.traits.length}</i>`; b.addEventListener("click", () => traitsSheet(card)); tr.appendChild(b); }
   dt.classList.add("on"); dt.scrollTop = 0;

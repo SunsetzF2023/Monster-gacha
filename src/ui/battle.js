@@ -1,17 +1,13 @@
 /* =========================================================
    放置對決（異步對戰）
    ・配將：選 3 張卡組成「防守隊」。登入雲端後，好友挑戰你時打的就是這支隊伍，你不用在線
-   ・好友挑戰：自動對打，播放戰鬥過程，贏了拿獎勵
+   ・好友挑戰：雙方輪流用技能對打，播放戰鬥過程，贏了拿獎勵
    ・怪物塔：單機 50 層，首次通關有獎勵
-   數值來源：每張卡自己的六項屬性 + 天賦（天賦越好，整體越強）
+   數值來源：每張卡自己的六項屬性 + 天賦；技能依外形、形態、天賦決定（見 data/skills.js）
    ========================================================= */
 
 /* ---------- 規則 ---------- */
-const BT_MAX_ROUNDS = 30;      // 超過這個回合數就比剩餘血量
-const BT_SKILL_EVERY = 3;      // 每出手 3 次，第 3 次是必殺技
 const BT_TOWER_MAX = 50;
-const BT_STYLE = { atk:{ n:"力", c:"#e0533c" }, spd:{ n:"敏", c:"#3fae6a" }, mag:{ n:"智", c:"#9a5ce6" } };
-const BT_BEATS = { atk:"spd", spd:"mag", mag:"atk" };      // 力克敏、敏克智、智克力（傷害 ×1.2，被克 ×0.85）
 const BT_DAILY_REWARD = 5;     // 每天前幾場有獎勵
 /* 怪物塔：每層的敵人強度。f 是層數 */
 const btScale = f => .8 + f * .006;      // 第 1 層 ×0.8，第 50 層 ×1.1
@@ -24,75 +20,7 @@ function btFloorReward(f){
   return { basic:1 };
 }
 
-/* ---------- 戰鬥單位 ---------- */
-function btStyle(st){ const a = st[1], s = st[5], m = st[3]; return a >= s && a >= m ? "atk" : s >= m ? "spd" : "mag"; }
-function btUnit(card, side, i, scale){
-  const I = info(card), e = ce(card), names = new Set(I.traits.map(t => TRAITS[t.t][0]));
-  const mult = (1 + I.talent / 255 * .35) * (scale || 1), g = names.has("創世") ? 1.1 : 1, st = I.st.map(v => v * g);
-  const hp = Math.round((120 + st[0] * 2.5) * mult);
-  return { id:side + i, side, i, card, e, name:entryName(e), r:e.r, style:btStyle(st), hp, max:hp,
-    atk:st[1] * mult, def:st[2], mag:st[3] * mult, luck:st[4], spd:st[5], n:names,
-    acts:0, alive:true, stun:0, poison:[], revived:false, hidden:names.has("隱身"), pw:I.pw };
-}
-
-/* ---------- 模擬一場戰鬥（同樣的隊伍 + 同樣的 seed，結果永遠一樣） ---------- */
-function btSimulate(cardsA, cardsB, seed, opt = {}){
-  const R = rng((seed >>> 0) || 1), A = cardsA.map((c, i) => btUnit(c, "A", i, opt.scaleA)), B = cardsB.map((c, i) => btUnit(c, "B", i, opt.scaleB));
-  const all = [...A, ...B], ev = [], alive = s => all.filter(u => u.alive && u.side === s);
-  [A, B].forEach(side => { if(side.some(u => u.n.has("群體指揮"))) side.forEach(u => { u.atk *= 1.08; u.mag *= 1.08; }); });   // 光環
-  const init = all.map(u => ({ id:u.id, side:u.side, name:u.name, e:u.e, r:u.r, style:u.style, hp:u.hp, max:u.max, pw:u.pw }));
-
-  function kill(t){
-    if(t.n.has("不死") && !t.revived){ t.revived = true; t.hp = Math.round(t.max * .35); ev.push({ k:"revive", t:t.id, hp:t.hp }); }
-    else { t.alive = false; ev.push({ k:"dead", t:t.id }); }
-  }
-  function hit(u, t, raw, skill){
-    const dodgeP = t.hidden ? 1 : Math.min(.45, t.luck / 1200 + (t.n.has("瞬移") ? .15 : 0) + (t.n.has("飛行") ? .08 : 0));
-    t.hidden = false;
-    if(R() < dodgeP){ ev.push({ k:"hit", u:u.id, t:t.id, dodge:1, skill }); return; }
-    const crit = R() < Math.min(.45, .05 + u.luck / 700 + (u.n.has("億中無一") ? .15 : 0)), adv = BT_BEATS[u.style] === t.style ? 1 : BT_BEATS[t.style] === u.style ? -1 : 0;
-    let d = raw * (adv > 0 ? 1.2 : adv < 0 ? .85 : 1) * (crit ? 1.6 : 1) * (t.n.has("鋼鐵皮膚") ? .85 : 1) * (.92 + R() * .16);
-    d = Math.max(1, Math.round(d)); t.hp = Math.max(0, t.hp - d);
-    ev.push({ k:"hit", u:u.id, t:t.id, d, crit, skill, adv, hp:t.hp });
-    if(u.n.has("吸血")){ const h = Math.round(d * .2); u.hp = Math.min(u.max, u.hp + h); ev.push({ k:"heal", t:u.id, h, hp:u.hp }); }
-    if(t.hp > 0){
-      if(u.n.has("冰凍吐息") && R() < .25) t.stun = 1;
-      if(u.n.has("劇毒")) t.poison.push({ left:3, d:Math.max(1, Math.round(t.max * .04)) });
-    } else kill(t);
-  }
-  function act(u){
-    const foes = alive(u.side === "A" ? "B" : "A"); if(!foes.length) return;
-    const skill = ++u.acts % BT_SKILL_EVERY === 0, rage = u.n.has("狂暴") && u.hp < u.max * .5 ? 1.3 : 1;
-    if(skill){
-      const base = (u.mag * 1.6 + u.atk * .6) * rage * (u.n.has("元素操控") ? 1.25 : 1) * (u.n.has("噴火") ? 1.2 : 1);
-      const ts = u.n.has("天災") ? foes : [foes.slice().sort((a, b) => a.hp / a.max - b.hp / b.max)[0]];
-      ev.push({ k:"skill", u:u.id });
-      ts.forEach(t => { if(t.alive) hit(u, t, base * (100 / (100 + t.def * .35)) * (ts.length > 1 ? .6 : 1), 1); });
-    } else {
-      const t = foes[0]; hit(u, t, u.atk * rage * (100 / (100 + t.def * .7)), 0);
-    }
-  }
-
-  let round = 0;
-  while(round < BT_MAX_ROUNDS && alive("A").length && alive("B").length){
-    round++; ev.push({ k:"round", n:round });
-    const order = all.filter(u => u.alive).sort((x, y) => (y.n.has("時間感知") - x.n.has("時間感知")) || (y.spd + R() * 6) - (x.spd + R() * 6));
-    for(const u of order){
-      if(!u.alive) continue; if(!alive("A").length || !alive("B").length) break;
-      if(u.stun > 0){ u.stun--; ev.push({ k:"skip", u:u.id }); continue; }
-      act(u);
-    }
-    all.forEach(u => {   // 回合結束：中毒、再生
-      if(!u.alive) return;
-      u.poison = u.poison.filter(p => p.left-- > 0);
-      u.poison.forEach(p => { if(u.alive){ u.hp = Math.max(0, u.hp - p.d); ev.push({ k:"dot", t:u.id, d:p.d, hp:u.hp }); if(u.hp <= 0) kill(u); } });
-      if(u.alive && u.n.has("再生") && u.hp < u.max){ const h = Math.round(u.max * .06); u.hp = Math.min(u.max, u.hp + h); ev.push({ k:"heal", t:u.id, h, hp:u.hp }); }
-    });
-  }
-  const a = alive("A"), b = alive("B"), left = s => all.filter(u => u.side === s).reduce((x, u) => x + (u.alive ? u.hp : 0), 0) / all.filter(u => u.side === s).reduce((x, u) => x + u.max, 0);
-  const win = a.length && !b.length ? "A" : b.length && !a.length ? "B" : left("A") > left("B") ? "A" : "B";   // 平手算守方贏
-  return { win, ev, init, rounds:round, left:{ A:left("A"), B:left("B") } };
-}
+/* 戰鬥引擎（技能、出手順序、傷害計算）在 src/core/battle-engine.js */
 
 /* ---------- 隊伍 ---------- */
 function teamCards(){ return (S.team || []).map(u => S.cards.find(c => c.u === u)).filter(Boolean); }
@@ -277,7 +205,12 @@ async function btFight(o){
   for(const e of res.ev){
     if(!alive()) return;
     if(e.k === "round"){ $("bt-round").textContent = `第 ${e.n} 回合`; $("bt-line").textContent = ""; await btWait(280); }
-    else if(e.k === "skill"){ const el = btEl(e.u); if(el){ el.classList.add("glow"); setTimeout(() => el.classList.remove("glow"), 600 / BT.speed); } $("bt-line").textContent = `${res.init.find(x => x.id === e.u).name} 發動必殺！`; SFX.charge(2); await btWait(420); }
+    else if(e.k === "use"){
+      const el = btEl(e.u), who = res.init.find(x => x.id === e.u);
+      if(el && !e.basic){ el.classList.add("glow"); setTimeout(() => el.classList.remove("glow"), 600 / BT.speed); }
+      $("bt-line").innerHTML = e.basic ? `${esc(who.name)} 發動攻擊` : `${esc(who.name)} 使用${e.ult ? "必殺" : ""}【${esc(e.n)}】${e.left > 0 ? `<small>（剩 ${e.left} 次）</small>` : ""}`;
+      if(e.ult){ SFX.charge(3); await btWait(520); } else if(!e.basic){ SFX.charge(1); await btWait(340); } else await btWait(120);
+    }
     else if(e.k === "hit"){
       const a = btEl(e.u), t = btEl(e.t), dir = res.init.find(x => x.id === e.u).side === "A" ? -1 : 1;
       if(a && !BT.skip) a.animate([{ transform:"translateY(0)" }, { transform:`translateY(${dir * 34}px)` }, { transform:"translateY(0)" }], { duration:300 / BT.speed, easing:"ease-out" });
@@ -285,13 +218,16 @@ async function btFight(o){
       if(e.dodge){ btFloat(e.t, "閃避", "dodge"); SFX.tap(); }
       else {
         if(t && !BT.skip) t.animate([{ transform:"translateX(0)" }, { transform:"translateX(-7px)" }, { transform:"translateX(7px)" }, { transform:"translateX(0)" }], { duration:240 / BT.speed });
-        btFloat(e.t, (e.crit ? "暴擊 " : "") + "-" + e.d, (e.crit ? "crit " : "") + (e.skill ? "skill " : "") + (e.adv > 0 ? "adv" : e.adv < 0 ? "weak" : "")); btSetHp(e.t, e.hp); e.crit ? SFX.crit() : SFX.hit();
+        if(e.ab) btFloat(e.t, "擋 " + e.ab, "shield"); if(e.d > 0 || !e.ab) btFloat(e.t, (e.crit ? "暴擊 " : "") + "-" + e.d, (e.crit ? "crit " : "") + (e.skill ? "skill " : "") + (e.adv > 0 ? "adv" : e.adv < 0 ? "weak" : "")); btSetHp(e.t, e.hp); e.crit ? SFX.crit() : SFX.hit();
       }
       await btWait(300);
     }
     else if(e.k === "heal"){ btFloat(e.t, "+" + e.h, "heal"); btSetHp(e.t, e.hp); await btWait(260); }
-    else if(e.k === "dot"){ btFloat(e.t, "-" + e.d, "dot"); btSetHp(e.t, e.hp); await btWait(200); }
-    else if(e.k === "skip"){ btFloat(e.u, "凍結", "dodge"); await btWait(260); }
+    else if(e.k === "dot"){ btFloat(e.t, (e.s === "burn" ? "灼燒 " : e.s === "poison" ? "中毒 " : "") + "-" + e.d, "dot"); btSetHp(e.t, e.hp); await btWait(220); }
+    else if(e.k === "shield"){ btFloat(e.t, "護盾 +" + e.v, "shield"); await btWait(260); }
+    else if(e.k === "buff"){ btFloat(e.t, e.s === "dodge" ? "迴避" : BT_STAT_NAME[e.s] + (e.up ? "↑" : "↓"), e.up ? "heal" : "weak"); await btWait(200); }
+    else if(e.k === "status"){ btFloat(e.t, e.s === "stun" ? "暈眩" : e.s === "burn" ? "灼燒" : "中毒", e.s === "stun" ? "dodge" : "dot"); await btWait(220); }
+    else if(e.k === "skip"){ btFloat(e.u, "無法行動", "dodge"); await btWait(260); }
     else if(e.k === "revive"){ btFloat(e.t, "不死！", "heal"); btSetHp(e.t, e.hp); btEl(e.t)?.classList.remove("dead"); await btWait(500); }
     else if(e.k === "dead"){ btEl(e.t)?.classList.add("dead"); await btWait(420); }
   }
