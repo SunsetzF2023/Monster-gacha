@@ -13,6 +13,7 @@ if(darkMQ && darkMQ.addEventListener) darkMQ.addEventListener("change", applyThe
 
 function showSettings(){
   openSheet(sheetHd("設定") + `
+    <div class="setrow"><div><b>語言</b><small>介面顯示文字</small></div><div class="seg" id="st-lang" translate="no">${I18N.langs.map(l => `<button type="button" data-v="${l.id}" class="${S.lang === l.id ? "on" : ""}">${l.name}</button>`).join("")}</div></div>
     <div class="setrow"><div><b>外觀</b><small>夜間模式</small></div><div class="seg" id="st-th">${Object.keys(THEME_TXT).map(k => `<button type="button" data-v="${k}" class="${S.theme === k ? "on" : ""}">${THEME_TXT[k]}</button>`).join("")}</div></div>
     <div class="setrow"><div><b>音效</b><small>開包、翻牌與稀有度音效</small></div><button type="button" class="sw${S.sound ? " on" : ""}" id="st-snd" aria-label="音效"></button></div>
     <div class="setrow"><div><b>震動</b><small>開出 SSR / UR 時震動（Android）</small></div><button type="button" class="sw${S.vib ? " on" : ""}" id="st-vib" aria-label="震動"></button></div>
@@ -20,6 +21,7 @@ function showSettings(){
     <div class="setrow"><div><b>雲端連線檢查</b><small>檢查伺服器設定是否正確</small></div><button type="button" class="obtn" id="st-dg">檢查</button></div>
     <div class="setrow"><div><b>本機存檔</b><small>匯出、匯入或清除</small></div><button type="button" class="obtn" id="st-save">管理</button></div>
     <p class="muted" style="margin-top:12px;text-align:center">萬怪之一 · v6 · 圖鑑 ${ENTRIES.length} 格</p>`);
+  $("st-lang").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { S.lang = b.dataset.v; save(); I18N.setLang(S.lang); SFX.tap(); showSettings(); }));
   $("st-th").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { S.theme = b.dataset.v; save(); applyTheme(); SFX.tap(); showSettings(); }));
   $("st-snd").addEventListener("click", () => { S.sound = !S.sound; save(); refreshLite(); if(S.sound){ SFX.init(); SFX.coin(); } showSettings(); });
   $("st-vib").addEventListener("click", () => { S.vib = !S.vib; save(); vib(40); showSettings(); });
@@ -50,8 +52,8 @@ function showSave(){
     <div class="acts"><button class="obtn" type="button" id="ic">複製</button><button class="pbtn gold" type="button" id="ii">匯入</button></div>
     <div class="acts"><button class="obtn" type="button" id="ir" style="color:#c0392b">清除全部存檔</button></div>`);
   $("ic").addEventListener("click", () => copyText($("io").value));
-  $("ii").addEventListener("click", () => { try{ const s = b64d($("io").value); if(!Array.isArray(s.cards)) throw 0; S = migrate(Object.assign(fresh(), s)); INFO.clear(); if(Cloud.loggedIn && Cloud.sess){ /* 帳號的 UID 不變 */ } save(); closeSheet(); applyTheme(); refresh(); toast("匯入成功"); }catch(e){ toast("存檔格式不正確"); } });
-  $("ir").addEventListener("click", () => { if(confirm("確定清除全部存檔？") && confirm("真的確定？無法復原")){ S = fresh(); save(); closeSheet(); applyTheme(); refresh(); toast("已重新開始"); } });
+  $("ii").addEventListener("click", () => { try{ const s = b64d($("io").value); if(!Array.isArray(s.cards)) throw 0; S = migrate(Object.assign(fresh(), s)); INFO.clear(); if(s.lang === undefined) S.lang = "zh-Hant"; if(Cloud.loggedIn && Cloud.sess){ /* 帳號的 UID 不變 */ } save(); closeSheet(); applyTheme(); I18N.setLang(S.lang); refresh(); toast("匯入成功"); }catch(e){ toast("存檔格式不正確"); } });
+  $("ir").addEventListener("click", () => { if(confirm("確定清除全部存檔？") && confirm("真的確定？無法復原")){ S = fresh(); save(); closeSheet(); applyTheme(); I18N.setLang(S.lang); refresh(); toast("已重新開始"); } });
 }
 
 $("sd-prof").addEventListener("click", showProfile);

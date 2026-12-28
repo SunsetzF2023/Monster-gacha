@@ -7,7 +7,8 @@ let dView = "all", dSort = "new", dR = new Set(ORDER), dG = "全部", dQ = "", d
 
 function bestOf(list){ return list.reduce((a, c) => info(c).pw > info(a).pw ? c : a); }
 function matchG(m){ return dG === "全部" || (dG === "小動物" ? m.k === "critter" : dG === "頭目" ? m.k === "boss" : m.g === dG); }
-function matchQ(e){ return !dQ || entryName(e).includes(dQ) || e.m.g.includes(dQ) || e.v.label.includes(dQ); }
+/* 搜尋：兩邊都轉成簡體再比，簡體或繁體輸入都搜得到 */
+function matchQ(e){ if(!dQ) return true; const q = I18N.norm(dQ); return I18N.norm(entryName(e)).includes(q) || I18N.norm(e.m.g).includes(q) || I18N.norm(e.v.label).includes(q); }
 
 function renderDex(){
   const own = ownedEntries();

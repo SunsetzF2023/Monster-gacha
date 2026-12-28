@@ -37,6 +37,7 @@ $("nav-open").addEventListener("click", () => { const k = (S.packs[S.sel] || 0) 
 
 /* 啟動 */
 applyTheme();
+I18N.init(S.lang);
 paintTo($("chestc"), { m:{ id:"chest", t:"chest", c:["#7a4b2a","#c58b4b","#ffd54f"] }, v:VI.base });
 setInterval(() => { if(curPg === "mkt" && !$("mask").classList.contains("on")) renderMkt(); else refreshLite(); }, 1000);
 refresh();

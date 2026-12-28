@@ -20,14 +20,14 @@ function fresh(){
     packs:{ basic:10, critter:1, terraria:1, lucky:1, variant:1 }, cards:[], mk:{ stock:3, t:Date.now() }, shelf:null, daily:null,
     friends:[], redeemed:[], sent:0, shared:0, claimedG:[], claimedS:[], fate:[],
     xp:0, lvGift:0, tot:{}, maxPity:0, team:[], tower:0, battle:{ w:0, l:0, streak:0, best:0, hist:[] },
-    sound:true, vib:true, theme:"auto", sel:"basic" };
+    sound:true, vib:true, theme:"auto", lang:I18N.detect(), sel:"basic" };
 }
 function legacyCard(c, i){
   const id = LEGACY_IDS[c.id]; if(!id || !MI[id]) return null;
   return { u:i + 1, m:id, v:"base", sd:c.sd >>> 0, no:String(c.no), f:c.f || 0, t:c.t || Date.now(), from:c.from };
 }
 function load(){
-  try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && Array.isArray(s.cards)) return Object.assign(fresh(), s); }catch(e){}
+  try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && Array.isArray(s.cards)){ const m = Object.assign(fresh(), s); if(s.lang === undefined) m.lang = "zh-Hant"; return m; } }catch(e){}
   const f = fresh();
   for(const old of ["wanguai-v3","wanguai-v2"]){
     try{
@@ -54,6 +54,7 @@ function migrate(s){
   for(const k in RETIRED_PACKS){ if(s.packs && s.packs[k]){ const to = RETIRED_PACKS[k]; s.packs[to] = (s.packs[to] || 0) + s.packs[k]; delete s.packs[k]; } }
   if(s.shelf && s.shelf.items) s.shelf.items = s.shelf.items.filter(x => PACKS[x.k]);
   if(!PACKS[s.sel]) s.sel = "basic";
+  if(s.lang !== "zh-Hans" && s.lang !== "zh-Hant") s.lang = "zh-Hant";   // 舊存檔沒有語言欄位 → 保持繁體
   return s;
 }
 let S = migrate(load());

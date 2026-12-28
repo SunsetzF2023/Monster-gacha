@@ -144,9 +144,10 @@ const Cloud = {
   },
   adopt(row, uid){
     S = migrate(Object.assign(fresh(), row.data)); INFO.clear(); if(uid) S.uid = uid;
+    if(row.data.lang === undefined) S.lang = "zh-Hant";   // 舊的雲端存檔沒有語言欄位 → 保持繁體
     this.lastJson = JSON.stringify(S); localStorage.setItem(KEY, this.lastJson);
     this.meta = { user:this.user, at:row.updated_at, dirty:false }; this.saveMeta();
-    applyTheme(); refresh(); toast("已載入雲端存檔");
+    applyTheme(); I18N.setLang(S.lang); refresh(); toast("已載入雲端存檔");
   },
 
   /* ---------- 好友 ---------- */
