@@ -39,6 +39,7 @@ const SFX = {
     if(r === "UR") [1319,1568,2093].forEach((f, i) => this.t(f, .9, { type:"square", vol:.025, at:.6 + i*.12 }));
   },
   level(){ [392,523,659,784,1047,1319].forEach((f, i) => this.t(f, .22, { type:"square", vol:.045, at:i*.08 })); },
+  melt(){ this.n(.55, { vol:.12, f0:5000, f1:700 }); [1568,2093,2637].forEach((f, i) => this.t(f, .35, { type:"sine", vol:.04, at:.05 + i*.07 })); this.coin(); },
   coin(){ this.t(988, .08, { type:"square", vol:.05 }); this.t(1319, .28, { type:"square", vol:.05, at:.08 }); }
 };
 function vib(p){ if(S.vib && navigator.vibrate) try{ navigator.vibrate(p); }catch(e){} }

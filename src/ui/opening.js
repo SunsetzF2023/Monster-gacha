@@ -64,7 +64,7 @@ function renderOpenBtns(){
   }
   b.innerHTML = left ? `<button class="obtn" type="button" id="o-all">全部翻開</button>`
     : `<button class="pbtn gold" type="button" id="o-done">收下</button>` + (more ? `<button class="pbtn dark" type="button" id="o-again">再開一包（${more}）</button>` : "");
-  $("o-skip").style.display = left ? "" : "none";
+  $("o-skip").style.display = left ? "" : "none"; if(!left) $("o-hint").textContent = "";
   const a = $("o-all"); if(a) a.addEventListener("click", revealAll);
   const d = $("o-done"); if(d) d.addEventListener("click", () => closeOpen());
   const g = $("o-again"); if(g) g.addEventListener("click", () => { const k = OP.key; closeOpen(true); startOpen(k, 1); });

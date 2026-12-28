@@ -61,7 +61,7 @@ function showFurnace(){
     <div class="panel"><div class="goal">可熔煉<span>${list.length} 張</span></div><p class="muted" style="margin:6px 0">${ORDER.filter(r => by[r]).map(r => r + " ×" + by[r]).join(" · ") || "沒有重複的卡"}</p>
     <div class="goal" style="margin-top:8px">可獲得碎片<span style="color:var(--gold);font-size:16px">+${dust}</span></div></div>
     <div class="acts"><button class="pbtn gold" type="button" id="fz" ${list.length ? "" : "disabled"}>一鍵熔煉</button></div>`);
-  $("fz").addEventListener("click", () => { const ids = new Set(list.map(c => c.u)); S.cards = S.cards.filter(c => !ids.has(c.u)); S.dust += dust; S.smelted += list.length; dAdd("smelt", list.length); save(); SFX.coin(); closeSheet(); refresh(); toast(`熔煉 ${list.length} 張，+${dust} 碎片`); });
+  $("fz").addEventListener("click", () => { const r = smeltCards(list); closeSheet(); if(!r.n){ toast("沒有可以熔煉的卡"); return; } SFX.melt(); refresh(); toast(`熔煉 ${r.n} 張，+${r.dust} 碎片`); });
 }
 
 $("d-more").addEventListener("click", () => { dLimit += 40; renderDex(); });

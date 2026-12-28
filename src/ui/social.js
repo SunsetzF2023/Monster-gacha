@@ -183,17 +183,27 @@ function giftChooseCard(f){
   if(!pool.length) $("gc").innerHTML = `<div class="empty">還沒有卡</div>`;
   pool.forEach(c => $("gc").appendChild(cardEl(c, { mini:1, onClick:() => makeGift(c, f) })));
 }
+const GIVING = new Set();
 async function makeGift(card, f){
+  if(GIVING.has(card.u)) return;
+  const live = S.cards.find(c => c.u === card.u);
+  if(!live){ toast("這張卡已經不在了"); return; }
+  card = live;
   const e = ce(card), nm = entryName(e), fn = f.name || defaultName(f.uid);
   if(card.f && !confirm(`「${nm}」是收藏中的卡，確定要送出嗎？`)) return;
   if(!confirm(`把 ${e.r}「${nm}」送給 ${fn}？送出後這張卡會從你的圖鑑移除。`)) return;
   if(f.id && Cloud.loggedIn){
-    try{ await Cloud.sendGift(f.id, card); }catch(err){ toast("送出失敗：" + err.message); return; }
-    S.cards = S.cards.filter(c => c.u !== card.u); S.sent++; save(); $("detail").classList.remove("on"); closeSheet(); refresh();
-    SFX.coin(); toast(`已寄給 ${fn}，對方打開遊戲就會收到 🎁`); return;
+    GIVING.add(card.u);
+    try{ await Cloud.sendGift(f.id, card); }catch(err){ GIVING.delete(card.u); toast("送出失敗：" + err.message); return; }
+    GIVING.delete(card.u);
+    if(!S.cards.some(c => c.u === card.u)) return;      // 等待期間已經被別的操作移走了
+    const rar = ce(card).r; S.cards = S.cards.filter(c => c.u !== card.u); S.sent++; save(); $("detail").classList.remove("on"); closeSheet(); refresh();
+    SFX.coin(); toast(`已寄給 ${fn}，對方打開遊戲就會收到 🎁`);
+    const ids = new Set([card.u]); ids.rars = new Map([[card.u, rar]]); setTimeout(() => vanishCards(ids), 160); return;
   }
   const code = giftCode(card, f.uid), url = BASE() + "#g=" + encodeURIComponent(code.slice(2));
-  S.cards = S.cards.filter(c => c.u !== card.u); S.sent++; save(); $("detail").classList.remove("on"); refresh();
+  const rar0 = ce(card).r; S.cards = S.cards.filter(c => c.u !== card.u); S.sent++; save(); $("detail").classList.remove("on"); refresh();
+  { const ids = new Set([card.u]); ids.rars = new Map([[card.u, rar0]]); setTimeout(() => vanishCards(ids), 160); }
   openSheet(sheetHd("禮物已打包 🎁") + `<p class="muted">把禮物碼或連結傳給 <b>${esc(f.name)}</b>。只有 UID ${esc(f.uid)} 能領取，而且只能領一次。</p><textarea class="io" readonly id="gcode" style="height:64px">${esc(code)}</textarea>
     <div class="acts"><button class="obtn" type="button" id="g-copy">複製禮物碼</button><button class="pbtn gold" type="button" id="g-share">分享連結</button></div>`);
   SFX.coin();

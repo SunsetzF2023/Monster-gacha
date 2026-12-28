@@ -173,3 +173,9 @@ table.rt th{color:var(--sub);font-weight:700}
 .xpchip i{width:9px;height:9px;border-radius:50%;background:var(--xc);box-shadow:0 0 6px var(--xc)}
 .xpchip b{color:var(--xc)}
 @keyframes xpup{0%{transform:translateY(20px) scale(.8);opacity:0}12%{transform:none;opacity:1}75%{opacity:1}100%{transform:translateY(-70px);opacity:0}}
+
+/* ---------- 熔煉：卡片化成光點消失 ---------- */
+.mpt{position:fixed;width:6px;height:6px;border-radius:2px;background:var(--pc);box-shadow:0 0 8px var(--pc);z-index:96;pointer-events:none;animation:mfly 1.2s ease-out forwards}
+@keyframes mfly{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.2) rotate(360deg);opacity:0}}
+.melting{animation:melt .65s ease-in forwards!important;pointer-events:none}
+@keyframes melt{0%{filter:none;transform:none;opacity:1}35%{filter:brightness(2.4) saturate(.2);opacity:.95}100%{filter:brightness(4) blur(7px);transform:scale(.35) translateY(-14px);opacity:0}}

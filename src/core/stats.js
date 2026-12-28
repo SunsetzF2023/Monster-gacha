@@ -92,10 +92,11 @@ function info(card){
   const sex = r() < .5 ? "♂" : "♀", pers = PERS[Math.floor(r() * PERS.length)];
   let size = m.k === "boss" ? ri(r, 300, 4000) : m.k === "critter" ? ri(r, 5, 40) : ri(r, 30, 260);
   if(v.id === "mini") size = Math.max(1, Math.round(size * .3)); if(v.id === "giant") size *= 4;
-  const pool = m.k === "boss" ? BOSSQ : m.k === "critter" ? CRITQ : QUOTES;
-  const quote = m.q && r() < .5 ? m.q : pool[Math.floor(r() * pool.length)];
+  /* 自我介紹與心聲：用獨立的亂數產生，不影響上面的屬性與天賦 */
+  const lc = { r:rng(card.sd ^ 0x7f4a7c15), e, m, v, pers, traits, life, age, size, ti };
+  const quote = makeWish(lc), intro = makeIntro(lc);
 
-  const out = { st, pw, talent, statAvg, traits, life, age, sex, pers, size, quote };
+  const out = { st, pw, talent, statAvg, traits, life, age, sex, pers, size, quote, intro };
   INFO.set(key, out); return out;
 }
 

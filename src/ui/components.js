@@ -13,6 +13,7 @@ const IC = {
 function cardEl(card, o = {}){
   const e = ce(card), m = e.m, sil = o.sil;
   const d = document.createElement("div"); d.className = "mc " + (sil ? "lock" : e.r) + (o.mini ? " mini" : "") + (o.tiny ? " tiny" : "");
+  if(card.u) d.dataset.u = card.u;
   const art = document.createElement("div"); art.className = "art"; art.appendChild(scene(card, sil));
   const fm = e.v.id !== "base" ? `<span class="fm ${e.v.id}">${e.v.label}</span>` : "";
   art.insertAdjacentHTML("beforeend", sil ? `<span class="pill ${e.r}">${e.r}</span>${fm}`
@@ -54,3 +55,37 @@ function wireClose(sh){ sh.querySelectorAll("[data-x]").forEach(b => b.addEventL
 $("mask").addEventListener("click", e => { if(e.target.id === "mask") closeSheet(); });
 
 function toggleFav(card){ card.f = card.f ? 0 : 1; if(card.f) dAdd("fav", 1); SFX.tap(); save(); refreshLite(); }
+
+/* =========================================================
+   熔煉：唯一的入口。只有「現在還在圖鑑裡、沒有收藏」的卡才會被處理並給碎片，
+   所以不管從哪裡、點幾次，同一張卡都只會熔煉一次。
+   ========================================================= */
+function smeltCards(list){
+  const byU = new Map(S.cards.map(c => [c.u, c])), ids = new Set(), rars = new Map(); let dust = 0;
+  list.forEach(c => { const x = byU.get(c.u); if(!x || x.f || ids.has(x.u)) return; ids.add(x.u); rars.set(x.u, ce(x).r); dust += DUST[ce(x).r]; });
+  if(!ids.size) return { n:0, dust:0, ids, rars };
+  S.cards = S.cards.filter(c => !ids.has(c.u)); S.dust += dust; S.smelted += ids.size; dAdd("smelt", ids.size); save();
+  ids.rars = rars; return { n:ids.size, dust, ids, rars };
+}
+
+/* 卡片化成稀有度顏色的光點後消失 */
+const MELT_COLS = ["#ff6b9d","#ffe66b","#7be07b","#5cc8ff","#b07cff","#ffffff"];
+function meltEl(el, rar){
+  const b = el.getBoundingClientRect(), col = RCOL[rar] || "#fff", cols = rar === "UR" ? MELT_COLS : [col, "#ffffff", col, col];
+  const n = Math.min(44, 18 + Math.round(b.width * b.height / 1400));
+  for(let i = 0; i < n; i++){
+    const p = document.createElement("i"); p.className = "mpt"; const a = Math.random() * Math.PI * 2, d = 30 + Math.random() * 90;
+    p.style.cssText = `left:${b.left + Math.random() * b.width}px;top:${b.top + Math.random() * b.height}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d - 50}px;--pc:${cols[i % cols.length]};animation-delay:${Math.random() * .3}s`;
+    document.body.appendChild(p); setTimeout(() => p.remove(), 1700);
+  }
+  el.classList.add("melting");
+  return new Promise(res => setTimeout(() => { el.remove(); res(); }, 700));
+}
+/* 讓翻牌頁、一鍵開包總結頁裡的這些卡消失 */
+async function vanishCards(ids){
+  const jobs = [];
+  document.querySelectorAll(".slot").forEach(s => { if(s._c && ids.has(s._c.u) && !s._gone){ s._gone = 1; jobs.push(meltEl(s, ids.rars ? ids.rars.get(s._c.u) : ce(s._c).r)); } });
+  document.querySelectorAll("#bk-grid .mc[data-u]").forEach(el => { if(ids.has(+el.dataset.u)) jobs.push(meltEl(el, [...el.classList].find(c => ORDER.includes(c)) || "N")); });
+  await Promise.all(jobs);
+  if(typeof OP !== "undefined" && OP && $("open").classList.contains("on") && !OP.fate) renderOpenBtns();
+}

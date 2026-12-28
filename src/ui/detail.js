@@ -2,6 +2,8 @@
    卡片詳情頁：大卡、雷達圖、排名、特性、形態
    ========================================================= */
 function showDetail(card, o = {}){
+  /* 這張卡已經被熔煉或送出了：只能看，不能再操作（防止重複熔煉、重複贈送） */
+  if(!o.ro && !o.fate && card.u && !S.cards.some(c => c.u === card.u)) o = Object.assign({}, o, { ro:1, owner:"這張卡已經不在你的圖鑑裡了" });
   const e = ce(card), m = e.m, v = e.v, I = info(card), dt = $("detail");
   const own = ownedEntries(), got = m.forms.filter(f => own.has(f.key)).length;
   dt.innerHTML = `<div class="dtop"><button class="back" type="button" id="dt-back">← 返回</button>${o.ro ? "" : `<button class="hbtn${card.f ? " on" : ""}" type="button" id="dt-fav" aria-label="收藏">${IC.heart}</button>`}</div>
@@ -16,6 +18,7 @@ function showDetail(card, o = {}){
       <div class="cells"><div><small>抽到時</small><b>${fmtAge(I.age)}</b></div><div><small>還能活</small><b>${fmtLeft(I.life - I.age)}</b></div><div><small>一生壽命</small><b>${fmtAge(I.life)}</b></div></div>
       <div class="lifebar"><i style="width:${I.age / I.life * 100}%;--p:${I.age / I.life * 100}%"></i></div>
       <p class="dmeta" style="margin-top:6px">${esc(m.d)}</p>
+      <div class="wish"><small>自我介紹</small><p>${esc(I.intro)}</p></div>
       <div class="wish"><small>此刻的心聲</small><p>「${esc(I.quote)}」</p></div>
       <div class="radar" id="dt-radar"></div>
       <div class="trs"><small>特性</small><div class="tgrid" id="dt-tr"></div></div>
@@ -37,10 +40,17 @@ function showDetail(card, o = {}){
   const sh = $("dt-share"); if(sh) sh.addEventListener("click", () => shareCard(card));
   const gf = $("dt-gift"); if(gf) gf.addEventListener("click", () => giftPick(card));
   const sm = $("dt-smelt"); if(sm) sm.addEventListener("click", () => {
-    if(card.f){ toast("已收藏的卡不能熔煉"); return; }
+    if(sm.disabled) return;
+    const live = S.cards.find(c => c.u === card.u);
+    if(!live){ toast("這張卡已經不在了"); dt.classList.remove("on"); refresh(); return; }
+    if(live.f){ toast("已收藏的卡不能熔煉"); return; }
     if(!confirm(`熔煉「${entryName(e)}」得到 ${DUST[e.r]} 碎片？`)) return;
-    S.cards = S.cards.filter(c => c.u !== card.u); S.dust += DUST[e.r]; S.smelted++; dAdd("smelt", 1); save(); SFX.coin();
-    dt.classList.remove("on"); refresh(); toast("+" + DUST[e.r] + " 碎片");
+    sm.disabled = true;
+    const r = smeltCards([live]);                       // 只有真的從圖鑑移除了，才會給碎片
+    if(!r.n){ toast("這張卡已經不在了"); return; }
+    SFX.melt(); dt.classList.remove("on"); toast("+" + r.dust + " 碎片");
+    setTimeout(() => vanishCards(r.ids), 160);          // 翻牌頁面裡的那張卡化成光點消失
+    refresh();
   });
   const fs = $("dt-fs"); if(fs) fs.addEventListener("click", () => shareFate(card));
   const fa = $("dt-fa"); if(fa) fa.addEventListener("click", () => { dt.classList.remove("on"); if($("open").classList.contains("on")) closeOpen(true); fateSheet(card.fate.mode, ""); });
