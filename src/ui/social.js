@@ -110,24 +110,49 @@ async function addByUid(uid, name, extra = {}, quiet = false){
   }
   return addFriend({ uid, name, ...extra }) ? "local" : "exists";
 }
+/* 在線狀態：對方開著遊戲時每 45 秒回報一次；100 秒內有回報就算在線 */
+function presence(f){
+  const s = f.seen_ago;
+  if(s === undefined || s === null) return { on:false, text:"" };
+  if(s < 100) return { on:true, text:"在線" };
+  if(s < 3600) return { on:false, text:`${Math.max(1, Math.round(s / 60))} 分鐘前在線` };
+  if(s < 86400) return { on:false, text:`${Math.round(s / 3600)} 小時前在線` };
+  return { on:false, text:`${Math.round(s / 86400)} 天前在線` };
+}
 function friendRow(f, cloud){
   const d = document.createElement("div"); d.className = "panel frow"; d.style.alignItems = "flex-start";
-  const sub = cloud ? `UID ${esc(f.uid)} · Lv ${f.lv} · ${f.species} 種 · 開了 ${f.opened} 包` : `UID ${esc(f.uid)}${f.lv ? " · Lv " + f.lv : ""} · 本機好友`;
-  d.innerHTML = `<div class="av"></div><div class="grow"><b>${cloud ? "☁ " : ""}${esc(f.name || defaultName(f.uid))}</b><small>${sub}</small><div class="show"></div>
-    <div class="acts" style="margin-top:8px"><button class="obtn" type="button" data-g style="padding:6px">送卡</button>${cloud ? "" : `<button class="obtn" type="button" data-n style="padding:6px">改備註</button>`}<button class="obtn" type="button" data-d style="padding:6px;color:#c0392b">刪除</button></div></div>`;
+  const pr = cloud ? presence(f) : null, un = cloud ? (Cloud.unread[f.id] || 0) : 0;
+  const sub = cloud ? `${pr.text ? `<span class="${pr.on ? "pon" : ""}">${pr.text}</span> · ` : ""}Lv ${f.lv} · ${f.species} 種` : `UID ${esc(f.uid)}${f.lv ? " · Lv " + f.lv : ""} · 本機好友`;
+  d.innerHTML = `<div class="av">${cloud ? `<i class="pdot ${pr.on ? "on" : ""}"></i>` : ""}</div><div class="grow"><b>${cloud ? "☁ " : ""}${esc(f.name || defaultName(f.uid))}</b><small>${sub}</small>${cloud ? `<small style="opacity:.75">UID ${esc(f.uid)}</small>` : ""}<div class="show"></div>
+    <div class="acts" style="margin-top:8px">${cloud && Cloud.chatOk ? `<button class="pbtn dark" type="button" data-c style="padding:6px;position:relative">聊天${un ? `<i class="badge on" style="top:-6px;right:-4px">${un > 99 ? "99+" : un}</i>` : ""}</button>` : ""}<button class="obtn" type="button" data-g style="padding:6px">送卡</button>${cloud ? "" : `<button class="obtn" type="button" data-n style="padding:6px">改備註</button>`}<button class="obtn" type="button" data-d style="padding:6px;color:#c0392b">刪除</button></div></div>`;
   d.querySelector(".av").appendChild(entryCanvas(friendAva(f)));
   const show = d.querySelector(".show"), w = (cloud ? f.showcase : f.w) || [];
   w.forEach(x => { const c = unsnap(x); if(c) show.appendChild(cardEl(c, { tiny:1, ro:1, owner:`${f.name} 的展示卡` })); });
   if(!w.length) show.style.display = "none";
+  const ch = d.querySelector("[data-c]"); if(ch) ch.addEventListener("click", () => openChat(f));
   d.querySelector("[data-g]").addEventListener("click", () => giftChooseCard(f));
   const n = d.querySelector("[data-n]"); if(n) n.addEventListener("click", () => { const v = prompt("好友備註名稱", f.name); if(v && v.trim()){ f.name = v.trim().slice(0, 16); save(); showFriends(); } });
   d.querySelector("[data-d]").addEventListener("click", async () => {
-    if(!confirm(`刪除好友 ${f.name}？${cloud ? "\n對方的列表也會同時移除你。" : ""}`)) return;
+    if(!confirm(`刪除好友 ${f.name}？${cloud ? "\n對方的列表也會同時移除你，你們之間的留言也看不到了。" : ""}`)) return;
     if(cloud){ try{ await Cloud.removeFriend(f.uid); }catch(e){ toast(e.message); return; } }
     else { S.friends = S.friends.filter(x => x.uid !== f.uid); save(); }
     showFriends(); refreshLite();
   });
   return d;
+}
+/* 排序：有未讀的 → 在線的 → 最近上線的 */
+function sortFriends(list){ return list.slice().sort((a, b) => ((Cloud.unread[b.id] || 0) > 0) - ((Cloud.unread[a.id] || 0) > 0) || presence(b).on - presence(a).on || (a.seen_ago ?? 1e9) - (b.seen_ago ?? 1e9)); }
+/* 畫好友列表；開著好友頁時會每 20 秒左右自動更新在線狀態 */
+function fillFriendList(L){
+  const renderLocal = () => { S.friends.forEach(f => L.appendChild(friendRow(f, false))); };
+  if(!Cloud.loggedIn){ L.innerHTML = ""; if(!S.friends.length) L.innerHTML = `<div class="empty" style="padding:20px 0">還沒有好友</div>`; renderLocal(); return Promise.resolve(); }
+  return Promise.all([Cloud.loadFriends(), Cloud.loadUnread()]).then(([list]) => {
+    if(!L.isConnected) return; L.innerHTML = "";
+    sortFriends(list).forEach(f => L.appendChild(friendRow(f, true)));
+    renderLocal();
+    if(!list.length && !S.friends.length) L.innerHTML = `<div class="empty" style="padding:20px 0">還沒有好友</div>`;
+    refreshLite();
+  }).catch(e => { if(L.isConnected){ L.innerHTML = `<p class="muted">雲端好友載入失敗：${esc(e.message)}</p>`; renderLocal(); } });
 }
 function showFriends(){
   const cloud = Cloud.loggedIn;
@@ -137,7 +162,7 @@ function showFriends(){
       <div class="acts" style="margin-top:10px"><button class="pbtn dark" type="button" id="fr-share">分享邀請連結</button></div></div>
     <form id="fr-form"><input class="io" id="fr-in" inputmode="numeric" maxlength="8" placeholder="輸入好友的 8 位數 UID" autocomplete="off">
     <div class="acts" style="margin-top:0"><button class="pbtn gold" type="submit" id="fr-add">加好友</button></div></form>
-    <p class="muted" style="margin-top:10px">${cloud ? "☁ 你已登入雲端帳號：輸入 UID 後，<b>雙方會同時成為好友</b>，送的卡也會直接寄到對方的禮物箱。"
+    <p class="muted" style="margin-top:10px">${cloud ? "☁ 你已登入雲端帳號：輸入 UID 後，<b>雙方會同時成為好友</b>，可以看到對方是否在線、傳留言（對方不在線也會保存，他上線後就看得到），送的卡也會直接寄到對方的禮物箱。"
       : `目前是本機模式：好友只存在這台手機，<b>雙方都要加一次對方</b>才會互相看到。${Cloud.on ? `<a href="#" id="fr-login" style="color:var(--accent);font-weight:800">登入雲端帳號</a>後就會自動互加。` : ""}`}</p>
     <div class="hd" style="margin-top:14px"><h2 style="font-size:18px">好友列表</h2></div><div id="fr-list">${cloud ? `<div class="muted" style="padding:10px 0">載入中…</div>` : ""}</div>`);
   $("fr-copy").addEventListener("click", () => { dAdd("share", 1); save(); copyText(S.uid, "已複製 UID"); });
@@ -145,15 +170,7 @@ function showFriends(){
   const lg = $("fr-login"); if(lg) lg.addEventListener("click", ev => { ev.preventDefault(); showAccount("login"); });
   $("fr-form").addEventListener("submit", async ev => { ev.preventDefault(); const btn = $("fr-add"); btn.disabled = true;
     const r = await addByUid($("fr-in").value); btn.disabled = false; if(r) showFriends(); });
-  const L = $("fr-list");
-  const renderLocal = () => { S.friends.forEach(f => L.appendChild(friendRow(f, false))); };
-  if(!cloud){ if(!S.friends.length) L.innerHTML = `<div class="empty" style="padding:20px 0">還沒有好友</div>`; renderLocal(); return; }
-  Cloud.loadFriends().then(list => {
-    if(!$("fr-list")) return; L.innerHTML = "";
-    list.forEach(f => L.appendChild(friendRow(f, true)));
-    renderLocal();
-    if(!list.length && !S.friends.length) L.innerHTML = `<div class="empty" style="padding:20px 0">還沒有好友</div>`;
-  }).catch(e => { if($("fr-list")){ L.innerHTML = `<p class="muted">雲端好友載入失敗：${esc(e.message)}</p>`; renderLocal(); } });
+  fillFriendList($("fr-list"));
 }
 /* 有人加了我 → 提醒把我的 UID 也傳回去 */
 function addedSheet(name){

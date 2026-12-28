@@ -12,7 +12,7 @@ const SOUL = { N:"平凡但快樂的靈魂", R:"還算不錯的靈魂", SR:"不�
 
 /* 依名字算命（固定結果） */
 function fateCard(mode, name){
-  const key = mode + "|" + name.trim(), r = rng(hnum(key)), def = PACKS[mode];
+  const key = mode + "|" + I18N.norm(name.trim()), r = rng(hnum(key)), def = PACKS[mode];
   const rar = (() => { const t = rateTable(def); let x = r() * ORDER.reduce((a, k) => a + t[k], 0); for(const k of ORDER){ if((x -= t[k]) < 0) return k; } return "N"; })();
   let pool = M.filter(m => m.r === rar); if(!pool.length) pool = M;
   const m = pool[Math.floor(r() * pool.length)], e = pickForm(def, m, r);

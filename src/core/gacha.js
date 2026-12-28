@@ -5,27 +5,37 @@ const PITY = 150;   // 連續多少張沒有 SSR+ 就保底（SSR、E、L 其中
 const SEGS = 5;   // 開幾包升一級
 const XP = { N:1, R:2, SR:5, SSR:10, E:20, L:40, UR:80, M:200 };
 const XP_NAME = { N:"普通卡", R:"稀有卡", SR:"超稀有卡", SSR:"極稀有卡", E:"史詩卡", L:"傳說卡", UR:"究極卡", M:"神話卡" };
-function xpNeed(lv){ return 10 + Math.floor((lv || S.lv) / 10) * 2; }
+function xpNeed(lv){ lv = lv || S.lv; return lv < LV_SOFT ? 10 + Math.floor(lv / 10) * 2 : 50 + Math.floor((lv - LV_SOFT) / 14); }   // Lv200 以前維持原樣，之後成長放緩
 function gainXp(n){
+  if(S.lv >= LV_CAP){ S.lv = LV_CAP; S.xp = 0; return; }        // 滿級後不再累積經驗
   S.xp = (S.xp || 0) + n;
-  while(S.xp >= xpNeed(S.lv)){
+  while(S.xp >= xpNeed(S.lv) && S.lv < LV_CAP){
     S.xp -= xpNeed(S.lv); S.lv++;
     const rw = lvReward(S.lv); for(const k in rw) S.packs[k] = (S.packs[k] || 0) + rw[k];
     pendingLv.push({ lv:S.lv, rw });
   }
+  if(S.lv >= LV_CAP) S.xp = 0;
 }
 
 /* =========================================================
    基礎機率（每張卡，%）
-   Lv1 → Lv200 之間，稀有度越高成長越慢（用等比方式內插），N 是剩下的部分
+   Lv1 → Lv200 → Lv3000，稀有度越高成長越慢（用等比方式內插），N 是剩下的部分
    想調難度：改下面兩個表。Lv1 是剛開始玩的機率，Lv200 是滿級的機率
    ========================================================= */
-const LV_CAP = 200;
-const RATE_LV1 = { R:22,  SR:5.2, SSR:1.0, E:.2,   L:.04,  UR:.008, M:.001 };
-const RATE_MAX = { R:28,  SR:11,  SSR:3.5, E:1.2,  L:.35,  UR:.07,  M:.008 };
+const LV_CAP = 3000;   // 等級上限
+const LV_SOFT = 200;   // Lv1 ~ Lv200：機率和以前完全一樣
+const RATE_LV1 = { R:22,  SR:5.2, SSR:1.0, E:.2,   L:.04,  UR:.008, M:.001 };   // Lv1
+const RATE_MAX = { R:28,  SR:11,  SSR:3.5, E:1.2,  L:.35,  UR:.07,  M:.008 };   // Lv200
+const RATE_END = { R:33,  SR:16,  SSR:6,   E:2.5,  L:.8,   UR:.2,   M:.03 };    // Lv3000（滿級）
+const RATE_CURVE = .7;   // Lv200 → Lv3000 的曲線：小於 1 代表前段升得快、後段慢慢爬
 function baseRates(lv){
-  const t = Math.min(Math.max((lv || S.lv) - 1, 0), LV_CAP - 1) / (LV_CAP - 1), r = {}; let sum = 0;
-  for(const k in RATE_LV1){ r[k] = RATE_LV1[k] * Math.pow(RATE_MAX[k] / RATE_LV1[k], t); sum += r[k]; }
+  lv = Math.min(Math.max(lv || S.lv, 1), LV_CAP); const r = {}; let sum = 0;
+  for(const k in RATE_LV1){
+    r[k] = lv <= LV_SOFT
+      ? RATE_LV1[k] * Math.pow(RATE_MAX[k] / RATE_LV1[k], (lv - 1) / (LV_SOFT - 1))
+      : RATE_MAX[k] * Math.pow(RATE_END[k] / RATE_MAX[k], Math.pow((lv - LV_SOFT) / (LV_CAP - LV_SOFT), RATE_CURVE));
+    sum += r[k];
+  }
   r.N = 100 - sum; return r;
 }
 /* 保底 / 「必出一張好的」時的稀有度 */

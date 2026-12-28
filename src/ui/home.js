@@ -6,9 +6,9 @@ function totalPacks(){ return Object.keys(S.packs).reduce((a, k) => a + (PACKS[k
 
 function renderHome(){
   $("lvtxt").textContent = S.lv + " 級";
-  const need = xpNeed(S.lv), on = Math.min(10, Math.floor((S.xp || 0) / need * 10));
+  const need = xpNeed(S.lv), on = S.lv >= LV_CAP ? 10 : Math.min(10, Math.floor((S.xp || 0) / need * 10));
   $("segs").innerHTML = Array.from({ length:10 }, (_, i) => `<i class="${i < on ? "xp" : ""}"></i>`).join("");
-  $("segs").title = `${S.xp || 0} / ${need} exp`;
+  $("segs").title = S.lv >= LV_CAP ? "已滿級" : `${S.xp || 0} / ${need} exp`;
   $("chest").classList.toggle("ready", (S.xp || 0) >= xpNeed(S.lv) * .8);
   const keys = ownedKeys(); if(!keys.includes(S.sel)) S.sel = keys[0] || "basic";
   const st = $("stage"), have = S.packs[S.sel] || 0; st.innerHTML = "";
@@ -38,8 +38,8 @@ function renderHome(){
 }
 
 function chestSheet(){
-  const rw = lvReward(S.lv + 1);
-  const sh = openSheet(sheetHd("升級寶箱") + `<p class="muted">還差 <b>${xpNeed(S.lv) - (S.xp || 0)}</b> exp 升到 Lv ${S.lv + 1}。每張卡依稀有度給經驗：普通 +1、稀有 +2、超稀有 +5、傳說 +10、神話 +30。</p><div class="rwds" id="ch-rw"></div>`);
+  const rw = S.lv >= LV_CAP ? {} : lvReward(S.lv + 1);
+  const sh = openSheet(sheetHd("升級寶箱") + `<p class="muted">${S.lv >= LV_CAP ? `你已經達到最高等級 Lv ${LV_CAP}！` : `還差 <b>${xpNeed(S.lv) - (S.xp || 0)}</b> exp 升到 Lv ${S.lv + 1}。`}每張卡依稀有度給經驗：普通 +1、稀有 +2、超稀有 +5、傳說 +10、神話 +30。</p><div class="rwds" id="ch-rw"></div>`);
   rewardRow($("ch-rw"), rw);
 }
 

@@ -45,6 +45,7 @@ const SFX = {
   crit(){ this.n(.16, { vol:.3, f0:3000, f1:200, q:.6 }); this.t(110, .22, { type:"sawtooth", vol:.15, slide:.4 }); this.t(1319, .12, { type:"square", vol:.04, at:.04 }); },
   win(){ [523,659,784,1047,1319].forEach((f, i) => this.t(f, .3, { type:"triangle", vol:.1, at:i*.1 })); this.t(1568, 1, { type:"sine", vol:.06, at:.5 }); },
   lose(){ [392,349,311,262].forEach((f, i) => this.t(f, .35, { type:"triangle", vol:.09, at:i*.18 })); },
+  msg(){ this.t(988, .09, { type:"sine", vol:.07 }); this.t(1319, .18, { type:"sine", vol:.07, at:.09 }); },
   coin(){ this.t(988, .08, { type:"square", vol:.05 }); this.t(1319, .28, { type:"square", vol:.05, at:.08 }); }
 };
 function vib(p){ if(S.vib && navigator.vibrate) try{ navigator.vibrate(p); }catch(e){} }

@@ -79,19 +79,19 @@ const Cloud = {
       if(uid && uid !== S.uid){ S.uid = uid; toast("你的 UID 已改為 " + uid); }
       this.meta = { user:this.user, at:null, dirty:true }; this.saveMeta();
     } finally { save(); this.ready = true; }
-    await this.upload(true); await this.migrateFriends();
+    await this.upload(true); await this.migrateFriends(); this.ping(); this.loadUnread();
   },
   async signIn(username, password){
     username = username.trim().toLowerCase();
     const d = await this.req("/auth/v1/token?grant_type=password", { method:"POST", auth:false, body:{ email:this.emailOf(username), password } });
     this.setSession(d, username); this.ready = false;
     try{ await this.reconcile(true); } finally { this.ready = true; }
-    await this.migrateFriends(); this.loadInbox().catch(() => {});
+    await this.migrateFriends(); this.loadInbox().catch(() => {}); this.ping(); this.loadUnread().then(() => refreshLite());
   },
   async signOut(){
     if(this.timer) await this.flush();
     try{ await this.req("/auth/v1/logout", { method:"POST" }); }catch(e){}
-    this.sess = null; this.saveSess(); this.friends = null; this.inbox = []; this.meta = {}; this.saveMeta();
+    this.sess = null; this.saveSess(); this.friends = null; this.inbox = []; this.unread = {}; this.unreadRows = []; this.meta = {}; this.saveMeta();
   },
   async changePassword(p){ await this.req("/auth/v1/user", { method:"PUT", body:{ password:p } }); },
   async profile(){ const r = await this.req(`/rest/v1/mg_profiles?select=uid,username,name&id=eq.${this.user}`); return r && r[0]; },
@@ -171,6 +171,31 @@ const Cloud = {
   },
   async claim(id){ return this.rpc("mg_claim_gift", { gift_id:id }); },
 
+  /* ---------- 在線狀態與留言 ---------- */
+  unread:{}, unreadRows:[], chatOk:true,
+  get totalUnread(){ return Object.values(this.unread).reduce((a, b) => a + b, 0); },
+  /* 如果還沒執行 chat.sql，就安靜地關掉聊天功能，不影響其他功能 */
+  noChat(e){ if(/mg_ping|mg_send_message|mg_messages|mg_mark_read|PGRST202|42883|42P01|seen_ago/i.test((e && e.message || "") + (e && e.code || ""))) this.chatOk = false; },
+  async ping(){ if(!this.loggedIn || !this.chatOk) return; try{ await this.rpc("mg_ping"); }catch(e){ this.noChat(e); } },
+  async loadUnread(){
+    if(!this.loggedIn || !this.chatOk) return {};
+    try{
+      const rows = await this.req(`/rest/v1/mg_messages?select=id,from_id,body,created_at&to_id=eq.${this.user}&read_at=is.null&order=id.desc&limit=300`) || [], u = {};
+      rows.forEach(r => u[r.from_id] = (u[r.from_id] || 0) + 1);
+      this.unread = u; this.unreadRows = rows; return u;
+    }catch(e){ this.noChat(e); return {}; }
+  },
+  /* 讀對話：第一次載入最近 40 則；afterId 只拿比它新的；beforeId 往上翻 */
+  async conversation(friendId, o = {}){
+    const me = this.user, pair = `or=(and(from_id.eq.${me},to_id.eq.${friendId}),and(from_id.eq.${friendId},to_id.eq.${me}))`, sel = "select=id,from_id,to_id,body,created_at,read_at";
+    if(o.afterId) return await this.req(`/rest/v1/mg_messages?${sel}&${pair}&id=gt.${o.afterId}&order=id.asc&limit=100`) || [];
+    const rows = await this.req(`/rest/v1/mg_messages?${sel}&${pair}${o.beforeId ? "&id=lt." + o.beforeId : ""}&order=id.desc&limit=40`) || [];
+    return rows.reverse();
+  },
+  async sendMessage(uid, text){ return await this.rpc("mg_send_message", { target_uid:String(uid), msg:text }) || { ok:false }; },
+  async markRead(uid){ try{ return await this.rpc("mg_mark_read", { friend_uid:String(uid) }); }catch(e){ return 0; } },
+  async readState(friendId, ids){ return ids.length ? await this.req(`/rest/v1/mg_messages?select=id,read_at&from_id=eq.${this.user}&to_id=eq.${friendId}&id=in.(${ids.join(",")})`) || [] : []; },
+
   setStatus(t){ this.status = t; const e = $("ac-status"); if(e) e.textContent = t; },
 
   /* 開啟遊戲時 */
@@ -181,6 +206,7 @@ const Cloud = {
     catch(e){ this.setStatus("同步失敗：" + e.message); toast("雲端同步失敗：" + e.message); }
     this.ready = true;
     this.loadInbox().catch(() => {});
+    this.ping(); this.loadFriends().catch(() => {}); this.loadUnread().then(() => { refreshLite(); if(this.totalUnread) toast(`你有 ${this.totalUnread} 則新留言`); });
   },
 
   /* ---------- 檢查伺服器設定 ---------- */
@@ -194,6 +220,8 @@ const Cloud = {
     }catch(e){ out.push(["連線", false, e.message]); return out; }
     try{ await this.req("/rest/v1/mg_saves?select=user_id&limit=1", { auth:false }); out.push(["資料表", true, "已建立"]); }
     catch(e){ out.push(["資料表", false, "請執行 supabase/setup.sql（" + e.message + "）"]); }
+    try{ await this.req("/rest/v1/mg_messages?select=id&limit=1", { auth:false }); out.push(["聊天資料表", true, "已建立"]); }
+    catch(e){ const ok = /JWT|401|permission|row-level/i.test(e.message); out.push(["聊天資料表", ok, ok ? "已建立" : "請執行 supabase/chat.sql（" + e.message + "）"]); }
     return out;
   }
 };

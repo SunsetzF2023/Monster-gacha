@@ -16,6 +16,7 @@ function refreshLite(){
   paintTo($("ava"), avatarEntry());
   const gi = Cloud.inbox.length; $("b-gift").textContent = gi; $("b-gift").classList.toggle("on", gi > 0);
   $("b-prof").classList.toggle("on", Cloud.on && !Cloud.loggedIn);
+  const un = Cloud.totalUnread; $("b-fr").textContent = un > 99 ? "99+" : un; $("b-fr").classList.toggle("on", un > 0);
 }
 /* 重新繪製目前的頁面 */
 function refresh(){
