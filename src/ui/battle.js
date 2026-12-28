@@ -76,7 +76,7 @@ function btView(view, arg){
   ({ hub:btHub, team:btTeamView, friends:btFriends, tower:btTower, pre:btPre, rec:btRecView, board:btBoard })[view](b, arg);
   $("bt-title").textContent = { hub:"放置對決", team:"配將", friends:"好友挑戰", tower:"怪物塔", pre:"戰前", rec:"戰績", board:"勝場榜" }[view] || "放置對決";
 }
-const btCardRow = (cards, o = {}) => { const d = document.createElement("div"); d.className = "grid g3"; cards.forEach(c => d.appendChild(cardEl(c, { mini:1, click:false, ...o }))); return d; };
+const btCardRow = (cards, o = {}) => { const d = document.createElement("div"); d.className = "grid g3"; cards.forEach(c => d.appendChild(cardEl(c, { mini:1, ro:1, ...o }))); return d; };
 
 /* ---------- 主畫面 ---------- */
 function btHub(b){
@@ -136,7 +136,7 @@ async function btFriends(b){
     d.innerHTML = `<div class="av"></div><div class="grow"><b>${f.id ? "☁ " : ""}${esc(f.name || defaultName(f.uid))}</b><small>UID ${esc(f.uid)}${f.lv ? " · Lv " + f.lv : ""}${cards.length ? " · 戰力 " + pw : ""}</small><div class="show"></div>
       <div class="acts" style="margin-top:8px"><button class="pbtn gold" type="button" ${cards.length ? "" : "disabled"}>${cards.length ? "挑戰" : "沒有防守隊"}</button></div></div>`;
     d.querySelector(".av").appendChild(entryCanvas(friendAva(f)));
-    const show = d.querySelector(".show"); cards.forEach(c => show.appendChild(cardEl(c, { tiny:1, click:false })));
+    const show = d.querySelector(".show"); cards.forEach(c => show.appendChild(cardEl(c, { tiny:1, ro:1, owner:`對手的防守隊` })));
     if(!cards.length) show.style.display = "none";
     d.querySelector("button").addEventListener("click", () => btView("pre", { kind:"friend", name:f.name || defaultName(f.uid), cards, scale:1, label:"好友" }));
     box.appendChild(d);

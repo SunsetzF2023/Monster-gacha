@@ -383,3 +383,9 @@ body.noscroll{overflow:hidden}
 .mdl.m1{background:linear-gradient(180deg,#ffe08a,#c98a1a);color:#4a2c00;text-shadow:none}
 .mdl.m2{background:linear-gradient(180deg,#e6ebf2,#98a3b3);color:#33404f;text-shadow:none}
 .mdl.m3{background:linear-gradient(180deg,#f0b88a,#b0693a)}
+
+/* ===== 圖層順序修正（v17）：大廳的彈窗（上架、購買）和卡片詳情，原本會被大廳本身蓋住 ===== */
+.hall{z-index:66}
+.detail{z-index:69}
+/* ===== 好友列表：取消「刪除」按鈕，避免誤觸（程式碼還在，之後要恢復只要刪掉這一行） ===== */
+.frow [data-d]{display:none!important}

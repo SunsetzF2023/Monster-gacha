@@ -72,7 +72,7 @@ function bdRow(r, rank){
       <small><b style="color:var(--ink)">${r.wins}</b> 勝 ${r.losses} 敗 · Lv ${r.lv}${pr.text ? ` · <span class="${pr.on ? "pon" : ""}">${pr.text}</span>` : ""}</small><div class="show"></div>
       <div class="acts" style="margin-top:6px"><button class="pbtn gold" type="button" ${cards.length && !r.me ? "" : "disabled"} style="padding:6px">${r.me ? "這是你" : cards.length ? "挑戰" : "沒有防守隊"}</button></div></div>`;
   d.querySelector(".av").appendChild(entryCanvas(friendAva({ avatar:r.avatar })));
-  const show = d.querySelector(".show"); cards.forEach(c => show.appendChild(cardEl(c, { tiny:1, click:false })));
+  const show = d.querySelector(".show"); cards.forEach(c => show.appendChild(cardEl(c, { tiny:1, ro:1, owner:`${r.name} 的防守隊` })));
   if(!cards.length) show.style.display = "none";
   d.querySelector("button").addEventListener("click", () => btView("pre", { kind:"friend", name:r.name, cards, scale:1, label:"勝場榜", from:"board" }));
   return d;
