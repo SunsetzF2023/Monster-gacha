@@ -210,6 +210,13 @@ const Cloud = {
   async cancelListing(id){ return await this.rpc("mg_cancel_listing", { p_id:id }) || { ok:false }; },
   async grantStars(n){ return await this.rpc("mg_grant_stars", { p_amount:n }) || { ok:false }; },
 
+  /* ---------- 勝場榜 ---------- */
+  boardOk:true,
+  noBoard(e){ if(/mg_leaderboard|mg_report_battle|mg_my_rank|\bwins\b|PGRST202|42883|42703/i.test((e && e.message || "") + (e && e.code || ""))) this.boardOk = false; },
+  async reportBattle(win){ if(!this.loggedIn || !this.boardOk) return null; try{ return await this.rpc("mg_report_battle", { p_win:!!win }); }catch(e){ this.noBoard(e); return null; } },
+  async leaderboard(){ return await this.rpc("mg_leaderboard") || []; },
+  async myRank(){ return await this.rpc("mg_my_rank"); },
+
   setStatus(t){ this.status = t; const e = $("ac-status"); if(e) e.textContent = t; },
 
   /* 開啟遊戲時 */
@@ -239,6 +246,8 @@ const Cloud = {
     catch(e){ const ok = /JWT|401|permission|row-level/i.test(e.message); out.push(["聊天資料表", ok, ok ? "已建立" : "請執行 supabase/chat.sql（" + e.message + "）"]); }
     try{ await this.req("/rest/v1/mg_listings?select=id&limit=1", { auth:false }); out.push(["大廳資料表", true, "已建立"]); }
     catch(e){ const ok = /JWT|401|permission|row-level/i.test(e.message); out.push(["大廳資料表", ok, ok ? "已建立" : "請執行 supabase/hall.sql（" + e.message + "）"]); }
+    try{ await this.rpc("mg_my_rank"); out.push(["勝場榜", true, "已啟用"]); }
+    catch(e){ const ok = /JWT|401|not_logged/i.test(e.message); out.push(["勝場榜", ok, ok ? "需要登入才能檢查" : "請執行 supabase/board.sql（" + e.message + "）"]); }
     return out;
   }
 };

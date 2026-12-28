@@ -360,3 +360,26 @@ body.noscroll{overflow:hidden}
 .ls-p{text-align:center;font-weight:900;font-size:13px;color:#b8791a;margin-top:4px}
 :root[data-theme=dark] .ls-p{color:#f1c45b}
 .ls-s{text-align:center;font-size:10px;color:var(--sub);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- 勝場榜 ---------- */
+.bt-mode.board{width:100%;margin-top:12px;text-align:left;background:linear-gradient(150deg,#e0a630,#8a5a12)}
+.bd-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.bd-head b{font-size:20px;font-weight:900;letter-spacing:2px}
+.bd-head small{font-size:12px}
+.bd-me{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:6px;border-color:#f1c45b}
+.bd-me .grow{flex:1;min-width:0}
+.bd-me small{display:block;margin-top:2px}
+.bd-rk{font-size:20px;font-weight:900;color:var(--gold);min-width:78px}
+.bd-r{position:relative;gap:10px}
+.bd-r.me{border-color:#4a87e6;box-shadow:0 0 0 2px rgba(74,135,230,.25)}
+.bd-r.top1{border-color:#f1c45b;background:linear-gradient(180deg,rgba(255,224,138,.28),var(--p2))}
+.bd-r.top2{border-color:#c0c8d4}
+.bd-r.top3{border-color:#d9a070}
+.bd-n{width:30px;text-align:center;font-size:20px;font-weight:900;color:var(--sub);flex:none;line-height:46px}
+.npc-tag,.me-tag{font-style:normal;font-size:10px;font-weight:800;margin-left:6px;padding:1px 6px;border-radius:999px;vertical-align:1px;white-space:nowrap}
+.npc-tag{background:var(--segoff);color:var(--sub)}
+.me-tag{background:#4a87e6;color:#fff}
+.mdl{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;font-size:15px;font-weight:900;color:#fff;margin-top:9px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.2),0 2px 4px rgba(0,0,0,.2);text-shadow:0 1px 0 rgba(0,0,0,.3)}
+.mdl.m1{background:linear-gradient(180deg,#ffe08a,#c98a1a);color:#4a2c00;text-shadow:none}
+.mdl.m2{background:linear-gradient(180deg,#e6ebf2,#98a3b3);color:#33404f;text-shadow:none}
+.mdl.m3{background:linear-gradient(180deg,#f0b88a,#b0693a)}

@@ -73,8 +73,8 @@ function btOpen(view = "hub", arg){ $("btl").classList.add("on"); btView(view, a
 function btClose(){ BT.run++; $("btl").classList.remove("on"); refresh(); }
 function btView(view, arg){
   BT.view = view; BT.run++; const b = btBody(); b.innerHTML = ""; b.scrollTop = 0; $("bt-rec").style.display = view === "hub" ? "" : "none";
-  ({ hub:btHub, team:btTeamView, friends:btFriends, tower:btTower, pre:btPre, rec:btRecView })[view](b, arg);
-  $("bt-title").textContent = { hub:"放置對決", team:"配將", friends:"好友挑戰", tower:"怪物塔", pre:"戰前", rec:"戰績" }[view] || "放置對決";
+  ({ hub:btHub, team:btTeamView, friends:btFriends, tower:btTower, pre:btPre, rec:btRecView, board:btBoard })[view](b, arg);
+  $("bt-title").textContent = { hub:"放置對決", team:"配將", friends:"好友挑戰", tower:"怪物塔", pre:"戰前", rec:"戰績", board:"勝場榜" }[view] || "放置對決";
 }
 const btCardRow = (cards, o = {}) => { const d = document.createElement("div"); d.className = "grid g3"; cards.forEach(c => d.appendChild(cardEl(c, { mini:1, click:false, ...o }))); return d; };
 
@@ -86,6 +86,7 @@ function btHub(b){
       <button class="bt-mode friend" type="button" id="bt-m1"><b>好友挑戰</b><small>挑戰好友的防守隊<br>對方不用在線</small></button>
       <button class="bt-mode tower" type="button" id="bt-m2"><b>怪物塔</b><small>單機 ${BT_TOWER_MAX} 層<br>已登上第 ${S.tower || 0} 層</small></button>
     </div>
+    <button class="bt-mode board" type="button" id="bt-m3"><b>勝場榜</b><small>每 5 分鐘刷新 · 挑戰榜上的召喚師</small></button>
     <div class="bt-stats"><div><b>${B.w || 0}</b><small>勝</small></div><div><b>${B.l || 0}</b><small>敗</small></div><div><b>${B.streak || 0}</b><small>連勝</small></div><div><b>${S.tower || 0}</b><small>塔層</small></div></div>
     <p class="muted" style="text-align:center;margin-top:10px">今天對戰獎勵：還能再贏 <b>${left}</b> 場拿基礎包</p>
     <div class="panel bt-how"><b>怎麼打</b><p class="muted">雙方 3 張卡自動輪流出手，速度快的先動；每出手 3 次放一次必殺。<br>屬性相剋：<span style="color:#e0533c">力</span>克<span style="color:#3fae6a">敏</span>、<span style="color:#3fae6a">敏</span>克<span style="color:#9a5ce6">智</span>、<span style="color:#9a5ce6">智</span>克<span style="color:#e0533c">力</span>。卡片是哪一系，看它最高的是攻擊、速度還是魔力。<br>天賦越好，整張卡都會更強；吸血、再生、不死、劇毒、瞬移……這些天賦也會真的生效。</p></div>`;
@@ -95,6 +96,7 @@ function btHub(b){
   $("bt-team").addEventListener("click", () => btView("team"));
   $("bt-m1").addEventListener("click", () => btView("friends"));
   $("bt-m2").addEventListener("click", () => btView("tower"));
+  $("bt-m3").addEventListener("click", () => btView("board"));
 }
 
 /* ---------- 配將 ---------- */
@@ -167,14 +169,14 @@ function btRecView(b){
 
 /* ---------- 戰前 ---------- */
 function btPre(b, o){
-  BT.from = o.kind === "tower" ? "tower" : "friends";
+  BT.from = o.from || (o.kind === "tower" ? "tower" : "friends");
   const mine = btEnsureTeam(); if(!mine.length){ toast("你還沒有卡片"); btView("hub"); return; }
   b.innerHTML = `<div class="panel"><div class="goal">${esc(o.name)}<span>戰力 ${Math.round(teamPower(o.cards) * (o.scale || 1))}</span></div><div id="pr-foe"></div></div>
     <div class="bt-vs">VS</div>
     <div class="panel"><div class="goal">我的隊伍<span>戰力 ${teamPower(mine)}</span></div><div id="pr-me"></div><div class="acts"><button class="obtn" type="button" id="pr-team">換隊伍</button></div></div>
     <div class="acts"><button class="obtn" type="button" id="pr-back">返回</button><button class="pbtn gold" type="button" id="pr-go">開戰！</button></div>`;
   $("pr-foe").appendChild(btCardRow(o.cards)); $("pr-me").appendChild(btCardRow(mine));
-  $("pr-team").addEventListener("click", () => btView("team")); $("pr-back").addEventListener("click", () => btView(o.kind === "tower" ? "tower" : "friends"));
+  $("pr-team").addEventListener("click", () => btView("team")); $("pr-back").addEventListener("click", () => btView(o.from || (o.kind === "tower" ? "tower" : "friends")));
   $("pr-go").addEventListener("click", () => btFight(o));
 }
 
@@ -259,7 +261,7 @@ function btChoose(req){
 
 async function btFight(o){
   const mine = teamCards(), seed = (Math.random() * 4294967296) >>> 0;
-  const run = ++BT.run; BT.skip = false; BT.speed = BT.speed || 1; BT.view = "fight"; BT.from = o.kind === "tower" ? "tower" : "friends"; BT.picking = false;
+  const run = ++BT.run; BT.skip = false; BT.speed = BT.speed || 1; BT.view = "fight"; BT.from = o.from || (o.kind === "tower" ? "tower" : "friends"); BT.picking = false;
   if(S.btManual === undefined) S.btManual = false;
   const bt = btBattle(mine, o.cards, seed, { scaleB:o.scale, manual:!!S.btManual }); BT.units = bt.units; BT.bt = bt; const init = bt.init;
   const b = btBody(); $("bt-title").textContent = o.name; $("bt-rec").style.display = "none";
@@ -285,11 +287,12 @@ async function btFight(o){
   const res = step.value;
   if(!alive()) return;
   const win = res.win === "A"; btRecord(win, o.name); const rw = btReward(o.kind, win, o.floor); refresh();
+  if(o.kind !== "tower") Cloud.reportBattle(win).then(r => { if(r && r.ok && typeof BD !== "undefined") BD.slot = -1; });   // 回報給勝場榜（怪物塔不算）
   win ? SFX.win() : SFX.lose(); if(win) vib([60, 40, 120]);
   $("bt-res").innerHTML = `<div class="bt-result ${win ? "win" : "lose"}"><b>${win ? "勝利！" : "敗北"}</b><small>${res.rounds} 回合 · 我方剩餘血量 ${Math.round(res.left.A * 100)}%</small>${rw.map(t => `<p>${esc(t)}</p>`).join("")}
     <div class="acts"><button class="obtn" type="button" id="rs-back">返回</button><button class="pbtn gold" type="button" id="rs-again">${win && o.kind === "tower" && o.floor < BT_TOWER_MAX ? "下一層" : "再打一次"}</button></div></div>`;
   $("bt-res").scrollIntoView({ behavior:"smooth", block:"end" });
-  $("rs-back").addEventListener("click", () => btView(o.kind === "tower" ? "tower" : "friends"));
+  $("rs-back").addEventListener("click", () => btView(o.from || (o.kind === "tower" ? "tower" : "friends")));
   $("rs-again").addEventListener("click", () => {
     if(o.kind === "tower"){ const n = win && o.floor === S.tower && o.floor < BT_TOWER_MAX ? o.floor + 1 : o.floor, tm = btTowerTeam(n); btView("pre", { kind:"tower", floor:n, name:tm.name, cards:tm.cards, scale:tm.scale, label:"怪物塔" }); }
     else btView("pre", o);
