@@ -86,7 +86,7 @@ function statSheet(name, v, seed){
 }
 function traitChip(t){ const b = document.createElement("button"); b.type = "button"; b.className = "tchip " + t.r; b.innerHTML = `<span class="rbadge">${t.r}</span>${TRAITS[t.t][0]}`; b.addEventListener("click", () => traitSheet(t)); return b; }
 function traitSheet(t){
-  const T = TRAITS[t.t], tl = [-.3,-2,-4,-6,-8][rIdx(t.r)], rank = rankFrom(tl, t.s);
+  const T = TRAITS[t.t], tl = (TRAIT_TL[rIdx(t.r)] ?? TRAIT_TL[TRAIT_TL.length - 1]), rank = rankFrom(tl, t.s);
   openSheet(sheetHd(T[0]) + `<div class="rankbox ${t.r}"><div class="rt"><span class="rbadge ${t.r}">${t.r}</span>${t.r === "N" ? "常見特性" : `全怪物排名前${FRAC[t.r]}分之一`}</div>
     <div class="big">第 ${fmt(rank)} 名</div><small>${POPTXT} 隻</small></div><p style="font-size:14px">${T[1]}</p><div class="kv"><b>可體現於</b><span>${T[2]}</span></div>`);
   SFX.tap();

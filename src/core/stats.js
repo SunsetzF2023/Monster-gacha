@@ -9,7 +9,7 @@ const STAT_AT = { R:95, SR:125, SSR:155, E:185, L:210, UR:230, M:248 };
 const KN = [[0,0],[50,-.3],[95,-2],[125,-4],[155,-6],[185,-8],[210,-9],[230,-10],[248,-11],[256,-12]];
 function topLog(v){ for(let i = 1; i < KN.length; i++){ if(v <= KN[i][0]){ const [a,la] = KN[i-1], [b,lb] = KN[i]; return la + (lb - la) * (v - a) / (b - a); } } return -12; }
 function statTier(v){ let t = "N"; for(const k of ORDER){ if(STAT_AT[k] !== undefined && v >= STAT_AT[k]) t = k; } return t; }
-function rankFrom(tl, seed){ const r = rng(seed); return Math.max(1, Math.round(Math.pow(10, tl) * POP * (.15 + .85 * r()))); }
+function rankFrom(tl, seed){ if(!Number.isFinite(tl)) tl = -12; const r = rng(seed), n = Math.round(Math.pow(10, tl) * POP * (.15 + .85 * r())); return Number.isFinite(n) ? Math.max(1, n) : 1; }
 const TRAIT_TL = [-.3, -2, -4, -6, -8, -9, -10, -11];   // 各稀有度天賦的排名（取對數）
 
 /* =========================================================
