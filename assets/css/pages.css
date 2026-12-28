@@ -205,3 +205,15 @@ select.sort{margin-left:auto;border:1.5px solid var(--line);background:var(--fie
 .pbtn.hold i{position:absolute;left:0;top:0;bottom:0;width:var(--p,0%);background:rgba(255,255,255,.55);pointer-events:none}
 .pbtn.hold span{position:relative}
 .pbtn.hold.holding{transform:scale(.98)}
+
+/* ===== 側欄圖示 v20 ===== */
+.sbtn{width:46px;height:46px;color:#5a4a2e;background:radial-gradient(circle at 50% 18%,#fffef9,#f3e9d2 70%,#e6d8b8);border:1.5px solid #d9c9a2;
+  box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(150,115,50,.14),0 2px 5px rgba(60,40,10,.16)}
+.sbtn svg{width:24px;height:24px}
+:root[data-theme=dark] .sbtn{color:#e8dcc0;background:radial-gradient(circle at 50% 18%,#4a3f66,#2a2240 70%,#1f1833);border-color:#4a3f66;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 5px rgba(0,0,0,.4)}
+.sbtn:active{transform:scale(.94)}
+.sbtn.hot{border-color:#e0a630;box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(170,110,20,.2),0 0 0 2px rgba(224,166,48,.28),0 2px 7px rgba(200,140,30,.35);animation:sbglow 3.2s ease-in-out infinite}
+@keyframes sbglow{0%,100%{box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(170,110,20,.2),0 0 0 2px rgba(224,166,48,.22),0 2px 6px rgba(200,140,30,.3)}50%{box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(170,110,20,.2),0 0 0 3px rgba(224,166,48,.5),0 2px 12px rgba(230,160,30,.6)}}
+@media (prefers-reduced-motion:reduce){.sbtn.hot{animation:none}}
+.side .badge{top:-5px;right:-5px}
+.nav .center .n{top:-6px;right:-6px;box-shadow:0 0 0 2.5px var(--bg),0 1px 3px rgba(0,0,0,.35)}
