@@ -91,7 +91,7 @@ const Cloud = {
   async signOut(){
     if(this.timer) await this.flush();
     try{ await this.req("/auth/v1/logout", { method:"POST" }); }catch(e){}
-    this.sess = null; this.saveSess(); this.friends = null; this.inbox = []; this.unread = {}; this.unreadRows = []; this.meta = {}; this.saveMeta();
+    this.sess = null; this.saveSess(); this.friends = null; this.inbox = []; this.unread = {}; this.unreadRows = []; this.stars = null; this.meta = {}; this.saveMeta();
   },
   async changePassword(p){ await this.req("/auth/v1/user", { method:"PUT", body:{ password:p } }); },
   async profile(){ const r = await this.req(`/rest/v1/mg_profiles?select=uid,username,name&id=eq.${this.user}`); return r && r[0]; },
@@ -196,6 +196,20 @@ const Cloud = {
   async markRead(uid){ try{ return await this.rpc("mg_mark_read", { friend_uid:String(uid) }); }catch(e){ return 0; } },
   async readState(friendId, ids){ return ids.length ? await this.req(`/rest/v1/mg_messages?select=id,read_at&from_id=eq.${this.user}&to_id=eq.${friendId}&id=in.(${ids.join(",")})`) || [] : []; },
 
+  /* ---------- 召喚師大廳 ---------- */
+  stars:null, hallOk:true,
+  noHall(e){ if(/mg_listings|mg_wallet|mg_list_card|mg_buy_listing|mg_my_stars|PGRST202|42883|42P01/i.test((e && e.message || "") + (e && e.code || ""))) this.hallOk = false; },
+  async myStars(){ if(!this.loggedIn || !this.hallOk) return 0; try{ this.stars = +(await this.rpc("mg_my_stars")) || 0; return this.stars; }catch(e){ this.noHall(e); return this.stars || 0; } },
+  async expireListings(){ try{ await this.rpc("mg_expire_listings"); }catch(e){} },
+  /* 瀏覽：只讀進行中的商品；篩選與排序在手機上做（商品數量不大） */
+  async browseListings(){ return await this.req(`/rest/v1/mg_listings?select=id,seller_id,seller_name,card,price,tags,created_at,expires_at&status=eq.open&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&order=id.desc&limit=300`) || []; },
+  async myListings(){ return await this.req(`/rest/v1/mg_listings?select=id,card,price,tags,created_at,expires_at,status,closed_at&seller_id=eq.${this.user}&order=id.desc&limit=60`) || []; },
+  async listCard(card, price, tags, req){ return await this.rpc("mg_list_card", { p_card:card, p_price:price, p_tags:tags, p_seller_name:S.name.slice(0, 16), p_req:req }) || { ok:false }; },
+  async listingByReq(req){ return await this.rpc("mg_listing_by_req", { p_req:req }); },
+  async buyListing(id){ return await this.rpc("mg_buy_listing", { p_id:id }) || { ok:false }; },
+  async cancelListing(id){ return await this.rpc("mg_cancel_listing", { p_id:id }) || { ok:false }; },
+  async grantStars(n){ return await this.rpc("mg_grant_stars", { p_amount:n }) || { ok:false }; },
+
   setStatus(t){ this.status = t; const e = $("ac-status"); if(e) e.textContent = t; },
 
   /* 開啟遊戲時 */
@@ -206,6 +220,7 @@ const Cloud = {
     catch(e){ this.setStatus("同步失敗：" + e.message); toast("雲端同步失敗：" + e.message); }
     this.ready = true;
     this.loadInbox().catch(() => {});
+    if(typeof settlePending === "function") setTimeout(settlePending, 1500);
     this.ping(); this.loadFriends().catch(() => {}); this.loadUnread().then(() => { refreshLite(); if(this.totalUnread) toast(`你有 ${this.totalUnread} 則新留言`); });
   },
 
@@ -222,6 +237,8 @@ const Cloud = {
     catch(e){ out.push(["資料表", false, "請執行 supabase/setup.sql（" + e.message + "）"]); }
     try{ await this.req("/rest/v1/mg_messages?select=id&limit=1", { auth:false }); out.push(["聊天資料表", true, "已建立"]); }
     catch(e){ const ok = /JWT|401|permission|row-level/i.test(e.message); out.push(["聊天資料表", ok, ok ? "已建立" : "請執行 supabase/chat.sql（" + e.message + "）"]); }
+    try{ await this.req("/rest/v1/mg_listings?select=id&limit=1", { auth:false }); out.push(["大廳資料表", true, "已建立"]); }
+    catch(e){ const ok = /JWT|401|permission|row-level/i.test(e.message); out.push(["大廳資料表", ok, ok ? "已建立" : "請執行 supabase/hall.sql（" + e.message + "）"]); }
     return out;
   }
 };

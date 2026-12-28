@@ -5,7 +5,8 @@
      ② 物種技      由怪物的「外形」決定（史萊姆彈跳、龍噴火、鳥俯衝……）
      ③ 形態技      由卡片的「形態」決定（暗影暗襲、水晶護盾、巨型重壓……）；普通形態用屬性系的基礎技
      ④ 必殺        由卡片最強的「天賦」決定，一場戰鬥只能用 1 次
-   每個技能都有「次數限制」，要合理使用。
+   戰鬥用「AP（能量點）」：每張卡開場 3 點、上限 6 點，每回合回 1 點；普攻不花點數還會多回 1 點。
+   物種技花 1 點、形態技花 2 點、必殺花 4 點，而且必殺一場只能用 1 次。
    想新增或修改技能：照下面的格式加一行就行，說明文字會自動從效果產生，不用手寫。
    ========================================================= */
 
@@ -34,10 +35,18 @@ const SELF = p => ({ k:"selfhit", p });
 const SELFON = { on:"self" };
 
 /* 目標：foe 單一敵人（AI 會挑最合適的）/ foeLow 血最少的敵人 / foes 全體敵人 / self 自己 / ally 血最少的隊友 / allies 全體隊友 */
-function sk(id, n, uses, tgt, fx, o){ SKILLS[id] = Object.assign({ id, n, uses, tgt, fx }, o); }
+/* 技能的 AP 消耗：預設依分類決定（在下面加 cat 欄位），也可以在個別技能的選項裡寫 cost 覆蓋 */
+const AP_COST = { basic:0, species:1, variant:2, ult:4 };
+let SK_CAT = "species";
+function sk(id, n, _oldUses, tgt, fx, o){
+  const s = Object.assign({ id, n, tgt, fx, cat:SK_CAT }, o);
+  if(s.cost === undefined) s.cost = AP_COST[s.basic ? "basic" : s.ult ? "ult" : s.cat];
+  s.uses = s.ult ? 1 : Infinity;      // 只有必殺有「一場一次」的限制
+  SKILLS[id] = s;
+}
 
 /* ---------- ① 普攻 ---------- */
-sk("basic", "普攻", Infinity, "foe", [D(1)], { basic:1 });
+sk("basic", "普攻", Infinity, "foe", [D(1)], { basic:1, cat:"basic" });
 
 /* ---------- ② 物種技（依外形） ---------- */
 sk("bounce", "彈跳連擊", 3, "foe", [D(.9, { hits:2 })]);
@@ -75,6 +84,7 @@ Object.assign(SPECIES_SKILL, {
 });
 
 /* ---------- ③ 形態技（依形態）；普通形態用「屬性系基礎技」 ---------- */
+SK_CAT = "variant";
 sk("st_atk", "重擊",     3, "foe", [D(1.5)]);
 sk("st_spd", "疾襲",     3, "foe", [D(.7, { hits:2 }), DG(1, SELFON)]);
 sk("st_mag", "魔彈",     3, "foe", [D(1.5, { st:"mag" })]);
@@ -103,6 +113,7 @@ sk("v_toxic",   "毒霧",     2, "foes", [DOT("poison", .04, 3)]);
 sk("v_metal",   "鋼化",     2, "self", [SH(.25, 3), B("def", .4, 3)]);
 
 /* ---------- ④ 必殺（依最強的天賦）：一場只能用 1 次 ---------- */
+SK_CAT = "ult";
 function ult(id, n, tgt, fx){ sk(id, n, 1, tgt, fx, { ult:1 }); }
 ult("u_atk",   "全力一擊",   "foe",  [D(2.8, { pierce:.3 })]);
 ult("u_spd",   "疾風連斬",   "foe",  [D(1, { hits:3 }), DG(1, SELFON)]);

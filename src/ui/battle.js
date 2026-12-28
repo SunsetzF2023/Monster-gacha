@@ -181,7 +181,7 @@ function btPre(b, o){
 /* ---------- 戰鬥回放 ---------- */
 function btUnitEl(u, side){
   const d = document.createElement("div"); d.className = "bt-u " + side; d.dataset.id = u.id;
-  d.innerHTML = `<div class="bt-fl"></div><div class="bt-spr"></div><div class="bt-nm">${esc(u.name)}</div><div class="bt-hpb"><i></i></div><div class="bt-tags"><span class="rbadge ${u.r}">${u.r}</span><span class="sty" style="background:${BT_STYLE[u.style].c}">${BT_STYLE[u.style].n}</span></div>`;
+  d.innerHTML = `<div class="bt-fl"></div><div class="bt-spr"></div><div class="bt-nm">${esc(u.name)}</div><div class="bt-hpb"><i></i></div><div class="bt-ap"></div><div class="bt-tags"><span class="rbadge ${u.r}">${u.r}</span><span class="sty" style="background:${BT_STYLE[u.style].c}">${BT_STYLE[u.style].n}</span></div>`;
   const cv = entryCanvas(u.e); d.querySelector(".bt-spr").appendChild(cv); return d;
 }
 const btEl = id => document.querySelector(`.bt-u[data-id="${id}"]`);
@@ -189,30 +189,17 @@ function btFloat(id, text, cls){ const u = btEl(id); if(!u) return; const f = do
 function btSetHp(id, hp){ const u = btEl(id); if(!u) return; const max = +u.dataset.max, p = Math.max(0, hp / max * 100); const i = u.querySelector(".bt-hpb i"); i.style.width = p + "%"; i.style.background = p > 50 ? "linear-gradient(90deg,#4cd37b,#9be07b)" : p > 25 ? "linear-gradient(90deg,#f0b43a,#ffe08a)" : "linear-gradient(90deg,#e0533c,#ff8a6a)"; }
 const btWait = ms => new Promise(r => setTimeout(r, BT.skip ? 0 : ms / BT.speed));
 
-async function btFight(o){
-  const mine = teamCards(), seed = (Math.random() * 4294967296) >>> 0;
-  const res = btSimulate(mine, o.cards, seed, { scaleB:o.scale });
-  const run = ++BT.run; BT.skip = false; BT.speed = BT.speed || 1; BT.view = "fight"; BT.from = o.kind === "tower" ? "tower" : "friends";
-  const b = btBody(); $("bt-title").textContent = o.name; $("bt-rec").style.display = "none";
-  b.innerHTML = `<div class="bt-arena" id="bt-arena"><canvas class="bt-bg" id="bt-bg" width="64" height="40"></canvas><div class="bt-row" id="bt-foes"></div><div class="bt-mid"><b id="bt-round">準備</b><span id="bt-line"></span></div><div class="bt-row" id="bt-mine"></div></div>
-    <div class="acts bt-ctl"><button class="obtn" type="button" id="bt-spd">速度 ×${BT.speed}</button><button class="obtn" type="button" id="bt-skip">跳過</button></div><div id="bt-res"></div>`;
-  const mon = o.cards[0] ? MI[o.cards[0].m] : null; drawBg($("bt-bg").getContext("2d"), mon ? sceneOf(mon) : "field", rng(seed));
-  res.init.forEach(u => { const el = btUnitEl(u, u.side === "A" ? "me" : "foe"); el.dataset.max = u.max; $(u.side === "A" ? "bt-mine" : "bt-foes").appendChild(el); btSetHp(u.id, u.hp); });
-  $("bt-spd").addEventListener("click", () => { BT.speed = BT.speed === 1 ? 2 : 1; $("bt-spd").textContent = "速度 ×" + BT.speed; });
-  $("bt-skip").addEventListener("click", () => { BT.skip = true; });
-  const alive = () => run === BT.run && $("btl").classList.contains("on");
-  await btWait(600);
-  for(const e of res.ev){
-    if(!alive()) return;
+/* ---------- 播放一個事件（自動與手動共用） ---------- */
+async function btPlay(e, init){
     if(e.k === "round"){ $("bt-round").textContent = `第 ${e.n} 回合`; $("bt-line").textContent = ""; await btWait(280); }
     else if(e.k === "use"){
-      const el = btEl(e.u), who = res.init.find(x => x.id === e.u);
+      const el = btEl(e.u), who = init.find(x => x.id === e.u);
       if(el && !e.basic){ el.classList.add("glow"); setTimeout(() => el.classList.remove("glow"), 600 / BT.speed); }
-      $("bt-line").innerHTML = e.basic ? `${esc(who.name)} 發動攻擊` : `${esc(who.name)} 使用${e.ult ? "必殺" : ""}【${esc(e.n)}】${e.left > 0 ? `<small>（剩 ${e.left} 次）</small>` : ""}`;
+      $("bt-line").innerHTML = e.basic ? `${esc(who.name)} 發動攻擊` : `${esc(who.name)} 使用${e.ult ? "必殺" : ""}【${esc(e.n)}】${e.cost ? `<small>（${e.cost} AP）</small>` : ""}`;
       if(e.ult){ SFX.charge(3); await btWait(520); } else if(!e.basic){ SFX.charge(1); await btWait(340); } else await btWait(120);
     }
     else if(e.k === "hit"){
-      const a = btEl(e.u), t = btEl(e.t), dir = res.init.find(x => x.id === e.u).side === "A" ? -1 : 1;
+      const a = btEl(e.u), t = btEl(e.t), dir = init.find(x => x.id === e.u).side === "A" ? -1 : 1;
       if(a && !BT.skip) a.animate([{ transform:"translateY(0)" }, { transform:`translateY(${dir * 34}px)` }, { transform:"translateY(0)" }], { duration:300 / BT.speed, easing:"ease-out" });
       await btWait(150);
       if(e.dodge){ btFloat(e.t, "閃避", "dodge"); SFX.tap(); }
@@ -230,7 +217,72 @@ async function btFight(o){
     else if(e.k === "skip"){ btFloat(e.u, "無法行動", "dodge"); await btWait(260); }
     else if(e.k === "revive"){ btFloat(e.t, "不死！", "heal"); btSetHp(e.t, e.hp); btEl(e.t)?.classList.remove("dead"); await btWait(500); }
     else if(e.k === "dead"){ btEl(e.t)?.classList.add("dead"); await btWait(420); }
+  if(e.k === "use") btSetAp(e.u, e.ap);
+  if(e.k === "round") for(const u of BT.units || []) if(u.alive) btSetAp(u.id, u.ap);
+}
+function btSetAp(id, ap){ const u = btEl(id); if(!u) return; const el = u.querySelector(".bt-ap"); if(!el) return; el.innerHTML = Array.from({ length:BT_AP_MAX }, (_, i) => `<i class="${i < ap ? "on" : ""}"></i>`).join(""); }
+
+/* ---------- 手動選技能的面板 ---------- */
+function btChoose(req){
+  return new Promise(resolve => {
+    const bt = BT.bt, u = req.unit, panel = $("bt-pick"); BT.picking = true;
+    const foes = req.foes, mark = id => { document.querySelectorAll(".bt-u.foe").forEach(e => e.classList.toggle("tgt", id === true || e.dataset.id === id)); };
+    const done = (ent, pick) => { BT.picking = false; panel.classList.remove("on"); panel.innerHTML = ""; document.querySelectorAll(".bt-u").forEach(e => e.classList.remove("tgt", "turn")); resolve({ ent, pick }); };
+    const el = btEl(u.id); if(el) el.classList.add("turn");
+    panel.classList.add("on");
+    panel.innerHTML = `<div class="pk-h"><b>${esc(u.name)}</b><span class="pk-ap">AP <i>${u.ap}</i> / ${BT_AP_MAX}</span><button class="obtn" type="button" id="pk-auto">這回合交給 AI</button></div><div class="pk-grid" id="pk-grid"></div><div class="pk-desc" id="pk-desc">點技能看說明，再點一次使用</div><div class="pk-tgt" id="pk-tgt"></div>`;
+    let sel = null;
+    const grid = $("pk-grid");
+    const sg = bt.suggest(u);
+    u.skills.forEach(ent => {
+      const sk = ent.sk, ok = canUse(u, ent), why = ent.left <= 0 ? "已用完" : u.ap < sk.cost ? `AP 不足（要 ${sk.cost}）` : "";
+      const b = document.createElement("button"); b.type = "button"; b.className = "pk-s" + (sk.ult ? " ult" : "") + (ok ? "" : " off") + (sg && sg.ent === ent ? " sug" : "");
+      b.innerHTML = `${sg && sg.ent === ent ? `<i class="sg">AI 建議</i>` : ""}<b>${esc(sk.n)}</b><span>${sk.basic ? "0 AP · 回 +1" : sk.cost + " AP" + (sk.ult ? " · 一場 1 次" : "")}</span>${why ? `<em>${why}</em>` : ""}`;
+      b.addEventListener("click", () => {
+        $("pk-desc").textContent = skillDesc(sk) + (why ? `（${why}）` : "");
+        if(!ok){ SFX.tap(); return; }
+        if(sel === ent){ go(); return; }           // 再點一次 = 使用
+        sel = ent; grid.querySelectorAll(".pk-s").forEach(x => x.classList.remove("sel")); b.classList.add("sel"); SFX.tap();
+        if(sk.tgt === "foe") showTargets(); else { $("pk-tgt").innerHTML = `<button class="pbtn gold" type="button" id="pk-go">使用【${esc(sk.n)}】</button>`; $("pk-go").addEventListener("click", go); mark(false); }
+      });
+      grid.appendChild(b);
+    });
+    function showTargets(){
+      const pv = f => { const p = bt.preview(u, sel.sk, f); return p ? `<small>約 -${p.dmg}${p.kill ? " · 可擊殺" : ""}${p.adv > 0 ? " · 剋制" : p.adv < 0 ? " · 被剋" : ""}</small>` : ""; };
+      $("pk-tgt").innerHTML = `<span class="muted">選擇目標（預估傷害）：</span>` + foes.map(f => `<button class="pbtn dark tg" type="button" data-t="${f.id}"><b>${esc(f.name)}</b><span>血量 ${Math.round(f.hp / f.max * 100)}%</span>${pv(f)}</button>`).join("");
+      $("pk-tgt").querySelectorAll("button").forEach(x => { x.addEventListener("click", () => go(foes.find(f => f.id === x.dataset.t))); x.addEventListener("mouseenter", () => mark(x.dataset.t)); });
+    }
+    function go(target){ if(!sel) return; if(sel.sk.tgt === "foe" && !target) target = foes[0]; done(sel, target); }
+    $("pk-auto").addEventListener("click", () => done(null));
+  });
+}
+
+async function btFight(o){
+  const mine = teamCards(), seed = (Math.random() * 4294967296) >>> 0;
+  const run = ++BT.run; BT.skip = false; BT.speed = BT.speed || 1; BT.view = "fight"; BT.from = o.kind === "tower" ? "tower" : "friends"; BT.picking = false;
+  if(S.btManual === undefined) S.btManual = false;
+  const bt = btBattle(mine, o.cards, seed, { scaleB:o.scale, manual:!!S.btManual }); BT.units = bt.units; BT.bt = bt; const init = bt.init;
+  const b = btBody(); $("bt-title").textContent = o.name; $("bt-rec").style.display = "none";
+  b.innerHTML = `<div class="bt-arena" id="bt-arena"><canvas class="bt-bg" id="bt-bg" width="64" height="40"></canvas><div class="bt-row" id="bt-foes"></div><div class="bt-mid"><b id="bt-round">準備</b><span id="bt-line"></span></div><div class="bt-row" id="bt-mine"></div></div>
+    <div class="bt-pick" id="bt-pick"></div>
+    <div class="acts bt-ctl"><button class="obtn" type="button" id="bt-manual">${S.btManual ? "手動選技能" : "自動戰鬥"}</button><button class="obtn" type="button" id="bt-spd">速度 ×${BT.speed}</button><button class="obtn" type="button" id="bt-skip">跳過</button></div><div id="bt-res"></div>`;
+  const mon = o.cards[0] ? MI[o.cards[0].m] : null; drawBg($("bt-bg").getContext("2d"), mon ? sceneOf(mon) : "field", rng(seed));
+  init.forEach(u => { const el = btUnitEl(u, u.side === "A" ? "me" : "foe"); el.dataset.max = u.max; $(u.side === "A" ? "bt-mine" : "bt-foes").appendChild(el); btSetHp(u.id, u.hp); btSetAp(u.id, u.ap); });
+  $("bt-spd").addEventListener("click", () => { BT.speed = BT.speed === 1 ? 2 : 1; $("bt-spd").textContent = "速度 ×" + BT.speed; });
+  $("bt-skip").addEventListener("click", () => { BT.skip = true; });
+  $("bt-manual").addEventListener("click", () => { S.btManual = !S.btManual; bt.setManual(S.btManual); $("bt-manual").textContent = S.btManual ? "手動選技能" : "自動戰鬥"; save(); SFX.tap(); });
+  const alive = () => run === BT.run && $("btl").classList.contains("on");
+  await btWait(600);
+  let step = bt.it.next(), cursor = 0;
+  while(true){
+    while(cursor < bt.ev.length){ if(!alive()) return; await btPlay(bt.ev[cursor++], init); }
+    if(step.done) break;
+    // 輪到玩家的卡：暫停，等玩家選
+    const choice = (S.btManual && !BT.skip) ? await btChoose(step.value) : null;
+    if(!alive()) return;
+    step = bt.it.next(choice && choice.ent ? choice : undefined);
   }
+  const res = step.value;
   if(!alive()) return;
   const win = res.win === "A"; btRecord(win, o.name); const rw = btReward(o.kind, win, o.floor); refresh();
   win ? SFX.win() : SFX.lose(); if(win) vib([60, 40, 120]);

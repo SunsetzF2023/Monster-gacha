@@ -7,9 +7,13 @@
    ・btSimulate() 是「一次打完」的版本：雙方都交給 AI
    ========================================================= */
 const BT_MAX_ROUNDS = 30;      // 超過這個回合數就比剩餘血量
+const BT_AP_START = 3, BT_AP_MAX = 6, BT_AP_REGEN = 1, BT_AP_BASIC = 1;   // 開場 AP、上限、每回合回復、普攻額外回復
 const BT_STYLE = { atk:{ n:"力", c:"#e0533c" }, spd:{ n:"敏", c:"#3fae6a" }, mag:{ n:"智", c:"#9a5ce6" } };
 const BT_BEATS = { atk:"spd", spd:"mag", mag:"atk" };      // 力克敏、敏克智、智克力（傷害 ×1.2，被克 ×0.85）
 const BT_STAT_NAME = { atk:"攻擊", def:"防禦", mag:"魔力", spd:"速度", luck:"運氣", dodge:"迴避" };
+
+/* 這個技能現在能不能用：還活著、還有次數（必殺一場一次）、AP 夠 */
+const canUse = (u, e) => u.alive && e.left > 0 && u.ap >= e.sk.cost;
 
 function btStyle(st){ const a = st[1], s = st[5], m = st[3]; return a >= s && a >= m ? "atk" : s >= m ? "spd" : "mag"; }
 function btUnit(card, side, i, scale){
@@ -18,7 +22,7 @@ function btUnit(card, side, i, scale){
   const hp = Math.round((120 + st[0] * 2.5) * mult);
   return { id:side + i, side, i, card, e, name:entryName(e), r:e.r, style:btStyle(st), hp, max:hp,
     atk:st[1] * mult, def:st[2], mag:st[3] * mult, luck:st[4], spd:st[5], n:names, pw:I.pw,
-    skills:skillsOf(card).map(sk => ({ sk, left:sk.uses })),
+    skills:skillsOf(card).map(sk => ({ sk, left:sk.uses })), ap:BT_AP_START,
     alive:true, stun:0, dots:[], buffs:[], shield:0, sr:0, dodge:names.has("隱身") ? 1 : 0, revived:false };
 }
 
@@ -30,7 +34,7 @@ function btBattle(cardsA, cardsB, seed, opt = {}){
   let round = 0;
   [A, Bs].forEach(side => { if(side.some(u => u.n.has("群體指揮"))) side.forEach(u => { u.atk *= 1.08; u.mag *= 1.08; }); });   // 光環
   const init = all.map(u => ({ id:u.id, side:u.side, name:u.name, e:u.e, r:u.r, style:u.style, hp:u.hp, max:u.max, pw:u.pw,
-    sk:u.skills.map(x => ({ id:x.sk.id, n:x.sk.n, max:x.sk.uses, ult:x.sk.ult ? 1 : 0 })) }));
+    ap:u.ap, sk:u.skills.map(x => ({ id:x.sk.id, n:x.sk.n, cost:x.sk.cost, ult:x.sk.ult ? 1 : 0 })) }));
 
   /* 屬性（含增益／減益） */
   const stat = (u, s) => u[s] * (1 + Math.max(-.6, u.buffs.filter(b => b.s === s && s !== "luck").reduce((a, b) => a + b.p, 0))) + (s === "luck" ? u.buffs.filter(b => b.s === "luck").reduce((a, b) => a + b.p, 0) : 0);
@@ -86,7 +90,8 @@ function btBattle(cardsA, cardsB, seed, opt = {}){
   }
   function perform(u, ent, pick){
     const sk = ent.sk; if(sk.uses !== Infinity) ent.left--;
-    ev.push({ k:"use", u:u.id, id:sk.id, n:sk.n, ult:sk.ult ? 1 : 0, basic:sk.basic ? 1 : 0, left:ent.left });
+    u.ap -= sk.cost; if(sk.basic) u.ap = Math.min(BT_AP_MAX, u.ap + BT_AP_BASIC);
+    ev.push({ k:"use", u:u.id, id:sk.id, n:sk.n, ult:sk.ult ? 1 : 0, basic:sk.basic ? 1 : 0, cost:sk.cost, ap:u.ap, left:ent.left });
     const tg = targetsOf(u, sk, pick);
     for(const fx of sk.fx){
       const tl = fx.on === "self" ? [u] : fx.on === "allies" ? alliesOf(u) : tg;
@@ -116,7 +121,7 @@ function btBattle(cardsA, cardsB, seed, opt = {}){
     const front = foes[0], base = est(u, front, basic.sk.fx[0]);
     let best = { sc:base * 1.05, ent:basic, pick:front };           // 技能要比普攻明顯更划算才會用
     for(const ent of u.skills){
-      const sk = ent.sk; if(ent === basic || ent.left <= 0) continue;
+      const sk = ent.sk; if(ent === basic || !canUse(u, ent)) continue;
       let pick = null, sc = 0, kills = false;
       if(sk.tgt === "foe"){   // 挑最合適的目標：打得死的先，其次血比例最低
         const dm = sk.fx.find(f => f.k === "dmg");
@@ -140,9 +145,25 @@ function btBattle(cardsA, cardsB, seed, opt = {}){
         }
       }
       if(sk.ult && !(round >= 2 || hpPct < .55 || kills)) sc = 0;      // 必殺只有一次：第 1 回合不亂放，除非能直接擊殺
+      if(!sk.ult){
+        const ult = u.skills.find(x => x.sk.ult && x.left > 0);
+        const afterAp = u.ap - sk.cost, wantUlt = ult && afterAp < ult.sk.cost && !kills && hpPct > .3;
+        if(wantUlt){ const gap = ult.sk.cost - u.ap; sc *= gap <= 0 ? .35 : gap === 1 ? .5 : .75; }   // 想留 AP 放必殺：離必殺越近，普通技能越不划算（但血量太低就別省了）
+        if(u.ap >= BT_AP_MAX - 1) sc *= 1.25;                    // AP 快滿了，不花就浪費
+      }
       if(sc > best.sc) best = { sc, ent, pick };
     }
     return best;
+  }
+
+  /* 給介面用：AI 現在會選哪個技能、打誰（只是建議，不會執行） */
+  const suggest = u => { const c = aiPick(u); return c ? { ent:c.ent, pick:c.pick } : null; };
+
+  /* 給介面用：預估這個技能打這個目標大概多少傷害、打不打得死（不含暴擊與隨機） */
+  function preview(u, sk, t){
+    const dm = sk.fx.filter(f => f.k === "dmg"); if(!dm.length) return null;
+    let tot = 0; dm.forEach(f => { tot += est(u, t, f); });
+    const room = t.hp + t.shield; return { dmg:Math.round(tot), kill:tot >= room, adv:advOf(u, t) };
   }
 
   /* ---------- 回合流程（輪到玩家時會暫停） ---------- */
@@ -154,9 +175,9 @@ function btBattle(cardsA, cardsB, seed, opt = {}){
         if(!u.alive) continue; if(!alive("A").length || !alive("B").length) break;
         if(u.stun > 0){ u.stun--; ev.push({ k:"skip", u:u.id }); continue; }
         let ch = null;
-        if(opt.manual && u.side === "A"){
-          const reply = yield { need:"choose", unit:u, options:u.skills.filter(e => e.left > 0), foes:foesOf(u), round };
-          if(reply && reply.ent && u.skills.includes(reply.ent) && reply.ent.left > 0) ch = { ent:reply.ent, pick:reply.pick };
+        if(opt.manual && u.side === "A"){   // opt.manual 可以隨時被 setManual 改掉，所以每次輪到都重新判斷
+          const reply = yield { need:"choose", unit:u, options:u.skills.filter(e => canUse(u, e)), all:u.skills, foes:foesOf(u), round };
+          if(reply && reply.ent && u.skills.includes(reply.ent) && canUse(u, reply.ent)) ch = { ent:reply.ent, pick:reply.pick };
         }
         if(!ch) ch = aiPick(u);
         if(ch) perform(u, ch.ent, ch.pick);
@@ -166,6 +187,7 @@ function btBattle(cardsA, cardsB, seed, opt = {}){
         u.dots = u.dots.filter(d => d.left-- > 0);
         u.dots.forEach(d => { if(u.alive){ u.hp = Math.max(0, u.hp - d.d); ev.push({ k:"dot", t:u.id, d:d.d, hp:u.hp, s:d.t }); if(u.hp <= 0) kill(u); } });
         if(u.alive && u.n.has("再生")) heal(u, .06);
+        u.ap = Math.min(BT_AP_MAX, u.ap + BT_AP_REGEN);
         u.buffs = u.buffs.filter(b => --b.r > 0);
         if(u.sr > 0 && --u.sr === 0) u.shield = 0;
       });
@@ -174,7 +196,7 @@ function btBattle(cardsA, cardsB, seed, opt = {}){
     const win = a.length && !b.length ? "A" : b.length && !a.length ? "B" : left("A") > left("B") ? "A" : "B";   // 平手算守方贏
     return { win, ev, init, rounds:round, left:{ A:left("A"), B:left("B") } };
   }
-  return { it:run(), ev, init, units:all };
+  return { it:run(), ev, init, units:all, preview, suggest, setManual(v){ opt.manual = !!v; } };
 }
 
 /* 一次打完（雙方都交給 AI） */

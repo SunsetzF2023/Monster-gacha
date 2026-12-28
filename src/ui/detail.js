@@ -32,7 +32,7 @@ function showDetail(card, o = {}){
   art.insertAdjacentHTML("beforeend", `<span class="no">NO. ${card.no}</span>` + (rIdx(e.r) >= 2 ? '<i class="holo"></i>' : ""));
   radar($("dt-radar"), I.st, card);
   /* 戰鬥技能：普攻、物種技、形態技、必殺（說明由效果自動產生） */
-  $("dt-sk").innerHTML = skillsOf(card).map(k => `<div class="sk${k.ult ? " ult" : ""}"><div class="sn"><b>${esc(k.n)}</b><span>${k.basic ? "不限次數" : k.ult ? "必殺 · 1 次" : "可用 " + k.uses + " 次"}</span></div><p>${esc(skillDesc(k))}</p></div>`).join("");
+  $("dt-sk").innerHTML = skillsOf(card).map(k => `<div class="sk${k.ult ? " ult" : ""}"><div class="sn"><b>${esc(k.n)}</b><span>${k.basic ? "0 AP · 回 +1" : k.ult ? k.cost + " AP · 一場 1 次" : k.cost + " AP"}</span></div><p>${esc(skillDesc(k))}</p></div>`).join("");
   const tr = $("dt-tr"); I.traits.slice(0, 3).forEach(t => tr.appendChild(traitChip(t)));
   if(I.traits.length > 3){ const b = document.createElement("button"); b.type = "button"; b.className = "tchip more"; b.innerHTML = `查看更多 <i>${I.traits.length}</i>`; b.addEventListener("click", () => traitsSheet(card)); tr.appendChild(b); }
   dt.classList.add("on"); dt.scrollTop = 0;
