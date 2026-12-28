@@ -182,3 +182,7 @@ select.sort{margin-left:auto;border:1.5px solid var(--line);background:var(--fie
 .subbar .mid{flex:1;text-align:center;font-weight:700;white-space:nowrap}
 .subbar .mid b{color:var(--gold)}
 .banner .q.fm{background:#5a2a7a;font-size:10px}
+
+/* 導航列保護：任何 class 都不能讓按鈕佔滿整行或被撐高 */
+.nav > *{grid-column:auto !important;grid-row:1 !important}
+.nav .center{padding:0 !important}
