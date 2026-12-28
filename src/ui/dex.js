@@ -2,7 +2,7 @@
    圖鑑：我的卡片 / 已收藏 / 全圖鑑（含剪影）、搜尋、熔爐、形態一覽
    ========================================================= */
 const DUST = { N:1, R:3, SR:10, SSR:30, UR:100 };
-const SP_REWARD = { gold:1 };   // 集齊一隻怪物的全部形態
+const SP_REWARD = { basic:3 };   // 集齊一隻怪物的全部形態
 let dView = "all", dSort = "new", dR = new Set(ORDER), dG = "全部", dQ = "", dLimit = 40;
 
 function bestOf(list){ return list.reduce((a, c) => info(c).pw > info(a).pw ? c : a); }

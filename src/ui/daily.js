@@ -13,8 +13,8 @@ const TASKS = [
   { k:"critter", n:3,  d:"抽到 3 隻小動物",      lv:"m", rw:["critter",1] },
   { k:"sr",      n:2,  d:"開出 2 張 SR 以上",    lv:"m", rw:["T",1] },
   { k:"share",   n:1,  d:"分享 1 張卡或名片",    lv:"m", rw:["lucky",1] },
-  { k:"open",    n:14, d:"開啟 14 包",           lv:"h", rw:["super",1] },
-  { k:"ssr",     n:1,  d:"開出 1 張 SSR 以上",   lv:"h", rw:["gold",1] },
+  { k:"open",    n:14, d:"開啟 14 包",           lv:"h", rw:["lucky",1] },
+  { k:"ssr",     n:1,  d:"開出 1 張 SSR 以上",   lv:"h", rw:["lucky",1] },
   { k:"boss",    n:2,  d:"抽到 2 隻頭目",        lv:"h", rw:["boss",1] },
   { k:"form",    n:3,  d:"抽到 3 張特殊形態",    lv:"m", rw:["variant",1] },
   { k:"fate",    n:1,  d:"在命運之輪測 1 個名字", lv:"e", rw:["twin",1] }

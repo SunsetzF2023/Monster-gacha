@@ -1,9 +1,9 @@
 /* =========================================================
    市場：免費基礎包、每 4 小時刷新的貨架、碎片兌換
    ========================================================= */
-const MK_INT = 5 * 60 * 1000, MK_CAP = 7, SHELF_INT = 5 * 60 * 1000;   // 貨架每 5 分鐘重新上架
+const MK_INT = 60 * 1000, MK_CAP = 30, SHELF_INT = 5 * 60 * 1000;   // 貨架每 5 分鐘重新上架
 const EXCH = [["lucky",60],["variant",100],["gamble",150],["super",150],["gold",300],["legend",800]];
-const SHELF_POOL = () => [...THEMES, ...THEMES, "critter","critter","slime","slime","night","mini","twin","boss","variant","variant","ancient","lucky","lucky","africa","africa","gamble","super","gold"];
+const SHELF_POOL = () => ["basic","basic","basic", ...THEMES, ...THEMES, "critter","critter","slime","mini","africa"];
 const DARK_SHELF = ["gold","super","boss","legend","space","variant","night","gamble","ancient"];
 
 function mkTick(){ const now = Date.now(), m = S.mk; if(m.stock >= MK_CAP){ m.t = now; return; } const n = Math.floor((now - m.t) / MK_INT); if(n > 0){ m.stock = Math.min(MK_CAP, m.stock + n); m.t = m.stock >= MK_CAP ? now : m.t + n * MK_INT; } }

@@ -34,7 +34,8 @@ GROUPS.forEach(g => {
       return true;
     });
   g.members = g.mem.map(x => x.sp);
-  if(!g.reward) g.reward = { gold: Math.max(1, Math.ceil(g.mem.length / 2)) };
+  if(!g.reward) g.reward = { basic: g.members.length * 2, lucky: 1 };
+  else { const d = { legend:"gold", gold:"lucky", super:"lucky" }, r = {}; for(const k in g.reward){ const nk = d[k] || k; r[nk] = (r[nk] || 0) + g.reward[k]; } g.reward = r; }
   if(GI[g.id]) console.warn("⚠ 重複的組合 id：", g.id);
   GI[g.id] = g;
 });

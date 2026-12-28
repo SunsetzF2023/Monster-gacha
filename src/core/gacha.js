@@ -2,10 +2,10 @@
    抽卡核心：機率、卡池、開包、升級
    ========================================================= */
 const PITY = 90;   // 連續多少張沒有 SSR+ 就保底
-const SEGS = 10;   // 開幾包升一級
+const SEGS = 5;   // 開幾包升一級
 
 /* 基礎機率（%），隨等級從 Lv1 線性提升到 Lv100 */
-function baseRates(lv){ const b = Math.min((lv || S.lv) - 1, 99) / 99; return { N:80 - 20*b, R:16.5 + 9.5*b, SR:3 + 7*b, SSR:.45 + 2.55*b, UR:.05 + .95*b }; }
+function baseRates(lv){ const b = Math.min((lv || S.lv) - 1, 199) / 199; return { N:80 - 20*b, R:16.5 + 9.5*b, SR:3 + 7*b, SSR:.45 + 2.55*b, UR:.05 + .95*b }; }
 function rateTable(def, lv){
   const r = def.rates ? Object.assign({ N:0, R:0, SR:0, SSR:0, UR:0 }, def.rates) : baseRates(lv);
   if(def.mult) for(const k in def.mult) r[k] *= def.mult[k];
