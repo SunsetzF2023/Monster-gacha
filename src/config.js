@@ -11,7 +11,7 @@
    ========================================================= */
 const CLOUD_CONFIG = {
   url: "https://gwsggzowjibnwbnllctz.supabase.co",
-  key: "",                                  // ← 把 publishable / anon key 貼在引號裡
+  key: "sb_publishable_BcOA0WlsmynG3QPYwMozIQ_cymQueNl",                                  // ← 把 publishable / anon key 貼在引號裡
 
   /* 玩家帳號會換成「帳號@這個網域」給 Supabase 用（不會真的寄信）。一般不用改。 */
   emailDomain: "wanguai.game"
