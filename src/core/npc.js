@@ -9,6 +9,7 @@
 const NPC_COUNT = 40;
 const NPC_EPOCH = Date.UTC(2026, 11, 28, 16, 0, 0);      // 基準時間（上線當天）：所有 NPC 的年齡都從這裡算起
 const NPC_PACE = 1;                           // 成長速度倍率：想讓 NPC 練得更快／更慢，改這個（0.5 = 慢一半）
+const NPC_SHOW_TAG = false;                   // 要不要在榜單上顯示「人機」小標籤：false = 不顯示（預設，維持沉浸感）；想標示時改成 true
 const NPC_TAG = "人機";
 
 /* ---------- 名字：模仿真人網名（預設名、拼音、英文、廣東話、迷因、火星文……） ---------- */

@@ -51,7 +51,7 @@ function btBoard(b){
   const draw = () => {
     if(BT.view !== "board" || BT.run !== run || !$("bd-list")) return;
     const { top, my } = bdRows(), L = $("bd-list"); L.innerHTML = "";
-    $("bd-me").innerHTML = `<div class="bd-rk">${my.rank <= 999 ? "第 " + my.rank + " 名" : "榜外"}</div><div class="grow"><b>你的戰績</b><small class="muted">${my.wins} 勝 ${my.losses} 敗 · 勝率 ${bdRate(my)}${my.local && !Cloud.loggedIn ? " · 未登入，只和人機比較" : ""}</small></div>`;
+    $("bd-me").innerHTML = `<div class="bd-rk">${my.rank <= 999 ? "第 " + my.rank + " 名" : "榜外"}</div><div class="grow"><b>你的戰績</b><small class="muted">${my.wins} 勝 ${my.losses} 敗 · 勝率 ${bdRate(my)}${my.local && !Cloud.loggedIn ? " · 未登入" : ""}</small></div>`;
     $("bd-note").innerHTML = BD.err ? `<p class="muted" style="margin:8px 2px">${esc(BD.err)}</p>` : (!Cloud.loggedIn && Cloud.on ? `<p class="muted" style="margin:8px 2px">登入雲端帳號後，你的勝場才會出現在榜單上，其他真人玩家也看得到你。</p>` : "");
     top.forEach((r, i) => L.appendChild(bdRow(r, i + 1)));
     if(!top.length) L.innerHTML = `<div class="empty">榜單還是空的</div>`;
@@ -68,7 +68,7 @@ function bdRow(r, rank){
   const d = document.createElement("div"); d.className = "panel frow bd-r" + (r.me ? " me" : "") + (rank <= 3 ? " top" + rank : ""); d.style.alignItems = "flex-start";
   const cards = r.npc ? r.team : (r.snaps || []).map(unsnap).filter(Boolean).slice(0, 3), pr = presence({ seen_ago:r.seen_ago });
   d.innerHTML = `<div class="bd-n">${bdMedal(rank)}</div><div class="av"><i class="pdot ${pr.on ? "on" : ""}"></i></div>
-    <div class="grow"><b>${esc(r.name)}${r.npc ? `<em class="npc-tag">${NPC_TAG}</em>` : ""}${r.me ? `<em class="me-tag">你</em>` : ""}</b>
+    <div class="grow"><b>${esc(r.name)}${r.npc && NPC_SHOW_TAG ? `<em class="npc-tag">${NPC_TAG}</em>` : ""}${r.me ? `<em class="me-tag">你</em>` : ""}</b>
       <small><b style="color:var(--ink)">${r.wins}</b> 勝 ${r.losses} 敗 · Lv ${r.lv}${pr.text ? ` · <span class="${pr.on ? "pon" : ""}">${pr.text}</span>` : ""}</small><div class="show"></div>
       <div class="acts" style="margin-top:6px"><button class="pbtn gold" type="button" ${cards.length && !r.me ? "" : "disabled"} style="padding:6px">${r.me ? "這是你" : cards.length ? "挑戰" : "沒有防守隊"}</button></div></div>`;
   d.querySelector(".av").appendChild(entryCanvas(friendAva({ avatar:r.avatar })));
