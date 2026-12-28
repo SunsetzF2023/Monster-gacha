@@ -3,6 +3,17 @@
    ========================================================= */
 const PITY = 90;   // 連續多少張沒有 SSR+ 就保底
 const SEGS = 5;   // 開幾包升一級
+const XP = { N:1, R:2, SR:5, SSR:10, UR:30 };
+const XP_NAME = { N:"普通卡", R:"稀有卡", SR:"超稀有卡", SSR:"傳說卡", UR:"神話卡" };
+function xpNeed(lv){ return 10 + Math.floor((lv || S.lv) / 10) * 2; }
+function gainXp(n){
+  S.xp = (S.xp || 0) + n;
+  while(S.xp >= xpNeed(S.lv)){
+    S.xp -= xpNeed(S.lv); S.lv++;
+    const rw = lvReward(S.lv); for(const k in rw) S.packs[k] = (S.packs[k] || 0) + rw[k];
+    pendingLv.push({ lv:S.lv, rw });
+  }
+}
 
 /* 基礎機率（%），隨等級從 Lv1 線性提升到 Lv100 */
 function baseRates(lv){ const b = Math.min((lv || S.lv) - 1, 199) / 199; return { N:80 - 20*b, R:16.5 + 9.5*b, SR:3 + 7*b, SSR:.45 + 2.55*b, UR:.05 + .95*b }; }
@@ -92,12 +103,7 @@ function openPacks(key, n){
     }
     const best = cards.reduce((a, x) => Math.max(a, rIdx(ce(x.c).r)), 0);
     S.streak = best >= 1 ? S.streak + 1 : 0; S.best = Math.max(S.best, S.streak);
-    S.seg.push(ORDER[best]);
-    if(S.seg.length >= SEGS){
-      S.seg = []; S.lv++; const rw = lvReward(S.lv);
-      for(const k in rw) S.packs[k] = (S.packs[k] || 0) + rw[k];
-      pendingLv.push({ lv:S.lv, rw });
-    }
+    gainXp(cards.reduce((a, x) => a + XP[ce(x.c).r], 0));
     out.push({ cards, best });
   }
   save(); return out;
@@ -105,7 +111,8 @@ function openPacks(key, n){
 
 const THEMES = Object.keys(PACKS).filter(k => PACKS[k].theme);
 function lvReward(lv){
-  const rw = { basic:1 }; rw[THEMES[lv % THEMES.length]] = 1;
+  const rw = { basic:1 };
+  if(lv % 3 === 0) rw[THEMES[Math.floor(lv / 3) % THEMES.length]] = 1;
   if(lv % 5 === 0) rw.variant = 1; if(lv % 10 === 0) rw.lucky = 1; if(lv % 20 === 0) rw.gold = 1; if(lv % 50 === 0) rw.legend = 1;
   return rw;
 }

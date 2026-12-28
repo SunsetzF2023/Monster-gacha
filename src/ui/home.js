@@ -6,8 +6,10 @@ function totalPacks(){ return Object.keys(S.packs).reduce((a, k) => a + (PACKS[k
 
 function renderHome(){
   $("lvtxt").textContent = S.lv + " 級";
-  $("segs").innerHTML = Array.from({ length:SEGS }, (_, i) => `<i class="${S.seg[i] || ""}${i === S.seg.length - 1 ? " new" : ""}"></i>`).join("");
-  $("chest").classList.toggle("ready", S.seg.length >= SEGS - 1);
+  const need = xpNeed(S.lv), on = Math.min(10, Math.floor((S.xp || 0) / need * 10));
+  $("segs").innerHTML = Array.from({ length:10 }, (_, i) => `<i class="${i < on ? "xp" : ""}"></i>`).join("");
+  $("segs").title = `${S.xp || 0} / ${need} exp`;
+  $("chest").classList.toggle("ready", (S.xp || 0) >= xpNeed(S.lv) * .8);
   const keys = ownedKeys(); if(!keys.includes(S.sel)) S.sel = keys[0] || "basic";
   const st = $("stage"), have = S.packs[S.sel] || 0; st.innerHTML = "";
   if(!have){
@@ -37,7 +39,7 @@ function renderHome(){
 
 function chestSheet(){
   const rw = lvReward(S.lv + 1);
-  const sh = openSheet(sheetHd("升級寶箱") + `<p class="muted">再開 <b>${SEGS - S.seg.length}</b> 包升到 Lv ${S.lv + 1}。每開一包，進度條會亮起一格，顏色代表那包開出的最高稀有度。</p><div class="rwds" id="ch-rw"></div>`);
+  const sh = openSheet(sheetHd("升級寶箱") + `<p class="muted">還差 <b>${xpNeed(S.lv) - (S.xp || 0)}</b> exp 升到 Lv ${S.lv + 1}。每張卡依稀有度給經驗：普通 +1、稀有 +2、超稀有 +5、傳說 +10、神話 +30。</p><div class="rwds" id="ch-rw"></div>`);
   rewardRow($("ch-rw"), rw);
 }
 
@@ -45,7 +47,7 @@ function infoSheet(){
   const r0 = baseRates(S.lv), r1 = baseRates(S.lv + 1), r9 = baseRates(100), tot = o => ORDER.reduce((a, k) => a + o[k], 0);
   const row = (lab, o) => `<tr><th>${lab}</th>${ORDER.map(k => `<td>${(o[k] / tot(o) * 100).toFixed(2)}%</td>`).join("")}</tr>`;
   const byR = {}; ENTRIES.forEach(e => byR[e.r] = (byR[e.r] || 0) + 1);
-  openSheet(sheetHd("機率說明") + `<p class="muted">下表是怪物本身的稀有度機率，會隨等級提升；每開 ${SEGS} 包升一級。連續 ${PITY} 張沒有 SSR 以上時，下一張必出 SSR 以上。</p>
+  openSheet(sheetHd("機率說明") + `<p class="muted">下表是怪物本身的稀有度機率，會隨等級提升；每張卡依稀有度給經驗，經驗滿了就升級。連續 ${PITY} 張沒有 SSR 以上時，下一張必出 SSR 以上。</p>
     <table class="rt"><tr><th></th>${ORDER.map(k => `<th><span class="rbadge ${k}">${k}</span></th>`).join("")}</tr>${row("Lv " + S.lv, r0)}${row("Lv " + (S.lv + 1), r1)}${row("Lv 100", r9)}
     <tr><th>圖鑑格</th>${ORDER.map(k => `<td>${byR[k] || 0}</td>`).join("")}</tr></table>
     <div class="hd" style="margin-top:14px"><h2 style="font-size:18px">形態</h2></div>

@@ -73,7 +73,7 @@ function renderOpenBtns(){
 async function reveal(s, quick){
   if(s.classList.contains("flip") || s._busy) return; s._busy = 1;
   const e = ce(s._c); s.classList.add("flip"); SFX.flip();
-  await sleep(quick ? 120 : 220); SFX.reveal(e.r);
+  await sleep(quick ? 120 : 220); SFX.reveal(e.r); expPop(e.r);
   if(rIdx(e.r) >= 3) await legend(s._c);
   if(!quick) renderOpenBtns();
 }
@@ -118,3 +118,12 @@ function showLevelUps(){
 
 $("o-pack").addEventListener("click", tearOpen);
 $("o-skip").addEventListener("click", () => { if(!OP) return; if(OP.stage === 0){ OP.stage = 1; $("opk").style.display = "none"; dealCards(); } revealAll(); });
+
+/* 翻牌時飄出「普通卡 exp+1」 */
+function expPop(r){
+  let box = document.getElementById("xpfx");
+  if(!box){ box = document.createElement("div"); box.id = "xpfx"; box.className = "xpfx"; document.body.appendChild(box); }
+  const c = document.createElement("div"); c.className = "xpchip"; c.style.setProperty("--xc", RCOL[r]);
+  c.innerHTML = `<i></i>${XP_NAME[r]} <b>exp+${XP[r]}</b>`; box.appendChild(c);
+  setTimeout(() => c.remove(), 1900);
+}
