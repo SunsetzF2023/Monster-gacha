@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#f3efe6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>萬怪之一 · Monster Gacha</title>
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/cards.css">
+<link rel="stylesheet" href="assets/css/pages.css">
+<link rel="stylesheet" href="assets/css/overlays.css">
+<script>try{var t=JSON.parse(localStorage.getItem("wanguai-v4")||"{}").theme;if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body>
+<div class="app">
+  <!-- 側邊按鈕（只在主頁顯示） -->
+  <aside class="side" id="side">
+    <button class="sbtn" type="button" id="sd-prof" aria-label="我的"><canvas id="ava" width="16" height="16"></canvas><i class="badge" id="b-prof" style="min-width:30px;font-size:10px">登入</i></button><small>我的</small>
+    <button class="sbtn" type="button" id="sd-daily" aria-label="每日任務"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM8.5 11l2 2 4-4M8.5 17h7"/></svg><i class="badge" id="b-daily"></i></button><small>每日任務</small>
+    <button class="sbtn" type="button" id="sd-friend" aria-label="好友"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c3 .1 5 1.8 5.5 4.8"/></svg></button><small>好友</small>
+    <button class="sbtn" type="button" id="sd-fate" aria-label="轉世台"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M21 3v6h-6"/><circle cx="12" cy="12" r="3"/></svg></button><small>轉世台</small>
+  </aside>
+
+  <!-- 主頁 -->
+  <section class="page on" id="pg-home">
+    <div class="hero"><h1><em>萬</em>怪之一</h1><p>從手遊史上的所有怪物中抽一隻！</p></div>
+    <div class="lvrow"><b id="lvtxt">1 級</b><button class="ibtn" type="button" id="lvinfo" aria-label="機率說明">i</button><div class="segs" id="segs"></div><button class="chest" type="button" id="chest" aria-label="升級獎勵"><canvas id="chestc" width="16" height="16"></canvas></button></div>
+    <div class="stage" id="stage"></div>
+    <div class="multi" id="multi"></div>
+    <div class="pity" id="pity"></div>
+    <button class="bulkbtn" type="button" id="bulk-btn"><span>⚡ 一鍵開包</span><small id="bulk-n">全部 0 包</small></button>
+    <div class="tray" id="tray"></div>
+  </section>
+
+  <!-- 圖鑑 -->
+  <section class="page" id="pg-dex">
+    <div class="dexhead"><h1>圖鑑</h1>
+      <button class="chip dark" type="button" id="d-furn"><svg viewBox="0 0 24 24" fill="#ff9a3a"><path d="M12 2c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-3.5 2-5 .8 1.5 1.5 2 2.5 2C11 7 11 4 12 2z"/></svg>熔爐</button>
+      <button class="chip lite" type="button" id="d-prog" style="position:relative"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="16" y="4" width="4" height="16" rx="1"/></svg>收集進度<i class="badge" id="b-col"></i></button>
+    </div>
+    <div class="muted" id="d-sum"></div>
+    <div class="tools">
+      <div class="seg" id="d-seg"><button type="button" data-v="all" class="on">全部</button><button type="button" data-v="fav">已收藏</button><button type="button" data-v="book">圖鑑</button></div>
+      <button class="rbtn" type="button" id="d-sbtn" aria-label="搜尋"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+      <select class="sort" id="d-sort" aria-label="排序"><option value="new">最新收錄</option><option value="rar">稀有度</option><option value="pow">戰力</option><option value="no">編號</option></select>
+    </div>
+    <div class="search" id="d-search"><input class="io" id="d-q" placeholder="搜尋名稱、遊戲或形態（例如：暗影、史萊姆）" autocomplete="off"></div>
+    <div class="rfil" id="d-rfil"></div>
+    <div class="gfil" id="d-gfil"></div>
+    <div class="grid" id="d-grid"></div>
+    <button class="obtn more" type="button" id="d-more">載入更多</button>
+  </section>
+
+  <!-- 收集進度 -->
+  <section class="page" id="pg-col">
+    <button class="backbtn" type="button" id="c-back">← 返回圖鑑</button>
+    <div class="colhead"><h1>收集進度</h1></div>
+    <div class="panel cstat" id="c-stat"></div>
+    <div class="mini2" id="c-mini"></div>
+    <div class="grph"><h2>怪物組合</h2><span id="c-gct">0 / 0</span></div>
+    <p class="grpd">標「?」的成員任何形態都算；標了形態（例如「暗影?」）的必須是那個形態。每組限領一次。</p>
+    <div class="tools" style="margin-top:0">
+      <div class="seg" id="c-seg"><button type="button" data-v="all" class="on">全部</button><button type="button" data-v="done">已集齊</button><button type="button" data-v="doing">收集中</button><button type="button" data-v="none">未收集</button></div>
+      <select class="sort" id="c-sort" aria-label="排序"><option value="def">預設</option><option value="prog">進度</option></select>
+    </div>
+    <div id="c-list"></div>
+  </section>
+
+  <!-- 獎盃 -->
+  <section class="page" id="pg-tro">
+    <div class="ttl"><h1>獎盃</h1><span class="ct" id="t-ct">0 <small>/ 0</small></span></div>
+    <div id="t-list"></div>
+  </section>
+
+  <!-- 市場 -->
+  <section class="page" id="pg-mkt">
+    <div class="ttl"><h1>市場</h1></div>
+    <div class="panel mkhero" id="m-free"></div>
+    <div class="shelfh"><span>貨架重置 <b id="m-reset">--:--:--</b></span><span>每 5 分鐘重新上架</span></div>
+    <div class="shelf" id="m-shelf"></div>
+    <div class="shelfh"><span>命運之輪 · 免費、不限次數</span></div>
+    <div id="m-fate"></div>
+    <div class="shelfh"><span>碎片兌換 · 你有 <b id="m-dust">0</b> 碎片</span></div>
+    <div id="m-exch"></div>
+  </section>
+</div>
+
+<!-- 底部導航 -->
+<div class="navw">
+  <nav class="nav">
+    <button type="button" data-pg="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>主頁</button>
+    <button type="button" data-pg="dex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="12" height="15" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v13"/></svg>圖鑑</button>
+    <button type="button" class="center" id="nav-open" aria-label="開包"><span class="cring"></span><span class="cpk" id="nav-pk"></span><span class="cst s1">✦</span><span class="cst s2">✦</span><span class="n" id="nav-n">0</span></button>
+    <button type="button" data-pg="tro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 21h8"/></svg>獎盃</button>
+    <button type="button" data-pg="mkt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9l2-5h12l2 5M4 9h16v11H4zM4 9a3 3 0 0 0 5 0 3 3 0 0 0 6 0 3 3 0 0 0 5 0M10 20v-5h4v5"/></svg>市場<i class="badge" id="b-mkt"></i></button>
+  </nav>
+  <div class="subbar">
+    <button class="obtn round" type="button" id="s-info" aria-label="說明">i</button>
+    <button class="obtn" type="button" id="s-set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>設定</button>
+    <div class="mid">已開啟 <b id="s-opened">0</b> 包</div>
+    <button class="obtn round" type="button" id="s-theme" aria-label="切換夜間模式"></button>
+    <button class="obtn" type="button" id="s-gift"><svg viewBox="0 0 24 24" fill="none" stroke="#e0533c" stroke-width="2"><rect x="3" y="9" width="18" height="12" rx="1"/><path d="M2 9h20v-3H2zM12 6v15M12 6C10 2 6 2 6.5 4.5 7 6 12 6 12 6zm0 0c2-4 6-4 5.5-1.5C17 6 12 6 12 6z"/></svg>禮物<i class="badge" id="b-gift"></i></button>
+  </div>
+</div>
+
+<!-- 浮層 -->
+<div class="mask" id="mask"><div class="sheet" id="sheet"></div></div>
+<div class="detail" id="detail"></div>
+<div class="open" id="open">
+  <button class="skip" type="button" id="o-skip">跳過</button>
+  <h3 id="o-title">基礎包</h3>
+  <div class="hint" id="o-hint">點擊撕開卡包</div>
+  <div class="opk" id="opk"><div class="aura" id="o-aura"></div><div class="pw" id="o-pack"></div></div>
+  <div class="slots" id="o-slots"></div>
+  <div class="ob" id="o-btns"></div>
+</div>
+<div class="bulk" id="bulk">
+  <div class="bk-anim" id="bk-anim"><div class="bk-stack" id="bk-stack"></div><div class="bk-count" id="bk-count"></div></div>
+  <div class="bk-res" id="bk-res">
+    <h3>一鍵開包</h3><p class="bk-title" id="bk-title"></p>
+    <div class="bk-r" id="bk-r"></div>
+    <div class="bk-meta" id="bk-meta"></div>
+    <p class="bk-lv" id="bk-lv"></p>
+    <p class="bk-hl" id="bk-hl"></p>
+    <div class="grid g3" id="bk-grid"></div>
+    <div class="ob bk-btns"><button class="obtn" type="button" id="bk-smelt">一鍵熔煉重複</button><button class="obtn" type="button" id="bk-dex">去圖鑑</button><button class="pbtn gold" type="button" id="bk-done">收下</button></div>
+  </div>
+</div>
+<div class="legend" id="legend"><div class="rays"></div><div class="lgc" id="lg-card"></div><div class="lt"><b id="lg-r">SSR</b><span id="lg-t">傳說降臨</span></div><div class="tap">點擊繼續</div></div>
+<div class="toast" id="toast"></div>
+
+<!-- ⓪ 雲端設定 -->
+<script src="src/config.js"></script>
+<!-- ① 資料（新增遊戲時，在 monsters/ 加一個檔案，並在這裡加一行） -->
+<script src="src/core/util.js"></script>
+<script src="src/data/registry.js"></script>
+<script src="src/data/sprites.js"></script>
+<script src="src/data/variants.js"></script>
+<script src="src/data/flavor.js"></script>
+<script src="src/data/monsters/angry-birds.js"></script>
+<script src="src/data/monsters/classic-mobile.js"></script>
+<script src="src/data/monsters/terraria.js"></script>
+<script src="src/data/monsters/genshin.js"></script>
+<script src="src/data/monsters/pokemon-go.js"></script>
+<script src="src/data/monsters/battle-cats.js"></script>
+<script src="src/data/monsters/kungfu-panda.js"></script>
+<script src="src/data/groups.js"></script>
+<script src="src/data/packs.js"></script>
+<!-- ② 核心 -->
+<script src="src/core/catalog.js"></script>
+<script src="src/core/state.js"></script>
+<script src="src/core/audio.js"></script>
+<script src="src/core/stats.js"></script>
+<script src="src/core/pixel.js"></script>
+<script src="src/core/gacha.js"></script>
+<script src="src/core/cloud.js"></script>
+<!-- ③ 介面 -->
+<script src="src/ui/components.js"></script>
+<script src="src/ui/home.js"></script>
+<script src="src/ui/opening.js"></script>
+<script src="src/ui/bulk.js"></script>
+<script src="src/ui/detail.js"></script>
+<script src="src/ui/dex.js"></script>
+<script src="src/ui/collection.js"></script>
+<script src="src/ui/trophies.js"></script>
+<script src="src/ui/market.js"></script>
+<script src="src/ui/daily.js"></script>
+<script src="src/ui/social.js"></script>
+<script src="src/ui/fate.js"></script>
+<script src="src/ui/settings.js"></script>
+<script src="src/ui/account.js"></script>
+<!-- ④ 啟動 -->
+<script src="src/main.js"></script>
+</body>
+</html>
