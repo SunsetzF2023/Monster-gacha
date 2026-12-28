@@ -39,7 +39,7 @@ function renderHome(){
 
 function chestSheet(){
   const rw = S.lv >= LV_CAP ? {} : lvReward(S.lv + 1);
-  const sh = openSheet(sheetHd("升級寶箱") + `<p class="muted">${S.lv >= LV_CAP ? `你已經達到最高等級 Lv ${LV_CAP}！` : `還差 <b>${xpNeed(S.lv) - (S.xp || 0)}</b> exp 升到 Lv ${S.lv + 1}。`}每張卡依稀有度給經驗：普通 +1、稀有 +2、超稀有 +5、傳說 +10、神話 +30。</p><div class="rwds" id="ch-rw"></div>`);
+  const sh = openSheet(sheetHd("升級寶箱") + `<p class="muted">${S.lv >= LV_CAP ? `你已經達到最高等級 Lv ${LV_CAP}！` : `還差 <b>${xpNeed(S.lv) - (S.xp || 0)}</b> exp 升到 Lv ${S.lv + 1}。`}每張卡依稀有度給經驗：${ORDER.map(k => RNAME[k] + " +" + XP[k]).join("、")}。</p><div class="rwds" id="ch-rw"></div>`);
   rewardRow($("ch-rw"), rw);
 }
 

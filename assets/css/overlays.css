@@ -389,3 +389,11 @@ body.noscroll{overflow:hidden}
 .detail{z-index:69}
 /* ===== 好友列表：取消「刪除」按鈕，避免誤觸（程式碼還在，之後要恢復只要刪掉這一行） ===== */
 .frow [data-d]{display:none!important}
+
+/* ---------- 降臨畫面的 EXP 徽章 ---------- */
+.legend .lg-xp{position:relative;z-index:2;margin-top:14px;display:flex;align-items:center;gap:8px;padding:8px 18px;border-radius:999px;background:rgba(20,12,40,.78);color:#fff;font-weight:900;font-size:15px;letter-spacing:1px;white-space:nowrap;
+  box-shadow:0 0 0 1.5px var(--xc),0 0 16px var(--xc);opacity:0}
+.legend .lg-xp i{width:9px;height:9px;border-radius:50%;background:var(--xc);box-shadow:0 0 8px var(--xc)}
+.legend .lg-xp b{color:var(--xc);font-size:17px}
+.legend .lg-xp.go{animation:lgxp .6s .9s cubic-bezier(.2,1.5,.4,1) forwards}
+@keyframes lgxp{0%{opacity:0;transform:translateY(14px) scale(.7)}100%{opacity:1;transform:none}}

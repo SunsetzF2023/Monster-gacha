@@ -73,8 +73,8 @@ function renderOpenBtns(){
 async function reveal(s, quick){
   if(s.classList.contains("flip") || s._busy) return; s._busy = 1;
   const e = ce(s._c); s.classList.add("flip"); SFX.flip();
-  await sleep(quick ? 120 : 220); SFX.reveal(e.r); expPop(e.r);
-  if(rIdx(e.r) >= 3) await legend(s._c);
+  await sleep(quick ? 120 : 220); SFX.reveal(e.r);
+  if(rIdx(e.r) >= 3) await legend(s._c); else expPop(e.r);
   if(!quick) renderOpenBtns();
 }
 async function revealAll(){
@@ -91,6 +91,7 @@ function legend(card){
     lg.className = "legend on " + e.r; lg.style.setProperty("--lc", RCOL[e.r]);
     $("lg-card").innerHTML = ""; $("lg-card").appendChild(cardEl(card, { click:false }));
     $("lg-r").textContent = e.r;
+    { const x = $("lg-xp"); x.style.setProperty("--xc", RCOL[e.r]); x.innerHTML = `<i></i>${XP_NAME[e.r]} <b>exp +${XP[e.r]}</b>`; x.classList.remove("go"); void x.offsetWidth; x.classList.add("go"); }   // 經驗值直接顯示在降臨畫面上（原本的飄字會被這個全螢幕畫面蓋住）
     $("lg-t").textContent = { M:"神 話 降 臨", UR:"萬 中 無 一", L:"傳 說 降 臨", E:"史 詩 降 臨" }[e.r] || (e.m.k === "boss" ? "頭 目 降 臨" : "金 光 乍 現");
     lg.querySelectorAll(".pt").forEach(p => p.remove());
     const cols = { UR:["#ff6b9d","#ffe66b","#7be07b","#5cc8ff","#b07cff","#fff"], M:["#ff4a3a","#ff9a3a","#ffd060","#ff2a1a","#fff"], L:["#ff6bb0","#ffb3d6","#fff","#ff8ac4"], E:["#9a5ce6","#c8a0ff","#fff","#7a3fd6"] }[e.r] || ["#ffe08a","#fff6c8","#f1c45b","#fff"];
