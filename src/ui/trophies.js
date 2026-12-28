@@ -19,7 +19,7 @@ function trophies(){
     { n:"七十二變",   d:v => `${v} 隻怪物集齊全部形態`, v:fullSp, t:[1,5,15,40,M.length] },
     { n:"組合大師",   d:v => `完成 ${v} 個怪物組合`, v:grp, t:[1,5,15,30,GROUPS.length] },
     { n:"星空觀測者", d:v => `收集 ${v} 種星空形態`, v:forms("cosmic"), t:[1,5,15,40,M.length] },
-    { n:"博學",       d:v => `收集 ${v} 種 SR 以上的特性`, v:tset.size, t:[5,15,25,TRAITS.length] },
+    { n:"博學",       d:v => `收集 ${v} 種 SR 以上的特性`, v:tset.size, t:[5,15,25,TRAIT_SRPLUS_N] },
     { n:"小動物之友", d:v => `收集 ${v} 種小動物`, v:cnt(m => m.k === "critter"), t:[3,6,9,M.filter(m => m.k === "critter").length] },
     { n:"屠龍者",     d:v => `收集 ${v} 種頭目`, v:cnt(m => m.k === "boss"), t:[1,5,10,M.filter(m => m.k === "boss").length] },
     { n:"天選之人",   d:v => `擁有 ${v} 張 UR`, v:S.cards.filter(c => ce(c).r === "UR").length, t:[1,3,5,10,20] },
