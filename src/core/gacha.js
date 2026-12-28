@@ -1,10 +1,10 @@
 /* =========================================================
    抽卡核心：機率、卡池、開包、升級
    ========================================================= */
-const PITY = 90;   // 連續多少張沒有 SSR+ 就保底
+const PITY = 150;   // 連續多少張沒有 SSR+ 就保底（SSR、E、L 其中之一）
 const SEGS = 5;   // 開幾包升一級
-const XP = { N:1, R:2, SR:5, SSR:10, UR:30 };
-const XP_NAME = { N:"普通卡", R:"稀有卡", SR:"超稀有卡", SSR:"傳說卡", UR:"神話卡" };
+const XP = { N:1, R:2, SR:5, SSR:10, E:20, L:40, UR:80, M:200 };
+const XP_NAME = { N:"普通卡", R:"稀有卡", SR:"超稀有卡", SSR:"極稀有卡", E:"史詩卡", L:"傳說卡", UR:"究極卡", M:"神話卡" };
 function xpNeed(lv){ return 10 + Math.floor((lv || S.lv) / 10) * 2; }
 function gainXp(n){
   S.xp = (S.xp || 0) + n;
@@ -15,10 +15,24 @@ function gainXp(n){
   }
 }
 
-/* 基礎機率（%），隨等級從 Lv1 線性提升到 Lv100 */
-function baseRates(lv){ const b = Math.min((lv || S.lv) - 1, 199) / 199; return { N:80 - 20*b, R:16.5 + 9.5*b, SR:3 + 7*b, SSR:.45 + 2.55*b, UR:.05 + .95*b }; }
+/* =========================================================
+   基礎機率（每張卡，%）
+   Lv1 → Lv200 之間，稀有度越高成長越慢（用等比方式內插），N 是剩下的部分
+   想調難度：改下面兩個表。Lv1 是剛開始玩的機率，Lv200 是滿級的機率
+   ========================================================= */
+const LV_CAP = 200;
+const RATE_LV1 = { R:22,  SR:5.2, SSR:1.0, E:.2,   L:.04,  UR:.008, M:.001 };
+const RATE_MAX = { R:28,  SR:11,  SSR:3.5, E:1.2,  L:.35,  UR:.07,  M:.008 };
+function baseRates(lv){
+  const t = Math.min(Math.max((lv || S.lv) - 1, 0), LV_CAP - 1) / (LV_CAP - 1), r = {}; let sum = 0;
+  for(const k in RATE_LV1){ r[k] = RATE_LV1[k] * Math.pow(RATE_MAX[k] / RATE_LV1[k], t); sum += r[k]; }
+  r.N = 100 - sum; return r;
+}
+/* 保底 / 「必出一張好的」時的稀有度 */
+const GUARANTEE = { SSR:86, E:11.5, L:2.2, UR:.3 };
+function guaranteeRar(){ return pickR(Object.assign(rBlank(), GUARANTEE)); }
 function rateTable(def, lv){
-  const r = def.rates ? Object.assign({ N:0, R:0, SR:0, SSR:0, UR:0 }, def.rates) : baseRates(lv);
+  const r = def.rates ? Object.assign(rBlank(), def.rates) : baseRates(lv);
   if(def.mult) for(const k in def.mult) r[k] *= def.mult[k];
   if(def.min) ORDER.forEach(k => { if(rIdx(k) < rIdx(def.min)) r[k] = 0; });
   return r;
@@ -45,21 +59,21 @@ function weighted(list, w, r = Math.random){ let x = r() * list.reduce((a, e) =>
 const POOLS = {}, EXACT = {};
 function poolOf(key){
   if(POOLS[key]) return POOLS[key];
-  const b = { N:[], R:[], SR:[], SSR:[], UR:[] }; M.forEach(m => { if(inPack(PACKS[key], m)) b[m.r].push(m); });
+  const b = Object.fromEntries(ORDER.map(k => [k, []])); M.forEach(m => { if(inPack(PACKS[key], m)) b[m.r].push(m); });
   return POOLS[key] = b;
 }
 function exactOf(key){
   if(EXACT[key]) return EXACT[key];
-  const def = PACKS[key], b = { N:[], R:[], SR:[], SSR:[], UR:[] };
+  const def = PACKS[key], b = Object.fromEntries(ORDER.map(k => [k, []]));
   ENTRIES.forEach(e => { if(inPack(def, e.m) && formOk(def, e)) b[e.r].push(e); });
   return EXACT[key] = b;
 }
 function pickForm(def, m, r = Math.random){ const list = m.forms.filter(e => formOk(def, e)); return list.length ? weighted(list, e => formW(def, e), r) : m.forms[0]; }
-function rarOrder(def, i){ const lo = def.min ? rIdx(def.min) : 0, o = [i]; for(let d = 1; d < 5; d++){ if(def.min) o.push(i + d, i - d); else o.push(i - d, i + d); } return { o, lo }; }
+function rarOrder(def, i){ const lo = def.min ? rIdx(def.min) : 0, o = [i]; for(let d = 1; d < ORDER.length; d++){ if(def.min) o.push(i + d, i - d); else o.push(i - d, i + d); } return { o, lo }; }
 function pickEntry(key, rar){
   const def = PACKS[key], { o, lo } = rarOrder(def, rIdx(rar));
   for(const strict of [1, 0]) for(const j of o){
-    if(j < 0 || j > 4 || (strict && j < lo)) continue;
+    if(j < 0 || j >= ORDER.length || (strict && j < lo)) continue;
     if(def.exact){ const p = exactOf(key)[ORDER[j]]; if(p.length) return weighted(p, e => formW(def, e)); }
     else { const p = poolOf(key)[ORDER[j]]; if(p.length) return pickForm(def, p[Math.floor(Math.random() * p.length)]); }
   }
@@ -91,18 +105,19 @@ function openPacks(key, n){
       if(fixed) e = fixed[i];
       else {
         let rar = pickR(rateTable(def));
-        if((S.pity >= PITY - 1 || i === g) && rIdx(rar) < 3) rar = Math.random() < .8 ? "SSR" : "UR";
+        if((S.pity >= PITY - 1 || i === g) && rIdx(rar) < 3) rar = guaranteeRar();
         e = pickEntry(key, rar);
       }
       const c = makeCard(e), isNew = !own.has(e.key); own.add(e.key);
       S.cards.push(c); cards.push({ c, isNew });
-      const t = rIdx(e.r); S.pity = t >= 3 ? 0 : S.pity + 1;
+      const t = rIdx(e.r); S.pity = t >= 3 ? 0 : S.pity + 1; S.maxPity = Math.max(S.maxPity || 0, S.pity);
       if(t >= 2) dAdd("sr", 1); if(t >= 3) dAdd("ssr", 1);
       if(e.m.k === "critter") dAdd("critter", 1); if(e.m.k === "boss") dAdd("boss", 1);
       if(e.v.id !== "base") dAdd("form", 1);
     }
     const best = cards.reduce((a, x) => Math.max(a, rIdx(ce(x.c).r)), 0);
     S.streak = best >= 1 ? S.streak + 1 : 0; S.best = Math.max(S.best, S.streak);
+    if(cards.filter(x => rIdx(ce(x.c).r) >= 2).length >= 3){ S.tot = S.tot || {}; S.tot.triple = 1; }
     gainXp(cards.reduce((a, x) => a + XP[ce(x.c).r], 0));
     out.push({ cards, best });
   }

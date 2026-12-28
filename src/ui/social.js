@@ -16,7 +16,9 @@ function avatarEntry(){
   return ce(pool.reduce((a, c) => rIdx(ce(c).r) > rIdx(ce(a).r) ? c : a));
 }
 function friendAva(f){ return EI[f.a || f.avatar] || EI["dq-slime|base"] || ENTRIES[0]; }
-function showcaseSnaps(){ return [...S.cards].sort((a, b) => (b.f - a.f) || rIdx(ce(b).r) - rIdx(ce(a).r) || info(b).pw - info(a).pw).slice(0, 3).map(c => ({ m:c.m, v:c.v || "base", s:c.sd, n:c.no })); }
+function showcaseSnaps(){
+  const tm = (typeof teamCards === "function" ? teamCards() : []); if(tm.length) return tm.map(c => ({ m:c.m, v:c.v || "base", s:c.sd, n:c.no }));   // 玩家配好的防守隊優先
+  return [...S.cards].sort((a, b) => (b.f - a.f) || rIdx(ce(b).r) - rIdx(ce(a).r) || info(b).pw - info(a).pw).slice(0, 3).map(c => ({ m:c.m, v:c.v || "base", s:c.sd, n:c.no })); }
 function defaultName(uid){ return "玩家" + String(uid).slice(-4); }
 
 /* ---------- 代碼格式（短） ----------

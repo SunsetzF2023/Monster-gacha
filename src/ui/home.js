@@ -44,15 +44,18 @@ function chestSheet(){
 }
 
 function infoSheet(){
-  const r0 = baseRates(S.lv), r1 = baseRates(S.lv + 1), r9 = baseRates(100), tot = o => ORDER.reduce((a, k) => a + o[k], 0);
-  const row = (lab, o) => `<tr><th>${lab}</th>${ORDER.map(k => `<td>${(o[k] / tot(o) * 100).toFixed(2)}%</td>`).join("")}</tr>`;
-  const byR = {}; ENTRIES.forEach(e => byR[e.r] = (byR[e.r] || 0) + 1);
-  openSheet(sheetHd("機率說明") + `<p class="muted">下表是怪物本身的稀有度機率，會隨等級提升；每張卡依稀有度給經驗，經驗滿了就升級。連續 ${PITY} 張沒有 SSR 以上時，下一張必出 SSR 以上。</p>
-    <table class="rt"><tr><th></th>${ORDER.map(k => `<th><span class="rbadge ${k}">${k}</span></th>`).join("")}</tr>${row("Lv " + S.lv, r0)}${row("Lv " + (S.lv + 1), r1)}${row("Lv 100", r9)}
-    <tr><th>圖鑑格</th>${ORDER.map(k => `<td>${byR[k] || 0}</td>`).join("")}</tr></table>
+  const r0 = baseRates(S.lv), r1 = baseRates(S.lv + 1), rM = baseRates(LV_CAP);
+  const byR = rBlank(), spR = rBlank(); ENTRIES.forEach(e => byR[e.r]++); M.forEach(m => spR[m.r]++);
+  const pct = x => x >= 10 ? x.toFixed(1) + "%" : x >= 1 ? x.toFixed(2) + "%" : x >= .01 ? x.toFixed(3) + "%" : x.toFixed(4) + "%";
+  const one = x => x > 0 ? "約 1 / " + fmt(100 / x) : "—";
+  const rows = ORDER.map(k => `<tr><th><span class="rbadge ${k}">${k}</span></th><td>${pct(r0[k])}</td><td>${pct(r1[k])}</td><td>${pct(rM[k])}</td><td>${one(r0[k])}</td><td>${spR[k]}</td><td>${byR[k]}</td></tr>`).join("");
+  const wsum = VARIANTS.reduce((a, x) => a + x.w, 0);
+  openSheet(sheetHd("機率說明") + `<p class="muted">每張卡先依下表決定稀有度，再抽出該稀有度的一隻怪物，最後決定形態。等級越高，高稀有度的機率越高（Lv${LV_CAP} 到頂）。連續 ${PITY} 張沒有 SSR 以上時，下一張必出 SSR 以上。</p>
+    <table class="rt rt8"><tr><th></th><th>Lv ${S.lv}</th><th>Lv ${S.lv + 1}</th><th>Lv ${LV_CAP}</th><th>現在每張</th><th>物種</th><th>圖鑑格</th></tr>${rows}</table>
+    <p class="muted" style="margin-top:6px">稀有度由怪物本身決定：雜兵最高 SSR，精英 E，頭目 L / UR，只有各遊戲最終頭目和彩蛋才是 M。<br><b>${RNAME.N}</b>灰 · <b>${RNAME.R}</b>藍 · <b>${RNAME.SR}</b>綠 · <b>${RNAME.SSR}</b>金 · <b>${RNAME.E}</b>紫 · <b>${RNAME.L}</b>粉 · <b>${RNAME.UR}</b>七彩 · <b>${RNAME.M}</b>紅</p>
     <div class="hd" style="margin-top:14px"><h2 style="font-size:18px">形態</h2></div>
-    <p class="muted">抽到一隻怪物後，會再決定牠的形態。每隻怪物有 ${VARIANTS.length} 種形態，每種都算一個圖鑑格，圖鑑共 <b>${ENTRIES.length}</b> 格。特殊形態會讓卡片稀有度再提升。</p>
-    <table class="rt"><tr><th>形態</th><th>機率</th><th>稀有度</th></tr>${VARIANTS.map(v => `<tr><td>${v.label}</td><td>${(v.w / VARIANTS.reduce((a, x) => a + x.w, 0) * 100).toFixed(1)}%</td><td>${v.bump ? "+" + v.bump + " 級" : "—"}</td></tr>`).join("")}</table>
+    <p class="muted">抽到怪物後，再決定牠的形態。每隻怪物有 ${VARIANTS.length} 種形態，每種都算一個圖鑑格，圖鑑共 <b>${fmt(ENTRIES.length)}</b> 格。形態只改變外觀和一點點屬性，不會改變稀有度。</p>
+    <table class="rt"><tr><th>形態</th><th>機率</th><th>形態</th><th>機率</th></tr>${Array.from({ length:Math.ceil(VARIANTS.length / 2) }, (_, i) => { const a = VARIANTS[i], b = VARIANTS[i + Math.ceil(VARIANTS.length / 2)]; return `<tr><td>${a.label}</td><td>${(a.w / wsum * 100).toFixed(1)}%</td>${b ? `<td>${b.label}</td><td>${(b.w / wsum * 100).toFixed(1)}%</td>` : "<td></td><td></td>"}</tr>`; }).join("")}</table>
     <div class="hd" style="margin-top:14px"><h2 style="font-size:18px">卡包一覽</h2></div><div class="plist" id="pl"></div>`);
   Object.keys(PACKS).forEach(k => { const d = document.createElement("div"); d.className = "row"; d.appendChild(packEl(k, 40)); d.insertAdjacentHTML("beforeend", `<div><b>${PACKS[k].n}</b><p>${PACKS[k].d}${PACKS[k].name ? "（免費、不限次數）" : "，" + cardsText(PACKS[k])}</p></div>`); $("pl").appendChild(d); });
 }

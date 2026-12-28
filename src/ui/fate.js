@@ -8,7 +8,7 @@ const FATE_TXT = {
   rebirth:{ who:"的來世", verb:"轉世成了", title:"轉世", btn:"開始轉世" },
   past:   { who:"的前世", verb:"的前世是", title:"前世", btn:"揭開前世" }
 };
-const SOUL = { N:"平凡但快樂的靈魂", R:"還算不錯的靈魂", SR:"不凡的靈魂", SSR:"天選之魂", UR:"億中無一的靈魂" };
+const SOUL = { N:"平凡但快樂的靈魂", R:"還算不錯的靈魂", SR:"不凡的靈魂", SSR:"天選之魂", E:"史詩級的靈魂", L:"傳說中的靈魂", UR:"億中無一的靈魂", M:"神話般的靈魂" };
 
 /* 依名字算命（固定結果） */
 function fateCard(mode, name){

@@ -15,7 +15,7 @@ addGame("寶可夢GO", {
     { id:"pk-snorlax",    n:"卡比獸",   r:"SR",  t:"belly",   c:["#2f6a7a","#f4e8d0","#000"], d:"吃飽就睡，睡醒就吃，擋在路中間。" },
     { id:"pk-gengar",     n:"耿鬼",     r:"SR",  t:"ghost",   c:["#6a4a9a","#4a2a7a","#e53935"], d:"躲在你的影子裡偷笑。", s:"night", p:"墓地", acc:["spikes#6a4a9a@2,0"] },
     { id:"pk-dragonite",  n:"快龍",     r:"SSR", t:"dragon",  c:["#f0a040","#f4e0b0","#5a8a5a"], d:"十六小時就能繞地球一圈的溫柔大龍。", acc:["wings#7ac0a0","antenna#f0a040@3,-2"] },
-    { id:"pk-mew",        n:"夢幻",     r:"SSR", t:"cat",     c:["#ffc0d8","#ffe0ec","#000"], d:"據說擁有所有寶可夢的遺傳基因。", p:"古代遺跡", q:"咪～" },
+    { id:"pk-mew",        n:"夢幻",     r:"E", t:"cat",     c:["#ffc0d8","#ffe0ec","#000"], d:"據說擁有所有寶可夢的遺傳基因。", p:"古代遺跡", q:"咪～" },
     { id:"pk-mewtwo",     n:"超夢",     r:"UR",  t:"human",   c:["#cfc0d8","#9a6ab0","#cfc0d8"], d:"用基因技術創造出來的最強寶可夢。", k:"boss", s:"cave", p:"無名洞窟", q:"我究竟為何而生？", acc:["horns#cfc0d8@2,-1"] }
   ],
   groups: [

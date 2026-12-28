@@ -2,9 +2,13 @@
    目錄：把所有資料整理成可查詢的表
    物種 × 形態 = 圖鑑條目（ENTRIES）
    ========================================================= */
-const ORDER = ["N","R","SR","SSR","UR"];
+/* 稀有度（由低到高）：N 普通 / R 稀有 / SR 超稀有 / SSR 極稀有 / E 史詩 / L 傳說 / UR 究極 / M 神話
+   顏色：灰 / 藍 / 綠 / 金 / 紫 / 粉 / 七彩 / 紅 */
+const ORDER = ["N","R","SR","SSR","E","L","UR","M"];
 const rIdx = r => ORDER.indexOf(r);
-const RCOL = { N:"#cfc8bb", R:"#3f7fe0", SR:"#9a5ce6", SSR:"#f1c45b", UR:"#ff6b9d" };
+const RCOL = { N:"#cfc8bb", R:"#3f7fe0", SR:"#3fae6a", SSR:"#f1c45b", E:"#9a5ce6", L:"#ff6bb0", UR:"#ff6b9d", M:"#ff4a3a" };
+const RNAME = { N:"普通", R:"稀有", SR:"超稀有", SSR:"極稀有", E:"史詩", L:"傳說", UR:"究極", M:"神話" };
+const rBlank = () => Object.fromEntries(ORDER.map(k => [k, 0]));   // { N:0, R:0, ... }
 
 const M = MONSTERS;
 const MI = {};     // 怪物 id → 怪物
@@ -22,7 +26,7 @@ M.forEach((m, i) => {
 });
 M.forEach(m => VARIANTS.forEach(v => {
   if(v.skipGold && m.gold) return;
-  const e = { key: m.id + "|" + v.id, m, v, r: ORDER[Math.min(4, rIdx(m.r) + v.bump)], idx: ENTRIES.length };
+  const e = { key: m.id + "|" + v.id, m, v, r: m.r, idx: ENTRIES.length };   // 形態不影響稀有度
   ENTRIES.push(e); EI[e.key] = e; m.forms.push(e);
 }));
 /* 組合成員："怪物id"（任何形態都算）或 "怪物id:形態"（必須是那個形態） */

@@ -36,7 +36,7 @@ addPacks({
 
   /* ---------- 類別 ---------- */
   critter:  { n:"小動物包",   c:["#ff9ec4","#a83a6e"], ic:"ter-bunny",         d:"兔兔、小魚、小鳥……還有金色的牠們", k:"critter" },
-  boss:     { n:"頭目包",     c:["#a02a3a","#1a0508"], ic:"ter-moonlord",      d:"只會開出頭目，1 張", k:"boss", cards:1, min:"SR" },
+  boss:     { n:"頭目包",     c:["#a02a3a","#1a0508"], ic:"ter-moonlord",      d:"只會開出頭目，1 張（多為 SSR，有機會 E、L、UR）", k:"boss", cards:1, rates:{ SSR:75, E:20, L:4.2, UR:.7, M:.1 } },
   slime:    { n:"史萊姆包",   c:["#5ecb4a","#1a5a2a"], ic:"ter-slime-green",   d:"所有遊戲的史萊姆，一次 4 隻", sprites:["blob","kingblob"], cards:4 },
   night:    { n:"午夜包",     c:["#2a2a6a","#05051a"], ic:"ter-demon-eye", icv:"shadow", d:"只開黑夜與地底的怪物，暗影形態機率 ×5", scenes:["night","cave","dungeon","hell","space","corrupt","crimson"], formMult:{ shadow:5 } },
 
@@ -47,16 +47,16 @@ addPacks({
   twin:     { n:"雙子包",     c:["#ff9e6b","#5a1a3a"], ic:"ab-red", icv:"shiny", d:"同一隻怪物的兩種不同形態", mode:"twin" },
 
   /* ---------- 玩法 ---------- */
-  lucky:    { n:"幸運包",     c:["#5fd0a0","#0f5a3e"], ic:"ter-slime-rainbow", d:"SR 機率 ×2，SSR、UR 機率 ×3", mult:{ SR:2, SSR:3, UR:3 } },
-  africa:   { n:"非酋包",     c:["#9a8a78","#2e241c"], ic:"ab-pig",            d:"5 張幾乎都是 N……但有 3% 一發入魂", cards:5, rates:{ N:88, R:9, SR:0, SSR:0, UR:3 } },
-  gamble:   { n:"賭狗包",     c:["#3a3a3a","#0a0a0a"], ic:"ter-mimic",         d:"1 張：0.1% UR、10% SSR，其餘 89.9% 都是 N", cards:1, rates:{ N:89.9, SSR:10, UR:0.1 }, exact:1 },
+  lucky:    { n:"幸運包",     c:["#5fd0a0","#0f5a3e"], ic:"ter-slime-rainbow", d:"SR 機率 ×2，SSR 以上機率 ×3", mult:{ SR:2, SSR:3, E:3, L:3, UR:3, M:3 } },
+  africa:   { n:"非酋包",     c:["#9a8a78","#2e241c"], ic:"ab-pig",            d:"5 張幾乎都是 N……但有 1% 機率出 L 以上", cards:5, rates:{ N:90, R:9, L:.9, UR:.1 } },
+  gamble:   { n:"賭狗包",     c:["#3a3a3a","#0a0a0a"], ic:"ter-mimic",         d:"1 張：85% 是 N，15% 一搏 SSR 以上（0.3% UR）", cards:1, rates:{ N:85, SSR:10, E:3.5, L:1.2, UR:.3 }, exact:1 },
 
   /* ---------- 高級 ---------- */
-  gold:     { n:"黃金包",     c:["#ffe08a","#8a5a08"], ic:"ter-gold-bunny",    d:"3 張，其中 1 張必定 SSR 以上", gold:1, look:"gd" },
+  gold:     { n:"黃金包",     c:["#ffe08a","#8a5a08"], ic:"ter-gold-bunny",    d:"3 張，其中 1 張必定 SSR 以上（有機會 E、L）", gold:1, look:"gd" },
   super:    { n:"超稀有包",   c:["#a46cf0","#26094e"], ic:"ter-eol",           d:"3 張，每張都是 SR 以上", min:"SR" },
-  legend:   { n:"傳說包",     c:["#ff5fa2","#3a0a4a"], ic:"ter-fishron",       d:"1 張，必定是 UR", cards:1, rates:{ UR:100 }, exact:1, look:"rb" },
+  legend:   { n:"傳說包",     c:["#ff5fa2","#3a0a4a"], ic:"ter-fishron",       d:"1 張，必定是 L 以上（7.5% UR）", cards:1, rates:{ L:92, UR:7.5, M:.5 }, exact:1, look:"rb" },
 
   /* ---------- 命運包（輸入名字，免費無限次，不進圖鑑） ---------- */
-  rebirth:  { n:"轉世包",     c:["#7be0ff","#2a3a8a"], ic:"ter-eol",           d:"輸入任何名字，看看他會轉世成哪個世界的怪物", name:"rebirth", rates:{ N:40, R:30, SR:18, SSR:9, UR:3 }, look:"cs" },
-  past:     { n:"前世包",     c:["#c9a46a","#3a2410"], ic:"ter-cultist",       d:"輸入任何名字，看看他的前世是什麼怪物", name:"past", rates:{ N:40, R:30, SR:18, SSR:9, UR:3 } }
+  rebirth:  { n:"轉世包",     c:["#7be0ff","#2a3a8a"], ic:"ter-eol",           d:"輸入任何名字，看看他會轉世成哪個世界的怪物", name:"rebirth", rates:{ N:40, R:28, SR:17, SSR:9, E:4, L:1.5, UR:.4, M:.1 }, look:"cs" },
+  past:     { n:"前世包",     c:["#c9a46a","#3a2410"], ic:"ter-cultist",       d:"輸入任何名字，看看他的前世是什麼怪物", name:"past", rates:{ N:40, R:28, SR:17, SSR:9, E:4, L:1.5, UR:.4, M:.1 } }
 });

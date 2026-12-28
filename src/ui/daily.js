@@ -17,7 +17,9 @@ const TASKS = [
   { k:"ssr",     n:1,  d:"開出 1 張 SSR 以上",   lv:"h", rw:["lucky",1] },
   { k:"boss",    n:2,  d:"抽到 2 隻頭目",        lv:"h", rw:["boss",1] },
   { k:"form",    n:3,  d:"抽到 3 張特殊形態",    lv:"m", rw:["variant",1] },
-  { k:"fate",    n:1,  d:"在命運之輪測 1 個名字", lv:"e", rw:["twin",1] }
+  { k:"fate",    n:1,  d:"在命運之輪測 1 個名字", lv:"e", rw:["twin",1] },
+  { k:"duel",    n:2,  d:"完成 2 場對戰",        lv:"e", rw:["basic",2] },
+  { k:"duelwin", n:2,  d:"對戰勝利 2 場",        lv:"m", rw:["lucky",1] }
 ];
 function daily(){
   if(!S.daily || S.daily.date !== today()){
@@ -27,7 +29,7 @@ function daily(){
   }
   return S.daily;
 }
-function dAdd(k, n){ const d = daily(); d.p[k] = (d.p[k] || 0) + n; }
+function dAdd(k, n){ const d = daily(); d.p[k] = (d.p[k] || 0) + n; S.tot = S.tot || {}; S.tot[k] = (S.tot[k] || 0) + n; }   // 每日進度 + 累計（獎盃用）
 function taskReady(x){ const t = TASKS[x.i]; return !x.done && (daily().p[t.k] || 0) >= t.n; }
 function rwKey(t, salt){ return t.rw[0] === "T" ? THEMES[(salt + S.lv) % THEMES.length] : t.rw[0]; }
 
@@ -39,7 +41,7 @@ function showDaily(){
     const el = document.createElement("div"); el.className = "task";
     el.innerHTML = `<div class="grow"><span class="tag ${t.lv}">${{ e:"簡單", m:"普通", h:"困難" }[t.lv]}</span><div class="goal">${t.d}<span>${v} / ${t.n}</span></div><div class="bar"><i style="width:${v / t.n * 100}%"></i></div><div class="rw">${PACKS[rk].n}（${PACKS[rk].cards || 3} 張裝）×${t.rw[1]}</div></div>
       <div class="btns"><button class="pbtn ${ready ? "gold" : ""}" type="button" data-c ${ready ? "" : "disabled"}>${x.done ? "已領" : "領獎"}</button><button class="obtn" type="button" data-r ${x.done || x.rf <= 0 ? "disabled" : ""}>刷新（${x.rf}）</button></div>`;
-    el.querySelector("[data-c]").addEventListener("click", () => { if(!taskReady(x)) return; x.done = 1; S.packs[rk] = (S.packs[rk] || 0) + t.rw[1]; save(); SFX.coin(); toast(`獲得 ${PACKS[rk].n} ×${t.rw[1]}`); refresh(); showDaily(); });
+    el.querySelector("[data-c]").addEventListener("click", () => { if(!taskReady(x)) return; x.done = 1; S.tot.dclaim = (S.tot.dclaim || 0) + 1; S.packs[rk] = (S.packs[rk] || 0) + t.rw[1]; save(); SFX.coin(); toast(`獲得 ${PACKS[rk].n} ×${t.rw[1]}`); refresh(); showDaily(); });
     el.querySelector("[data-r]").addEventListener("click", () => {
       if(x.done || x.rf <= 0) return; const used = new Set(d.list.map(y => y.i));
       const pool = TASKS.map((tt, j) => j).filter(j => TASKS[j].lv === t.lv && !used.has(j));

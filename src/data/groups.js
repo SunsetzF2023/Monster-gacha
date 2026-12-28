@@ -34,3 +34,29 @@ addGroups([
   { id:"f-gold",    n:"黃金國度",   scene:"desert",  members:["ab-king:gold","dq-king:gold","pk-magikarp:gold","mc-pig:gold","kfp-po:gold"], reward:{ legend:1, gold:3 } },
   { id:"f-cosmic",  n:"星空神話",   scene:"space",   members:["ter-moonlord:cosmic","pk-mewtwo:cosmic","gi-azhdaha:cosmic","mc-wither:cosmic","bc-god:cosmic"], reward:{ legend:3, gold:3 } }
 ]);
+
+/* ---------- 新增的組合 ---------- */
+addGroups([
+  { id:"g-mc-farm-2",  n:"農場時光",     scene:"field",   members:["mc-pig","mc-cow","mc-chicken","mc-sheep","mc-rabbit"] },
+  { id:"g-mc-sea",     n:"海底世界",     scene:"ocean",   members:["mc-squid","mc-pufferfish","mc-dolphin","mc-drowned"] },
+  { id:"g-mc-nether-2",n:"下界居民",     scene:"hell",    members:["mc-piglin","mc-zombie-piglin","mc-magma-cube","mc-wither-skeleton","mc-blaze"] },
+  { id:"g-mc-pets",    n:"馴服夥伴",     scene:"blocks",  members:["mc-wolf","mc-cat","mc-parrot","mc-fox"] },
+  { id:"g-mc-village", n:"村莊保衛戰",   scene:"village", members:["mc-villager","mc-iron-golem","mc-pillager","mc-ravager"] },
+  { id:"g-ter-ocean",  n:"泰拉海洋",     scene:"ocean",   members:["ter-shark","ter-piranha","ter-jellyfish","ter-crab","ter-clownfish","ter-seahorse"] },
+  { id:"g-ter-desert", n:"沙漠風暴",     scene:"desert",  members:["ter-antlion","ter-scorpion","ter-vulture","ter-mummy"] },
+  { id:"g-ter-goblin", n:"哥布林軍隊",   scene:"field",   members:["ter-goblin-peon","ter-goblin-thief","ter-goblin-archer","ter-goblin-sorcerer"] },
+  { id:"g-pk-starters",n:"御三家",       scene:"field",   members:["pk-bulbasaur","pk-charmander","pk-squirtle"] },
+  { id:"g-pk-birds",   n:"傳說三鳥",     scene:"sky",     members:["pk-articuno","pk-zapdos","pk-moltres"], reward:{ basic:6, lucky:2 } },
+  { id:"g-pk-early",   n:"街頭常見精靈", scene:"field",   members:["pk-rattata","pk-pidgey","pk-caterpie","pk-weedle","pk-zubat"] },
+  { id:"g-gi-fungus",  n:"蕈獸大集合",   scene:"jungle",  members:["gi-fungus-pyro","gi-fungus-hydro","gi-fungus-electro","gi-fungus-cryo","gi-fungus-anemo"] },
+  { id:"g-gi-hypo",    n:"古代的守衛",   scene:"dungeon", members:["gi-hypostasis-anemo","gi-hypostasis-electro","gi-ruin-sentinel"] },
+  { id:"g-gi-fatui",   n:"愚人眾",       scene:"snow",    members:["gi-fatui-pyro","gi-tartaglia","gi-signora"], reward:{ basic:6, lucky:2 } },
+  { id:"g-pvz-pool",   n:"泳池之戰",     scene:"lawn",    members:["pvz-snorkel","pvz-flag","pvz-dancer","pvz-balloon"] },
+  { id:"g-ab-birds",   n:"鳥兄弟",       scene:"sky",     members:["ab-red","ab-blues","ab-chuck","ab-matilda","ab-bomb"] },
+  { id:"g-coc-heroes", n:"部落英雄",     scene:"village", members:["coc-bk","coc-aq","coc-gw","coc-rc"], reward:{ basic:6, lucky:2 } },
+  { id:"g-cr-champs",  n:"皇室冠軍",     scene:"arena",   members:["cr-skeleton-king","cr-golden-knight","cr-megaknight"] },
+  { id:"g-au-crew",    n:"太空船員",     scene:"space",   members:["au-crewmate","au-engineer","au-scientist","au-shapeshifter","au-impostor"] },
+  { id:"g-sm-war",     n:"戰鎚戰場",     scene:"space",   members:["sm-marine","sm-ork","sm-gaunt","sm-terminator"] },
+  { id:"g-dq-demon",   n:"魔王軍",       scene:"hell",    members:["dq-estark","dq-dragonlord","dq-golem"] },
+  { id:"g-pk-pets",    n:"可愛精靈",     scene:"field",   members:["pk-meowth","pk-psyduck","pk-clefairy","pk-vulpix"] }
+]);

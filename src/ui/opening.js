@@ -17,7 +17,7 @@ function setupOpen(key, title, qty, best){
   $("o-title").textContent = title;
   $("o-hint").textContent = "點擊撕開卡包";
   const pk = $("o-pack"); pk.innerHTML = ""; pk.appendChild(packEl(key, Math.min(230, window.innerWidth * .56), qty));
-  const au = $("o-aura"); au.className = "aura" + (best === 4 ? " rb" : "");
+  const au = $("o-aura"); au.className = "aura" + (best === 6 ? " rb" : best === 7 ? " fire" : "");
   au.style.setProperty("--ac", best >= 1 ? RCOL[ORDER[best]] + "cc" : "rgba(255,255,255,.35)");
   $("opk").className = "opk"; $("opk").style.display = ""; $("o-slots").innerHTML = ""; $("o-slots").className = "slots"; $("o-btns").innerHTML = ""; $("o-skip").style.display = "";
   $("open").classList.add("on"); $("open").scrollTop = 0;
@@ -91,15 +91,15 @@ function legend(card){
     lg.className = "legend on " + e.r; lg.style.setProperty("--lc", RCOL[e.r]);
     $("lg-card").innerHTML = ""; $("lg-card").appendChild(cardEl(card, { click:false }));
     $("lg-r").textContent = e.r;
-    $("lg-t").textContent = e.r === "UR" ? "萬 中 無 一" : e.v.id !== "base" ? `${e.v.label.split("").join(" ")} 降 臨` : e.m.k === "boss" ? "頭 目 降 臨" : "傳 說 降 臨";
+    $("lg-t").textContent = { M:"神 話 降 臨", UR:"萬 中 無 一", L:"傳 說 降 臨", E:"史 詩 降 臨" }[e.r] || (e.m.k === "boss" ? "頭 目 降 臨" : "金 光 乍 現");
     lg.querySelectorAll(".pt").forEach(p => p.remove());
-    const cols = e.r === "UR" ? ["#ff6b9d","#ffe66b","#7be07b","#5cc8ff","#b07cff","#fff"] : ["#ffe08a","#fff6c8","#f1c45b","#fff"];
+    const cols = { UR:["#ff6b9d","#ffe66b","#7be07b","#5cc8ff","#b07cff","#fff"], M:["#ff4a3a","#ff9a3a","#ffd060","#ff2a1a","#fff"], L:["#ff6bb0","#ffb3d6","#fff","#ff8ac4"], E:["#9a5ce6","#c8a0ff","#fff","#7a3fd6"] }[e.r] || ["#ffe08a","#fff6c8","#f1c45b","#fff"];
     for(let i = 0; i < 46; i++){
       const p = document.createElement("i"); p.className = "pt"; const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 260;
       p.style.setProperty("--dx", Math.cos(a) * d + "px"); p.style.setProperty("--dy", Math.sin(a) * d + "px"); p.style.setProperty("--pc", cols[i % cols.length]); p.style.animationDelay = (Math.random() * .25) + "s"; lg.appendChild(p);
     }
     document.body.classList.remove("shake"); void document.body.offsetWidth; document.body.classList.add("shake");
-    vib(e.r === "UR" ? [80,50,80,50,200] : [60,40,120]);
+    vib(e.r === "M" ? [120,60,120,60,120,60,300] : e.r === "UR" ? [80,50,80,50,200] : [60,40,120]);
     const done = () => { lg.classList.remove("on"); lg.removeEventListener("click", done); res(); };
     setTimeout(() => lg.addEventListener("click", done), 450);
   });
@@ -111,7 +111,7 @@ function showLevelUps(){
   L.forEach(x => { for(const k in x.rw) tot[k] = (tot[k] || 0) + x.rw[k]; });
   const r0 = baseRates(last.lv - L.length), r1 = baseRates(last.lv);
   openSheet(sheetHd("升級！", false) + `<div style="text-align:center;margin:8px 0"><div style="font-size:54px;font-weight:900;background:linear-gradient(180deg,#e7b24c,#9a6a1c);-webkit-background-clip:text;background-clip:text;color:transparent">Lv ${last.lv}</div>
-    <p class="muted">高稀有度機率提升了：SSR ${r0.SSR.toFixed(2)}% → <b style="color:#d39a1f">${r1.SSR.toFixed(2)}%</b>，UR ${r0.UR.toFixed(2)}% → <b style="color:#e0306f">${r1.UR.toFixed(2)}%</b></p></div>
+    <p class="muted">高稀有度機率提升了：SSR ${r0.SSR.toFixed(2)}% → <b style="color:#d39a1f">${r1.SSR.toFixed(2)}%</b>，E ${r0.E.toFixed(2)}% → <b style="color:#9a5ce6">${r1.E.toFixed(2)}%</b></p></div>
     <div class="rwds" id="lu-rw"></div><div class="acts"><button class="pbtn gold" type="button" data-x>收下獎勵</button></div>`);
   rewardRow($("lu-rw"), tot, 64); SFX.level();
 }

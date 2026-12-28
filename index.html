@@ -7,10 +7,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>萬怪之一 · Monster Gacha</title>
 <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/css/base.css?v=6">
-<link rel="stylesheet" href="assets/css/cards.css?v=6">
-<link rel="stylesheet" href="assets/css/pages.css?v=6">
-<link rel="stylesheet" href="assets/css/overlays.css?v=6">
+<link rel="stylesheet" href="assets/css/base.css?v=8">
+<link rel="stylesheet" href="assets/css/cards.css?v=8">
+<link rel="stylesheet" href="assets/css/pages.css?v=8">
+<link rel="stylesheet" href="assets/css/overlays.css?v=8">
 <script>try{var t=JSON.parse(localStorage.getItem("wanguai-v4")||"{}").theme;if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body>
@@ -20,6 +20,7 @@
     <button class="sbtn" type="button" id="sd-prof" aria-label="我的"><canvas id="ava" width="16" height="16"></canvas><i class="badge" id="b-prof" style="min-width:30px;font-size:10px">登入</i></button><small>我的</small>
     <button class="sbtn" type="button" id="sd-daily" aria-label="每日任務"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM8.5 11l2 2 4-4M8.5 17h7"/></svg><i class="badge" id="b-daily"></i></button><small>每日任務</small>
     <button class="sbtn" type="button" id="sd-friend" aria-label="好友"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c3 .1 5 1.8 5.5 4.8"/></svg></button><small>好友</small>
+    <button class="sbtn" type="button" id="sd-battle" aria-label="對戰"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 19L16 8M15 5h4v4M19 19L8 8M5 5h4M4 16l4 4M20 16l-4 4"/></svg></button><small>對戰</small>
     <button class="sbtn" type="button" id="sd-fate" aria-label="轉世台"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M21 3v6h-6"/><circle cx="12" cy="12" r="3"/></svg></button><small>轉世台</small>
   </aside>
 
@@ -77,6 +78,7 @@
   <!-- 市場 -->
   <section class="page" id="pg-mkt">
     <div class="ttl"><h1>市場</h1></div>
+    <div class="panel mkhero gift" id="m-lvgift"></div>
     <div class="panel mkhero" id="m-free"></div>
     <div class="shelfh"><span>貨架重置 <b id="m-reset">--:--:--</b></span><span>每 5 分鐘重新上架</span></div>
     <div class="shelf" id="m-shelf"></div>
@@ -128,52 +130,62 @@
     <div class="ob bk-btns"><button class="obtn" type="button" id="bk-smelt">一鍵熔煉重複</button><button class="obtn" type="button" id="bk-dex">去圖鑑</button><button class="pbtn gold" type="button" id="bk-done">收下</button></div>
   </div>
 </div>
+<div class="btl" id="btl">
+  <div class="bt-top"><button class="back" type="button" id="bt-back">← 返回</button><h2 id="bt-title">放置對決</h2><button class="obtn" type="button" id="bt-rec">戰績</button></div>
+  <div class="bt-body" id="bt-body"></div>
+</div>
 <div class="legend" id="legend"><div class="rays"></div><div class="lgc" id="lg-card"></div><div class="lt"><b id="lg-r">SSR</b><span id="lg-t">傳說降臨</span></div><div class="tap">點擊繼續</div></div>
 <div class="toast" id="toast"></div>
 
 <!-- ⓪ 雲端設定 -->
-<script src="src/config.js?v=6"></script>
+<script src="src/config.js?v=8"></script>
 <!-- ① 資料（新增遊戲時，在 monsters/ 加一個檔案，並在這裡加一行） -->
-<script src="src/core/util.js?v=6"></script>
-<script src="src/data/registry.js?v=6"></script>
-<script src="src/data/sprites.js?v=6"></script>
-<script src="src/data/variants.js?v=6"></script>
-<script src="src/data/flavor.js?v=6"></script>
-<script src="src/data/lines.js?v=6"></script>
-<script src="src/data/monsters/angry-birds.js?v=6"></script>
-<script src="src/data/monsters/classic-mobile.js?v=6"></script>
-<script src="src/data/monsters/terraria.js?v=6"></script>
-<script src="src/data/monsters/genshin.js?v=6"></script>
-<script src="src/data/monsters/pokemon-go.js?v=6"></script>
-<script src="src/data/monsters/battle-cats.js?v=6"></script>
-<script src="src/data/monsters/kungfu-panda.js?v=6"></script>
-<script src="src/data/groups.js?v=6"></script>
-<script src="src/data/packs.js?v=6"></script>
+<script src="src/core/util.js?v=8"></script>
+<script src="src/data/registry.js?v=8"></script>
+<script src="src/data/sprites.js?v=8"></script>
+<script src="src/data/variants.js?v=8"></script>
+<script src="src/data/flavor.js?v=8"></script>
+<script src="src/data/lines.js?v=8"></script>
+<script src="src/data/monsters/angry-birds.js?v=8"></script>
+<script src="src/data/monsters/classic-mobile.js?v=8"></script>
+<script src="src/data/monsters/terraria.js?v=8"></script>
+<script src="src/data/monsters/genshin.js?v=8"></script>
+<script src="src/data/monsters/pokemon-go.js?v=8"></script>
+<script src="src/data/monsters/battle-cats.js?v=8"></script>
+<script src="src/data/monsters/kungfu-panda.js?v=8"></script>
+<script src="src/data/monsters/terraria-more.js?v=8"></script>
+<script src="src/data/monsters/minecraft-more.js?v=8"></script>
+<script src="src/data/monsters/pokemon-more.js?v=8"></script>
+<script src="src/data/monsters/genshin-more.js?v=8"></script>
+<script src="src/data/monsters/others-more.js?v=8"></script>
+<script src="src/data/groups.js?v=8"></script>
+<script src="src/data/packs.js?v=8"></script>
 <!-- ② 核心 -->
-<script src="src/core/catalog.js?v=6"></script>
-<script src="src/core/state.js?v=6"></script>
-<script src="src/core/audio.js?v=6"></script>
-<script src="src/core/stats.js?v=6"></script>
-<script src="src/core/pixel.js?v=6"></script>
-<script src="src/core/gacha.js?v=6"></script>
-<script src="src/core/cloud.js?v=6"></script>
+<script src="src/core/catalog.js?v=8"></script>
+<script src="src/core/state.js?v=8"></script>
+<script src="src/core/audio.js?v=8"></script>
+<script src="src/core/stats.js?v=8"></script>
+<script src="src/core/pixel.js?v=8"></script>
+<script src="src/core/gacha.js?v=8"></script>
+<script src="src/core/cloud.js?v=8"></script>
 <!-- ③ 介面 -->
-<script src="src/ui/components.js?v=6"></script>
-<script src="src/ui/home.js?v=6"></script>
-<script src="src/ui/opening.js?v=6"></script>
-<script src="src/ui/bulk.js?v=6"></script>
-<script src="src/ui/detail.js?v=6"></script>
-<script src="src/ui/dex.js?v=6"></script>
-<script src="src/ui/collection.js?v=6"></script>
-<script src="src/ui/trophies.js?v=6"></script>
-<script src="src/ui/market.js?v=6"></script>
-<script src="src/ui/daily.js?v=6"></script>
-<script src="src/ui/social.js?v=6"></script>
-<script src="src/ui/fate.js?v=6"></script>
-<script src="src/ui/settings.js?v=6"></script>
-<script src="src/ui/account.js?v=6"></script>
+<script src="src/ui/components.js?v=8"></script>
+<script src="src/ui/home.js?v=8"></script>
+<script src="src/ui/opening.js?v=8"></script>
+<script src="src/ui/bulk.js?v=8"></script>
+<script src="src/ui/detail.js?v=8"></script>
+<script src="src/ui/dex.js?v=8"></script>
+<script src="src/ui/collection.js?v=8"></script>
+<script src="src/ui/trophies.js?v=8"></script>
+<script src="src/ui/market.js?v=8"></script>
+<script src="src/ui/daily.js?v=8"></script>
+<script src="src/ui/social.js?v=8"></script>
+<script src="src/ui/fate.js?v=8"></script>
+<script src="src/ui/settings.js?v=8"></script>
+<script src="src/ui/account.js?v=8"></script>
 <!-- ④ 啟動 -->
-<script src="src/ui/scroll.js?v=6"></script>
-<script src="src/main.js?v=6"></script>
+<script src="src/ui/battle.js?v=8"></script>
+<script src="src/ui/scroll.js?v=8"></script>
+<script src="src/main.js?v=8"></script>
 </body>
 </html>

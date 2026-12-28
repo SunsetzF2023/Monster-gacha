@@ -118,7 +118,19 @@ function tfOf(m, v){
     case "gold":    f = (h,s,l) => hsl(42 + l * 8, .9, .3 + l * .55); k = "#4a2c00"; break;
     case "ancient": f = (h,s,l) => hsl(32, .16, .22 + l * .45); k = "#1e1a16"; w = "#d8d0b8"; break;
     case "cosmic":  f = (h,s,l) => hsl(245 + l * 50, .62, .12 + l * .3); w = "#ffe6ff"; k = "#05030c"; break;
+    case "fire":    f = (h,s,l) => hsl(8 + l * 34, .92, .34 + l * .4); w = "#fff3b0"; k = "#3a0a00"; break;
+    case "frost":   f = (h,s,l) => hsl(196 + l * 14, .7, .5 + l * .38); w = "#ffffff"; k = "#1a4a6a"; break;
+    case "thunder": f = (h,s,l) => hsl(50 + l * 8, .95, .42 + l * .4); w = "#ffffff"; k = "#3a2a00"; break;
+    case "toxic":   f = (h,s,l) => hsl(96 + l * 30, .7, .24 + l * .36); w = "#e8ff6a"; k = "#1a2a08"; break;
+    case "metal":   f = (h,s,l) => hsl(212, .08 + s * .1, .34 + l * .42); w = "#8ae8ff"; k = "#10141a"; break;
   }
+  /* 單色系：把整隻怪物換成指定色相 / 變白 / 變黑 */
+  if(!f && v && v.hue !== undefined){
+    const [h0, s0] = hexToHsl(m.c[0]), ref = s0 > .15 ? h0 : 0, H = v.hue;
+    f = (h,s,l) => s < .14 ? (l > .88 || l < .1 ? hsl(h, s, l) : hsl(H, .55, l)) : hsl(H + (((h - ref + 540) % 360) - 180) * .5, Math.max(s, .5), l);
+  }
+  if(!f && v && v.pale){ f = (h,s,l) => hsl(h, s * .12, .62 + l * .36); k = "#2a2a35"; }
+  if(!f && v && v.dark){ f = (h,s,l) => hsl(h, s * .5, l * .28 + .04); k = "#050408"; w = "#ffd24a"; }
   const memo = {};
   const out = { k, w, c: hex => { if(!f) return hex; if(memo[hex]) return memo[hex]; const [h,s,l] = hexToHsl(hex); return memo[hex] = f(h,s,l); } };
   TF.set(key, out); return out;
@@ -142,7 +154,10 @@ function imgOf(m){
   const im = IMG[m.id]; return im.complete && im.naturalWidth ? im : null;
 }
 const IMG_FX = { shiny:"hue-rotate(150deg) saturate(1.3)", shadow:"brightness(.45) saturate(.6) hue-rotate(240deg)", crystal:"saturate(.4) brightness(1.3) hue-rotate(160deg)",
-  gold:"sepia(1) saturate(3) brightness(1.1)", ancient:"sepia(.8) saturate(.4) brightness(.8)", cosmic:"hue-rotate(220deg) brightness(.6) saturate(1.6)" };
+  gold:"sepia(1) saturate(3) brightness(1.1)", ancient:"sepia(.8) saturate(.4) brightness(.8)", cosmic:"hue-rotate(220deg) brightness(.6) saturate(1.6)",
+  fire:"sepia(1) saturate(4) hue-rotate(-20deg) brightness(1.1)", frost:"saturate(.6) hue-rotate(170deg) brightness(1.25)", thunder:"sepia(1) saturate(4) hue-rotate(15deg) brightness(1.2)",
+  toxic:"hue-rotate(90deg) saturate(1.4) brightness(.9)", metal:"grayscale(.9) brightness(1.1) contrast(1.2)" };
+function imgFilter(v){ if(!v) return ""; if(IMG_FX[v.fx]) return IMG_FX[v.fx]; if(v.hue !== undefined) return `hue-rotate(${v.hue}deg) saturate(1.4)`; if(v.pale) return "grayscale(1) brightness(1.5)"; if(v.dark) return "brightness(.3) saturate(.6)"; return ""; }
 
 const SPR = new Map();
 function composite(m, v, sil){
@@ -151,7 +166,7 @@ function composite(m, v, sil){
   const im = imgOf(m);
   if(im){
     x.imageSmoothingEnabled = false;
-    if(!sil && v && IMG_FX[v.fx]) x.filter = IMG_FX[v.fx];
+    if(!sil && imgFilter(v)) x.filter = imgFilter(v);
     x.drawImage(im, 0, 0, SZ, SZ); x.filter = "none";
     if(sil){ x.globalCompositeOperation = "source-in"; x.fillStyle = "#2a2433"; x.fillRect(0, 0, SZ, SZ); }
     SPR.set(key, c); return c;
@@ -190,6 +205,11 @@ function composite(m, v, sil){
       if(fx === "cosmic" && (i*7 + y*13 + hs) % 9 === 0) col = (i + y) % 2 ? "#ffffff" : "#ff9ef0";
       if(fx === "crystal" && (i + y) % 5 === 0) col = "#ffffff";
       if(fx === "ancient" && (i*5 + y*3 + hs) % 11 === 0) col = "#6b8a4a";
+      if(fx === "fire" && (i*3 + y*5 + hs) % 8 === 0) col = "#ffd060";
+      if(fx === "frost" && (i + y*2 + hs) % 7 === 0) col = "#ffffff";
+      if(fx === "thunder" && (i*5 + y*3 + hs) % 9 === 0) col = "#fff6a0";
+      if(fx === "toxic" && (i*7 + y*5 + hs) % 8 === 0) col = "#c27aff";
+      if(fx === "metal" && ((i + y) % 4 === 0 || (i*3 + y*7 + hs) % 11 === 0)) col = (i + y) % 4 === 0 ? shade(col, .1) : "#1a1e26";
     }
     x.fillStyle = col; x.fillRect(gx, gy, 1, 1);
   }
@@ -218,6 +238,11 @@ function drawFx(x, fx, ox, oy, size, r, gold){
   if(gold || fx === "gold") for(let k = 0; k < 6; k++) star(ri(r, ox - 4, ox + size + 2), ri(r, oy - 2, oy + size - 2), "#fff6c8");
   if(fx === "crystal") for(let k = 0; k < 6; k++) star(ri(r, ox - 4, ox + size + 2), ri(r, oy - 2, oy + size - 2), k % 2 ? "#ffffff" : "#9ff0ff");
   if(fx === "cosmic"){ for(let k = 0; k < 10; k++) dot(ri(r, ox - 8, ox + size + 6), ri(r, oy - 4, oy + size), ["#fff","#ff9ef0","#9ad6ff"][k % 3]); star(ri(r, ox - 6, ox + size + 4), ri(r, oy, oy + 6), "#fff"); }
+  if(fx === "fire") for(let k = 0; k < 8; k++){ const px = ri(r, ox - 3, ox + size + 2), py = ri(r, oy - 6, oy + size - 6); dot(px, py, k % 2 ? "#ffb040" : "#ff5a20"); dot(px, py - 1, "rgba(255,120,30,.5)"); }
+  if(fx === "frost") for(let k = 0; k < 7; k++) star(ri(r, ox - 4, ox + size + 2), ri(r, oy - 4, oy + size - 2), k % 2 ? "#ffffff" : "#bfeaff");
+  if(fx === "thunder") for(let b = 0; b < 2; b++){ let px = ri(r, ox - 2, ox + size), py = Math.max(0, oy - 4); for(let k = 0; k < 5; k++){ dot(px, py, "#fff6a0"); dot(px + 1, py, "#ffd400"); py += 2; px += k % 2 ? -2 : 2; } }
+  if(fx === "toxic") for(let k = 0; k < 6; k++){ const px = ri(r, ox - 3, ox + size + 1), py = ri(r, oy - 6, oy + size - 4); x.fillStyle = "#c27aff"; x.fillRect(px, py, 2, 2); x.fillStyle = "#e8ff6a"; x.fillRect(px, py, 1, 1); }
+  if(fx === "metal") for(let k = 0; k < 4; k++) star(ri(r, ox - 2, ox + size), ri(r, oy, oy + size - 2), "#d8f4ff");
   if(fx === "shadow") for(let k = 0; k < 12; k++){ const px = ri(r, ox - 3, ox + size + 2), py = ri(r, oy - 4, oy + size - 4); dot(px, py, k % 2 ? "#7a3fc0" : "#b07cff"); dot(px, py - 1, "rgba(122,63,192,.5)"); }
 }
 

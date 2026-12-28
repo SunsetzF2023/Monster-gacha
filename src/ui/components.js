@@ -15,7 +15,7 @@ function cardEl(card, o = {}){
   const d = document.createElement("div"); d.className = "mc " + (sil ? "lock" : e.r) + (o.mini ? " mini" : "") + (o.tiny ? " tiny" : "");
   if(card.u) d.dataset.u = card.u;
   const art = document.createElement("div"); art.className = "art"; art.appendChild(scene(card, sil));
-  const fm = e.v.id !== "base" ? `<span class="fm ${e.v.id}">${e.v.label}</span>` : "";
+  const fm = e.v.id !== "base" ? `<span class="fm" style="background:${e.v.tag || "rgba(20,15,30,.6)"}">${e.v.label}</span>` : "";
   art.insertAdjacentHTML("beforeend", sil ? `<span class="pill ${e.r}">${e.r}</span>${fm}`
     : `<span class="no">NO. ${card.no}</span><span class="pill ${e.r}">${e.r} ${info(card).pw}</span>${fm}` + (rIdx(e.r) >= 2 ? '<i class="holo"></i>' : ""));
   d.appendChild(art);
@@ -71,7 +71,7 @@ function smeltCards(list){
 /* 卡片化成稀有度顏色的光點後消失 */
 const MELT_COLS = ["#ff6b9d","#ffe66b","#7be07b","#5cc8ff","#b07cff","#ffffff"];
 function meltEl(el, rar){
-  const b = el.getBoundingClientRect(), col = RCOL[rar] || "#fff", cols = rar === "UR" ? MELT_COLS : [col, "#ffffff", col, col];
+  const b = el.getBoundingClientRect(), col = RCOL[rar] || "#fff", cols = rar === "UR" ? MELT_COLS : rar === "M" ? ["#ff4a3a","#ff9a3a","#ffd060","#fff"] : [col, "#ffffff", col, col];
   const n = Math.min(44, 18 + Math.round(b.width * b.height / 1400));
   for(let i = 0; i < n; i++){
     const p = document.createElement("i"); p.className = "mpt"; const a = Math.random() * Math.PI * 2, d = 30 + Math.random() * 90;

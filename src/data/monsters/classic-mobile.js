@@ -8,7 +8,7 @@ addGame("勇者鬥惡龍", {
     { id:"dq-she-slime", n:"史萊姆貝斯",     r:"R",   t:"blob",     c:["#ff8a3d","#ffb27a","#000"], d:"橘色的史萊姆，比藍色的稍微強一點。", acc:["bow"] },
     { id:"dq-metal",     n:"金屬史萊姆",     r:"SR",  t:"blob",     c:["#b0bec5","#eceff1","#000"], d:"經驗值極高，但一下子就逃跑了。", acc:["glasses"] },
     { id:"dq-liquid",    n:"液態金屬史萊姆", r:"SSR", t:"blob",     c:["#90a4ae","#cfd8dc","#000"], d:"傳說級的經驗寶庫，遇到等於中彩票。", acc:["halo#cfd8dc"] },
-    { id:"dq-king",      n:"國王史萊姆",     r:"UR",  t:"kingblob", c:["#1e88e5","#7cc8ff","#ffd54f"], d:"八隻史萊姆合體而成，頭戴王冠。", acc:["cape#c62828"] }
+    { id:"dq-king",      n:"國王史萊姆",     r:"L",  t:"kingblob", c:["#1e88e5","#7cc8ff","#ffd54f"], d:"八隻史萊姆合體而成，頭戴王冠。", acc:["cape#c62828"] }
   ],
   groups: [
     { id:"g-dq-slimes", n:"史萊姆家族", scene:"field", members:["dq-slime","dq-she-slime","dq-metal","dq-liquid","dq-king","dq-slime:giant"] }
@@ -22,7 +22,7 @@ addGame("植物大戰殭屍", {
     { id:"pvz-cone",       n:"路障殭屍", r:"N",   t:"zombie", c:["#6d4c41","#9ccc65","#ff7043"], d:"頭頂交通錐，耐打兩倍。", acc:["cone"] },
     { id:"pvz-bucket",     n:"鐵桶殭屍", r:"R",   t:"zombie", c:["#6d4c41","#9ccc65","#9e9e9e"], d:"戴著鐵桶，豌豆射手的噩夢。", acc:["bucket"] },
     { id:"pvz-pole",       n:"撐竿殭屍", r:"R",   t:"zombie", c:["#eeeeee","#9ccc65","#5d4037"], d:"會跳過第一株植物的運動健將。", acc:["band#ffffff"] },
-    { id:"pvz-gargantuar", n:"巨人殭屍", r:"SSR", t:"big",    c:["#8bc34a","#6d4c41","#5d4037"], d:"背著小鬼殭屍，一錘砸平植物。", acc:["axe#8d6e4b"] },
+    { id:"pvz-gargantuar", n:"巨人殭屍", r:"E", t:"big",    c:["#8bc34a","#6d4c41","#5d4037"], d:"背著小鬼殭屍，一錘砸平植物。", acc:["axe#8d6e4b"] },
     { id:"pvz-zomboss",    n:"殭屍博士", r:"UR",  t:"marine", c:["#78909c","#9ccc65","#e53935"], d:"駕駛巨型機器人的最終頭目。", k:"boss", acc:["horns#cfd8dc"] }
   ],
   groups: [
@@ -68,14 +68,14 @@ addGame("Minecraft", {
     { id:"mc-chicken",    n:"雞",       r:"N",   t:"chicken", c:["#ffffff","#ffb300","#e53935"], d:"偶爾會下一顆蛋。", k:"critter" },
     { id:"mc-cow",        n:"牛",       r:"N",   t:"quad",    c:["#5d4037","#f4f1ec","#000"], d:"拿桶子靠近就有牛奶。", k:"critter", acc:["horns#efe6d0@0,-1"] },
     { id:"mc-sheep",      n:"羊",       r:"N",   t:"quad",    c:["#f4f1ec","#d7ccc8","#000"], d:"可以剪毛，也可以染成任何顏色。", k:"critter" },
-    { id:"mc-enderman",   n:"終界使者", r:"R",   t:"tall",    c:["#1a1a1a","#2a2a2a","#ce93d8"], d:"不要直視牠的眼睛。牠會偷走方塊。" },
+    { id:"mc-enderman",   n:"終界使者", r:"SR",   t:"tall",    c:["#1a1a1a","#2a2a2a","#ce93d8"], d:"不要直視牠的眼睛。牠會偷走方塊。" },
     { id:"mc-blaze",      n:"烈焰人",   r:"R",   t:"robot",   c:["#ffb300","#ff6a00","#3a2a00"], d:"在地獄要塞裡噴火球。", s:"hell", p:"地獄要塞", acc:["flame@4,-3"] },
     { id:"mc-guardian",   n:"守衛者",   r:"R",   t:"eye",     c:["#5aa8a0","#d68a3a","#e53935"], d:"海底神殿的看門魚，會發射雷射。", s:"ocean", p:"海底神殿", acc:["spikes#d68a3a@2,-1"] },
-    { id:"mc-axolotl",    n:"美西螈",   r:"R",   t:"frog",    c:["#ffb3cf","#ff7eb6","#000"], d:"在水底裝死回血的小可愛。", k:"critter", s:"ocean", p:"繁茂洞穴" },
+    { id:"mc-axolotl",    n:"美西螈",   r:"SR",   t:"frog",    c:["#ffb3cf","#ff7eb6","#000"], d:"在水底裝死回血的小可愛。", k:"critter", s:"ocean", p:"繁茂洞穴" },
     { id:"mc-ghast",      n:"惡魂",     r:"SR",  t:"ghast",   c:["#f4f1ec","#d7d7d7","#000"], d:"在地獄天空哭泣，吐出火球。", s:"hell", p:"地獄" },
-    { id:"mc-wither",     n:"凋零",     r:"SSR", t:"wither",  c:["#2a2a2a","#4a4a4a","#000"], d:"三個頭的亡靈頭目，召喚它要用靈魂沙。", k:"boss", s:"night", p:"主世界夜空" },
-    { id:"mc-warden",     n:"伏守者",   r:"SSR", t:"big",     c:["#0f3a40","#1a5a60","#5ae0e0"], d:"看不見，但聽得到你的每一步。", k:"boss", s:"cave", p:"深暗之域", acc:["horns#5ae0e0"] },
-    { id:"mc-ender-dragon", n:"終界龍", r:"UR", t:"dragon",  c:["#212121","#424242","#ce93d8"], d:"盤踞在終界的最終頭目。", k:"boss", s:"space", p:"終界", acc:["wings#424242"] }
+    { id:"mc-wither",     n:"凋零",     r:"E", t:"wither",  c:["#2a2a2a","#4a4a4a","#000"], d:"三個頭的亡靈頭目，召喚它要用靈魂沙。", k:"boss", s:"night", p:"主世界夜空" },
+    { id:"mc-warden",     n:"伏守者",   r:"L", t:"big",     c:["#0f3a40","#1a5a60","#5ae0e0"], d:"看不見，但聽得到你的每一步。", k:"boss", s:"cave", p:"深暗之域", acc:["horns#5ae0e0"] },
+    { id:"mc-ender-dragon", n:"終界龍", r:"M", t:"dragon",  c:["#212121","#424242","#ce93d8"], d:"盤踞在終界的最終頭目。", k:"boss", s:"space", p:"終界", acc:["wings#424242"] }
   ],
   groups: [
     { id:"g-mc-night",  n:"方塊世界的夜晚", scene:"night",  members:["mc-zombie","mc-creeper","mc-skeleton","mc-spider","mc-enderman"] },

@@ -15,7 +15,7 @@ addGame("泰拉瑞亞", {
     { id:"ter-gold-squirrel",  n:"黃金松鼠", r:"SSR", t:"bunny",     c:["#ffd54f","#fff1b8","#c98a00"], d:"金色的松鼠，橡實也想換成金的。", k:"critter", gold:1 },
     { id:"ter-gold-goldfish",  n:"黃金金魚", r:"SSR", t:"fish",      c:["#ffd54f","#fff1b8","#ffb300"], d:"金魚中的金魚，游過的水都會發光。", k:"critter", gold:1, s:"ocean", p:"池塘" },
     { id:"ter-gold-butterfly", n:"黃金蝴蝶", r:"SSR", t:"butterfly", c:["#ffd54f","#fff8d0","#ff9800"], d:"翅膀灑下的鱗粉據說是金粉。", k:"critter", gold:1, p:"花叢" },
-    { id:"ter-gold-bunny",     n:"黃金兔兔", r:"UR",  t:"bunny",     c:["#ffd54f","#fff1b8","#ff9800"], d:"全身閃著金光的兔子，一萬億隻裡才有那麼幾隻。", k:"critter", gold:1, q:"……你也是來找我的嗎？" },
+    { id:"ter-gold-bunny",     n:"黃金兔兔", r:"M",  t:"bunny",     c:["#ffd54f","#fff1b8","#ff9800"], d:"全身閃著金光的兔子，一萬億隻裡才有那麼幾隻。", k:"critter", gold:1, q:"……你也是來找我的嗎？" },
 
     /* ---------- 史萊姆 ---------- */
     { id:"ter-slime-green",   n:"綠史萊姆",   r:"N",   t:"blob", c:["#5ecb4a","#a6ea8c","#000"], d:"新手村的第一個敵人，會掉凝膠。" },
@@ -48,24 +48,24 @@ addGame("泰拉瑞亞", {
     { id:"ter-goblin-sorcerer", n:"哥布林術士", r:"SR", t:"goblin",    c:["#7a9a6a","#6a3a9a","#000"], d:"哥布林軍隊裡會魔法的那位。", p:"哥布林軍隊", acc:["staff#6a3a9a"] },
 
     /* ---------- 頭目 ---------- */
-    { id:"ter-king-slime",      n:"史萊姆王",     r:"SR",  t:"kingblob",  c:["#3d7cf5","#8fb3ff","#ffd54f"], d:"頭戴王冠的超大史萊姆，肚子裡還有忍者。", k:"boss", acc:["cape#c62828"] },
+    { id:"ter-king-slime",      n:"史萊姆王",     r:"SSR",  t:"kingblob",  c:["#3d7cf5","#8fb3ff","#ffd54f"], d:"頭戴王冠的超大史萊姆，肚子裡還有忍者。", k:"boss", acc:["cape#c62828"] },
     { id:"ter-eoc",             n:"克蘇魯之眼",   r:"SSR", t:"eye",       c:["#f4f1ec","#2f8f4f","#d32f2f"], d:"你感覺到一股邪惡的存在在看著你……", k:"boss", s:"night", p:"夜空", q:"我一直在看著你。" },
     { id:"ter-eow",             n:"世界吞噬怪",   r:"SSR", t:"worm",      c:["#6a4a8a","#3a2050","#9be15d"], d:"由無數節組成的巨蟲，砍斷會變成兩隻。", k:"boss", s:"corrupt", p:"腐化之地" },
     { id:"ter-boc",             n:"克蘇魯之腦",   r:"SSR", t:"blob",      c:["#e07a8a","#b04a5a","#000"], d:"漂浮在猩紅之地的巨腦，會製造幻象。", k:"boss", s:"crimson", p:"猩紅之地", acc:["spikes#7a2a3a"] },
     { id:"ter-queen-bee",       n:"蜂后",         r:"SSR", t:"bee",       c:["#ffb000","#ffe9b0","#7a3a00"], d:"叢林蜂巢的女王，一生氣就衝撞。", k:"boss", s:"jungle", p:"蜂巢", acc:["crown"] },
     { id:"ter-skeletron",       n:"骷髏王",       r:"SSR", t:"skel",      c:["#efe6d0","#c8bfa8","#000"], d:"地牢的守門人，晚上才會出現。", k:"boss", s:"dungeon", p:"地牢入口", acc:["tophat"] },
     { id:"ter-deerclops",       n:"獨眼巨鹿",     r:"SSR", t:"big",       c:["#8a7a6a","#5a4a3a","#3a2a1a"], d:"在暴風雪中出現的巨獸。", k:"boss", s:"snow", p:"雪原", acc:["horns#5a4a3a"] },
-    { id:"ter-queen-slime",     n:"史萊姆皇后",   r:"SSR", t:"kingblob",  c:["#ff9ed8","#ffd1ee","#7be0ff"], d:"神聖之地的水晶史萊姆女王。", k:"boss", p:"神聖之地", acc:["gem#7be0ff","wings#ffd1ee"] },
-    { id:"ter-twins",           n:"雙子魔眼",     r:"SSR", t:"eye",       c:["#f4f1ec","#c0392b","#7a7a7a"], d:"一隻射雷射、一隻噴火焰的機械雙眼。", k:"boss", s:"night", p:"夜空" },
-    { id:"ter-destroyer",       n:"毀滅者",       r:"SSR", t:"worm",      c:["#7a8290","#4a505a","#ff3b3b"], d:"鋼鐵打造的巨型機械蠕蟲。", k:"boss", s:"night", p:"夜晚地表" },
-    { id:"ter-skeletron-prime", n:"機械骷髏王",   r:"SSR", t:"skel",      c:["#9aa4b0","#5a6470","#ff3b3b"], d:"骷髏王的機械強化版，四隻手臂全是武器。", k:"boss", s:"night", p:"夜晚地表", acc:["sword","helmet#5a6470"] },
-    { id:"ter-golem",           n:"石巨人",       r:"SSR", t:"big",       c:["#a0703f","#6b4a2b","#ffb300"], d:"叢林神廟深處的蜥蜴神像。", k:"boss", s:"jungle", p:"叢林神廟", acc:["crown#ffb300"] },
-    { id:"ter-cultist",         n:"拜月教邪教徒", r:"SSR", t:"hood",      c:["#3a5aa0","#ffd54f","#7be0ff"], d:"在地牢門口舉行神秘儀式。", k:"boss", s:"dungeon", p:"地牢入口", acc:["staff#ffd54f"] },
-    { id:"ter-wof",             n:"血肉之牆",     r:"UR",  t:"lord",      c:["#c04a4a","#7a1a1a","#ffeb3b"], d:"打倒牠，世界就會進入困難模式。", k:"boss", s:"hell", p:"地獄", q:"世界的平衡，由我守護。", acc:["horns#7a1a1a"] },
-    { id:"ter-plantera",        n:"世紀之花",     r:"UR",  t:"plant",     c:["#3a9a3a","#2a7a2a","#ff6bb5"], d:"地下叢林中盛開的食人巨花。", k:"boss", s:"jungle", p:"地下叢林", acc:["leaf@9,4"] },
+    { id:"ter-queen-slime",     n:"史萊姆皇后",   r:"E", t:"kingblob",  c:["#ff9ed8","#ffd1ee","#7be0ff"], d:"神聖之地的水晶史萊姆女王。", k:"boss", p:"神聖之地", acc:["gem#7be0ff","wings#ffd1ee"] },
+    { id:"ter-twins",           n:"雙子魔眼",     r:"E", t:"eye",       c:["#f4f1ec","#c0392b","#7a7a7a"], d:"一隻射雷射、一隻噴火焰的機械雙眼。", k:"boss", s:"night", p:"夜空" },
+    { id:"ter-destroyer",       n:"毀滅者",       r:"E", t:"worm",      c:["#7a8290","#4a505a","#ff3b3b"], d:"鋼鐵打造的巨型機械蠕蟲。", k:"boss", s:"night", p:"夜晚地表" },
+    { id:"ter-skeletron-prime", n:"機械骷髏王",   r:"E", t:"skel",      c:["#9aa4b0","#5a6470","#ff3b3b"], d:"骷髏王的機械強化版，四隻手臂全是武器。", k:"boss", s:"night", p:"夜晚地表", acc:["sword","helmet#5a6470"] },
+    { id:"ter-golem",           n:"石巨人",       r:"L", t:"big",       c:["#a0703f","#6b4a2b","#ffb300"], d:"叢林神廟深處的蜥蜴神像。", k:"boss", s:"jungle", p:"叢林神廟", acc:["crown#ffb300"] },
+    { id:"ter-cultist",         n:"拜月教邪教徒", r:"L", t:"hood",      c:["#3a5aa0","#ffd54f","#7be0ff"], d:"在地牢門口舉行神秘儀式。", k:"boss", s:"dungeon", p:"地牢入口", acc:["staff#ffd54f"] },
+    { id:"ter-wof",             n:"血肉之牆",     r:"E",  t:"lord",      c:["#c04a4a","#7a1a1a","#ffeb3b"], d:"打倒牠，世界就會進入困難模式。", k:"boss", s:"hell", p:"地獄", q:"世界的平衡，由我守護。", acc:["horns#7a1a1a"] },
+    { id:"ter-plantera",        n:"世紀之花",     r:"L",  t:"plant",     c:["#3a9a3a","#2a7a2a","#ff6bb5"], d:"地下叢林中盛開的食人巨花。", k:"boss", s:"jungle", p:"地下叢林", acc:["leaf@9,4"] },
     { id:"ter-fishron",         n:"豬鯊公爵",     r:"UR",  t:"fish",      c:["#3a8fd0","#9ad6ff","#6be0a0"], d:"一半是豬、一半是鯊，全部都是麻煩。", k:"boss", s:"ocean", p:"海洋", acc:["wings#6be0a0"] },
     { id:"ter-eol",             n:"光之女皇",     r:"UR",  t:"butterfly", c:["#ffffff","#ff9ef0","#7be0ff"], d:"白天招惹她的話，一擊就結束了。", k:"boss", p:"神聖之地", q:"白天來見我，是你的勇氣，還是愚蠢？", acc:["halo","wings#ffffff"] },
-    { id:"ter-moonlord",        n:"月亮領主",     r:"UR",  t:"lord",      c:["#a8e0d8","#5a8a90","#3fe0b0"], d:"泰拉瑞亞的最終頭目，眼睛長在手掌上。", k:"boss", s:"space", p:"月球事件", q:"這個世界，終將屬於我。", acc:["gem#3fe0b0@5,1"] }
+    { id:"ter-moonlord",        n:"月亮領主",     r:"M",  t:"lord",      c:["#a8e0d8","#5a8a90","#3fe0b0"], d:"泰拉瑞亞的最終頭目，眼睛長在手掌上。", k:"boss", s:"space", p:"月球事件", q:"這個世界，終將屬於我。", acc:["gem#3fe0b0@5,1"] }
   ],
   groups: [
     { id:"g-ter-morning",  n:"森林的早晨", scene:"field",   members:["ter-bunny","ter-squirrel","ter-bird","ter-butterfly","ter-bunny:mini"] },

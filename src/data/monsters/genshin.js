@@ -18,8 +18,8 @@ addGame("原神", {
     { id:"gi-abyss-mage",    n:"深淵法師", r:"SR",  t:"hood",     c:["#3a2a6a","#ff8a3d","#7be0ff"], d:"躲在元素護盾裡施法，還會瞬移。", s:"night", p:"深淵", acc:["staff#7be0ff"] },
     { id:"gi-ruin-guard",    n:"遺跡守衛", r:"SR",  t:"robot",    c:["#8a8a70","#5a5a4a","#ff8a3d"], d:"古代文明的機械兵，弱點是眼睛。", p:"古代遺跡" },
     { id:"gi-ruin-hunter",   n:"遺跡獵者", r:"SSR", t:"robot",    c:["#7a8a90","#4a5a60","#ff8a3d"], d:"會飛的遺跡機兵，從空中轟炸。", p:"古代遺跡", acc:["wings#9aa4b0"] },
-    { id:"gi-paimon",        n:"派蒙",     r:"SR",  t:"human",    c:["#fff3e8","#f4f1ec","#f4f1ec"], d:"最好的嚮導，也是最好的應急食品。", k:"critter", q:"派蒙才不是應急食品！", acc:["halo#1a2a4a"] },
-    { id:"gi-dvalin",        n:"風魔龍",   r:"SSR", t:"dragon",   c:["#4a7ac0","#8ec0f0","#e53935"], d:"曾經是蒙德的守護龍，後來被深淵污染。", k:"boss", s:"sky", p:"風龍廢墟", acc:["wings#5a8ad0"] },
+    { id:"gi-paimon",        n:"派蒙",     r:"SSR",  t:"human",    c:["#fff3e8","#f4f1ec","#f4f1ec"], d:"最好的嚮導，也是最好的應急食品。", k:"critter", q:"派蒙才不是應急食品！", acc:["halo#1a2a4a"] },
+    { id:"gi-dvalin",        n:"風魔龍",   r:"E", t:"dragon",   c:["#4a7ac0","#8ec0f0","#e53935"], d:"曾經是蒙德的守護龍，後來被深淵污染。", k:"boss", s:"sky", p:"風龍廢墟", acc:["wings#5a8ad0"] },
     { id:"gi-azhdaha",       n:"若陀龍王", r:"UR",  t:"dragon",   c:["#8a6a3a","#d4a64a","#ffb300"], d:"岩之魔神的老朋友，被封印在地底。", k:"boss", s:"cave", p:"璃月地底", q:"這份契約……我還記得。", acc:["horns#ffd54f","rock#a07a3a@4,4"] }
   ],
   groups: [

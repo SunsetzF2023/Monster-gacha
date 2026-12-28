@@ -21,7 +21,7 @@ async function bulkOpen(){
   const packN = Object.values(used).reduce((a, b) => a + b, 0);
 
   /* 2. 統計 */
-  const byR = { N:0, R:0, SR:0, SSR:0, UR:0 }, newKeys = new Set(), forms = {};
+  const byR = rBlank(), newKeys = new Set(), forms = {};
   all.forEach(c => { const e = ce(c); byR[e.r]++; if(!before.has(e.key)) newKeys.add(e.key); if(e.v.id !== "base") forms[e.v.label] = (forms[e.v.label] || 0) + 1; });
   const best = all.reduce((a, c) => !a || rIdx(ce(c).r) > rIdx(ce(a).r) || (ce(c).r === ce(a).r && info(c).pw > info(a).pw) ? c : a, null);
   const seen = new Set();

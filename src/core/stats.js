@@ -1,14 +1,16 @@
 /* =========================================================
    卡片數值：全部由卡片的「種子」決定，同一張卡永遠一樣
    ========================================================= */
-const FRAC = { R:"100", SR:"10000", SSR:"1000000", UR:"100000000" };
+const FRAC = { R:"100", SR:"10000", SSR:"1000000", E:"100000000", L:"1000000000", UR:"10000000000", M:"100000000000" };
 const POP = 1e12, POPTXT = "1,000,000,000,000";
 
-/* 數值 → 全怪物排名（取對數） */
-const KN = [[0,0],[50,-.3],[95,-2],[130,-4],[165,-6],[200,-8],[260,-10]];
-function topLog(v){ for(let i = 1; i < KN.length; i++){ if(v <= KN[i][0]){ const [a,la] = KN[i-1], [b,lb] = KN[i]; return la + (lb - la) * (v - a) / (b - a); } } return -10; }
-function statTier(v){ return v >= 200 ? "UR" : v >= 165 ? "SSR" : v >= 130 ? "SR" : v >= 95 ? "R" : "N"; }
+/* 單項數值 → 稀有度 → 全怪物排名（取對數） */
+const STAT_AT = { R:95, SR:125, SSR:155, E:185, L:210, UR:230, M:248 };
+const KN = [[0,0],[50,-.3],[95,-2],[125,-4],[155,-6],[185,-8],[210,-9],[230,-10],[248,-11],[256,-12]];
+function topLog(v){ for(let i = 1; i < KN.length; i++){ if(v <= KN[i][0]){ const [a,la] = KN[i-1], [b,lb] = KN[i]; return la + (lb - la) * (v - a) / (b - a); } } return -12; }
+function statTier(v){ let t = "N"; for(const k of ORDER){ if(STAT_AT[k] !== undefined && v >= STAT_AT[k]) t = k; } return t; }
 function rankFrom(tl, seed){ const r = rng(seed); return Math.max(1, Math.round(Math.pow(10, tl) * POP * (.15 + .85 * r()))); }
+const TRAIT_TL = [-.3, -2, -4, -6, -8, -9, -10, -11];   // 各稀有度天賦的排名（取對數）
 
 /* =========================================================
    天賦（先天）與屬性（後天）
@@ -16,28 +18,34 @@ function rankFrom(tl, seed){ const r = rng(seed); return Math.max(1, Math.round(
    戰力 = 天賦 70% + 屬性 30%
    ========================================================= */
 const POWER_W = { talent:.7, stat:.3 };
-const TALENT_PTS = [6, 10, 15, 25, 40];         // 天賦分數：N R SR SSR UR 各一個
-const TALENT_SOFT = 120;                        // 天賦越多、分數越高，但有遞減效果（滿分 255）
+const TALENT_PTS = [8, 11, 15, 20, 27, 36, 48, 65];     // 天賦分數：N R SR SSR E L UR M 各一個
+const TALENT_SOFT = 140;   // 天賦越多、分數越高，但有遞減效果（滿分 255）
 /* 各稀有度的天賦規則
    n     天賦數量範圍
-   must  一定會有的天賦等級。例如 UR 一定有 1 個 UR、1 個 SSR、1 個 SR 天賦
-   w     其餘天賦各等級（N R SR SSR UR）的權重；最高只會比自己的稀有度高 1 級 */
+   must  一定會有的天賦等級（0=N … 7=M）。例如 UR 一定有 1 個 UR、1 個 L、1 個 E 天賦
+   w     其餘天賦各等級（N R SR SSR E L UR M）的權重；最高只會比自己的稀有度高 1 級 */
 const TALENT_RULE = [
-  { n:[3,4],  must:[0],       w:[85,15, 0, 0, 0] },   // N
-  { n:[4,5],  must:[1],       w:[40,50,10, 0, 0] },   // R
-  { n:[5,6],  must:[2,1],     w:[15,40,38, 7, 0] },   // SR
-  { n:[6,8],  must:[3,2],     w:[ 5,20,40,30, 5] },   // SSR
-  { n:[8,10], must:[4,3,2],   w:[ 0,10,30,40,20] }    // UR
+  { n:[3,4],   must:[0],       w:[85,15, 0, 0, 0, 0, 0, 0] },   // N
+  { n:[4,5],   must:[1],       w:[40,50,10, 0, 0, 0, 0, 0] },   // R
+  { n:[5,6],   must:[2,1],     w:[15,40,38, 7, 0, 0, 0, 0] },   // SR
+  { n:[6,8],   must:[3,2],     w:[ 5,20,40,30, 5, 0, 0, 0] },   // SSR
+  { n:[7,9],   must:[4,3,2],   w:[ 0, 8,25,37,25, 5, 0, 0] },   // E
+  { n:[8,10],  must:[5,4,3],   w:[ 0, 0,10,28,35,22, 5, 0] },   // L
+  { n:[9,11],  must:[6,5,4],   w:[ 0, 0, 0,10,28,35,22, 5] },   // UR
+  { n:[10,12], must:[7,6,5],   w:[ 0, 0, 0, 0,10,30,40,20] }    // M
 ];
 /* 屬性規則：平均值、波動、保底（屬性不一定高，但不會爛到不能看） */
-const STAT_RULE = { mean:[45,55,68,84,102], sd:[18,20,22,25,28], floor:[1,8,18,30,45] };
-/* 各等級可以出現的天賦名稱：平凡的天賦只會是低等級，「創世」這種只會是 UR */
+const STAT_RULE = { mean:[45,55,68,84,100,116,132,152], sd:[18,20,22,25,27,29,30,30], floor:[1,8,18,30,45,60,75,95] };
+/* 各等級可以出現的天賦名稱：平凡的天賦只會是低等級，「創世」這種只會是高等級 */
 const TALENT_NAMES = [
   ["貪吃","膽小","群居","嗜睡","好奇","黏人","夜行","怕光","彈跳","分裂","鑽地","夜視"],
   ["夜行","怕光","彈跳","分裂","鑽地","夜視","劇毒","偽裝","飛行","尖叫","鐵頭","囤積"],
   ["劇毒","偽裝","飛行","尖叫","鐵頭","囤積","再生","狂暴","隱身","吸血","召喚","冰凍吐息","噴火","瞬移","鋼鐵皮膚"],
   ["再生","狂暴","隱身","吸血","召喚","冰凍吐息","噴火","瞬移","鋼鐵皮膚","劇烈爆炸","精神控制","不死","群體指揮","元素操控","時間感知"],
-  ["精神控制","不死","群體指揮","元素操控","時間感知","天災","心靈感應","億中無一","吞噬星辰","命運改寫","創世"]
+  ["劇烈爆炸","精神控制","不死","群體指揮","元素操控","時間感知","龍威","幻影分身","天災","心靈感應"],
+  ["天災","心靈感應","時間感知","元素操控","龍威","幻影分身","時空裂隙","萬物共鳴","億中無一","吞噬星辰"],
+  ["億中無一","吞噬星辰","命運改寫","時空裂隙","萬物共鳴","星河奔流","創世"],
+  ["命運改寫","創世","星河奔流","輪迴","終焉","開天闢地","吞噬星辰"]
 ];
 const TRAIT_GOLD = TRAITS.findIndex(x => x[0] === "金光閃閃");
 const TALENT_POOL = TALENT_NAMES.map(list => list.map(n => TRAITS.findIndex(x => x[0] === n)).filter(i => i >= 0));
@@ -48,13 +56,13 @@ const TALENT_POOL = TALENT_NAMES.map(list => list.map(n => TRAITS.findIndex(x =>
 const TRAIT_SRPLUS_N = new Set([...TALENT_POOL.slice(2).flat(), ...(TRAIT_GOLD >= 0 ? [TRAIT_GOLD] : [])]).size;
 
 function rollTalents(r, ti, gold){
-  const R = TALENT_RULE[ti], n = ri(r, R.n[0], R.n[1]), tiers = [...R.must], tot = R.w.reduce((a, b) => a + b, 0);
-  while(tiers.length < n){ let x = r() * tot, k = 0; for(; k < 4; k++){ if((x -= R.w[k]) < 0) break; } tiers.push(k); }
+  const R = TALENT_RULE[ti], n = ri(r, R.n[0], R.n[1]), tiers = [...R.must], tot = R.w.reduce((a, b) => a + b, 0), top = R.w.length - 1;
+  while(tiers.length < n){ let x = r() * tot, k = 0; for(; k < top; k++){ if((x -= R.w[k]) < 0) break; } tiers.push(k); }
   tiers.sort((a, b) => b - a);
   const used = new Set(), out = [];
   for(const k of tiers){
     let pool = TALENT_POOL[k].filter(i => !used.has(i));
-    for(let d = 1; !pool.length && d < 5; d++) pool = [...(TALENT_POOL[k + d] || []), ...(TALENT_POOL[k - d] || [])].filter(i => !used.has(i));
+    for(let d = 1; !pool.length && d < 8; d++) pool = [...(TALENT_POOL[k + d] || []), ...(TALENT_POOL[k - d] || [])].filter(i => !used.has(i));
     const t = pool[Math.floor(r() * pool.length)]; used.add(t);
     out.push({ t, r:ORDER[k], s:(r() * 4294967296) >>> 0 });
   }

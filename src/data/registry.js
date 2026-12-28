@@ -15,6 +15,8 @@ function addAccessories(obj){ Object.assign(ACC, obj); }
 function addVariants(list){ VARIANTS.push(...list); }
 function addPacks(obj){ Object.assign(PACKS, obj); }
 function addGroups(list){ GROUPS.push(...list); }
+/* 替「已經存在的遊戲」再加一批怪物（不會動到遊戲本身的設定） */
+function addMonsters(game, list){ list.forEach(m => { m.g = game; MONSTERS.push(m); }); }
 
 /* 新增一款遊戲（連同它的怪物和組合）
    addGame("遊戲名稱", { scene:"場景", place:"預設地點", monsters:[...], groups:[...] }) */

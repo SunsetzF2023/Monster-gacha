@@ -19,6 +19,7 @@ function fresh(){
   return { v:4, uid:u, name:"冒險者" + u.slice(-4), lv:1, seg:[], opened:0, dust:0, smelted:0, cid:0, pity:0, streak:0, best:0,
     packs:{ basic:10, critter:1, terraria:1, lucky:1, variant:1 }, cards:[], mk:{ stock:3, t:Date.now() }, shelf:null, daily:null,
     friends:[], redeemed:[], sent:0, shared:0, claimedG:[], claimedS:[], fate:[],
+    xp:0, lvGift:0, tot:{}, maxPity:0, team:[], tower:0, battle:{ w:0, l:0, streak:0, best:0, hist:[] },
     sound:true, vib:true, theme:"auto", sel:"basic" };
 }
 function legacyCard(c, i){

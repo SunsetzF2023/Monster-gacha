@@ -15,7 +15,7 @@ addGame("貓咪大戰爭", {
     { id:"bc-doge",    n:"狗仔",         r:"N",   t:"quad",    c:["#e0c090","#c09060","#000"], d:"敵人陣營最常見的小狗。", p:"敵人陣營" },
     { id:"bc-snache",  n:"蛇蛇",         r:"N",   t:"worm",    c:["#7ac05a","#4a8a3a","#e53935"], d:"在地上扭來扭去，攻擊很頻繁。", p:"敵人陣營" },
     { id:"bc-hippoe",  n:"河馬將",       r:"R",   t:"belly",   c:["#a0a8b8","#c8d0e0","#000"], d:"體型龐大的河馬，血量很厚。", p:"敵人陣營" },
-    { id:"bc-bahamut", n:"狂亂的巴哈姆特貓", r:"SSR", t:"dragon", c:["#ffffff","#e53935","#ffd54f"], d:"失控的究極貓，傳說中的強力角色。", acc:["wings#ffffff","horns#ffd54f"] },
+    { id:"bc-bahamut", n:"狂亂的巴哈姆特貓", r:"E", t:"dragon", c:["#ffffff","#e53935","#ffd54f"], d:"失控的究極貓，傳說中的強力角色。", acc:["wings#ffffff","horns#ffd54f"] },
     { id:"bc-god",     n:"貓神",         r:"UR",  t:"human",   c:["#ffffff","#ffd54f","#ffffff"], d:"一切貓咪的神。據說在看著你轉蛋。", k:"boss", s:"space", p:"宇宙", q:"再轉一次吧，喵。", acc:["halo","cape#ffd54f"] }
   ],
   groups: [
