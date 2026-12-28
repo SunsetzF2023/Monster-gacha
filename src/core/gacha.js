@@ -1,11 +1,11 @@
 /* =========================================================
    抽卡核心：機率、卡池、開包、升級
    ========================================================= */
-const PITY = 60;   // 連續多少張沒有 SSR+ 就保底
+const PITY = 90;   // 連續多少張沒有 SSR+ 就保底
 const SEGS = 10;   // 開幾包升一級
 
 /* 基礎機率（%），隨等級從 Lv1 線性提升到 Lv100 */
-function baseRates(lv){ const b = Math.min((lv || S.lv) - 1, 99) / 99; return { N:62 - 22*b, R:26 + 4*b, SR:9 + 8*b, SSR:2.5 + 6.5*b, UR:.5 + 3.5*b }; }
+function baseRates(lv){ const b = Math.min((lv || S.lv) - 1, 99) / 99; return { N:80 - 20*b, R:16.5 + 9.5*b, SR:3 + 7*b, SSR:.45 + 2.55*b, UR:.05 + .95*b }; }
 function rateTable(def, lv){
   const r = def.rates ? Object.assign({ N:0, R:0, SR:0, SSR:0, UR:0 }, def.rates) : baseRates(lv);
   if(def.mult) for(const k in def.mult) r[k] *= def.mult[k];
@@ -105,8 +105,8 @@ function openPacks(key, n){
 
 const THEMES = Object.keys(PACKS).filter(k => PACKS[k].theme);
 function lvReward(lv){
-  const rw = { basic:2 }; rw[THEMES[lv % THEMES.length]] = 1;
-  if(lv % 2 === 0) rw.variant = 1; if(lv % 3 === 0) rw.lucky = 1; if(lv % 5 === 0) rw.gold = 1; if(lv % 10 === 0) rw.legend = 1;
+  const rw = { basic:1 }; rw[THEMES[lv % THEMES.length]] = 1;
+  if(lv % 5 === 0) rw.variant = 1; if(lv % 10 === 0) rw.lucky = 1; if(lv % 20 === 0) rw.gold = 1; if(lv % 50 === 0) rw.legend = 1;
   return rw;
 }
 function addPacksTo(rw){ for(const k in rw) S.packs[k] = (S.packs[k] || 0) + rw[k]; }

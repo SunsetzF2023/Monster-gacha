@@ -11,13 +11,13 @@
    ⚠ 新形態請加在最後面
    ========================================================= */
 addVariants([
-  { id:"base",    n:"",     label:"普通", w:560, bump:0, sc:2 },
-  { id:"mini",    n:"迷你", label:"迷你", w:120, bump:0, sc:1, st:[-15,-10,-5,0,10,30] },
-  { id:"giant",   n:"巨型", label:"巨型", w:100, bump:1, sc:3, st:[40,20,15,0,-5,-20] },
-  { id:"shiny",   n:"異色", label:"異色", w:70, bump:1, sc:2, fx:"shiny",   st:[0,0,0,10,25,0] },
-  { id:"shadow",  n:"暗影", label:"暗影", w:60, bump:1, sc:2, fx:"shadow",  st:[0,30,0,15,-10,10] },
-  { id:"ancient", n:"遠古", label:"遠古", w:40, bump:2, sc:2, fx:"ancient", st:[20,5,35,10,0,-15] },
-  { id:"crystal", n:"水晶", label:"水晶", w:25, bump:2, sc:2, fx:"crystal", st:[-5,0,20,40,10,0] },
-  { id:"gold",    n:"黃金", label:"黃金", w:15, bump:2, sc:2, fx:"gold",    st:[0,0,10,0,60,0], skipGold:1 },
-  { id:"cosmic",  n:"星空", label:"星空", w:10, bump:3, sc:2, fx:"cosmic",  st:[25,25,25,25,25,25] }
+  { id:"base",    n:"",     label:"普通", w:800, bump:0, sc:2 },
+  { id:"mini",    n:"迷你", label:"迷你", w:80, bump:0, sc:1, st:[-15,-10,-5,0,10,30] },
+  { id:"giant",   n:"巨型", label:"巨型", w:50, bump:1, sc:3, st:[40,20,15,0,-5,-20] },
+  { id:"shiny",   n:"異色", label:"異色", w:30, bump:1, sc:2, fx:"shiny",   st:[0,0,0,10,25,0] },
+  { id:"shadow",  n:"暗影", label:"暗影", w:20, bump:1, sc:2, fx:"shadow",  st:[0,30,0,15,-10,10] },
+  { id:"ancient", n:"遠古", label:"遠古", w:10, bump:2, sc:2, fx:"ancient", st:[20,5,35,10,0,-15] },
+  { id:"crystal", n:"水晶", label:"水晶", w:6, bump:2, sc:2, fx:"crystal", st:[-5,0,20,40,10,0] },
+  { id:"gold",    n:"黃金", label:"黃金", w:3, bump:2, sc:2, fx:"gold",    st:[0,0,10,0,60,0], skipGold:1 },
+  { id:"cosmic",  n:"星空", label:"星空", w:1, bump:3, sc:2, fx:"cosmic",  st:[25,25,25,25,25,25] }
 ]);
