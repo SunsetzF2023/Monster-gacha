@@ -256,6 +256,24 @@ const Cloud = {
     return this.isAdmin;
   },
 
+  /* ---------- 立繪（發布到雲端） ---------- */
+  artOk:true,
+  noArt(e){ if(/mg_art|monster-art|PGRST202|42883|42P01|Bucket not found/i.test((e && e.message || "") + (e && e.code || ""))) this.artOk = false; },
+  artUrl(file, ver){ return CLOUD_CONFIG.url.replace(/\/$/, "") + "/storage/v1/object/public/monster-art/" + encodeURIComponent(file) + (ver ? "?v=" + ver : ""); },
+  async artList(){ return await this.rpc("mg_art_list") || []; },          // 不需要登入，所有玩家啟動時都會讀
+  /* 上傳 PNG 到儲存桶（只有管理員有權限，資料庫那邊會再擋一次）；已經存在就覆蓋 */
+  async artUpload(file, blob){
+    if(!this.sess) throw new Error("請先登入");
+    await this.ensureToken();
+    let res;
+    try{ res = await fetch(CLOUD_CONFIG.url.replace(/\/$/, "") + "/storage/v1/object/monster-art/" + encodeURIComponent(file), { method:"POST",
+      headers:{ apikey:CLOUD_CONFIG.key, Authorization:"Bearer " + this.sess.access_token, "Content-Type":"image/png", "x-upsert":"true", "cache-control":"3600" }, body:blob }); }
+    catch(e){ throw new Error("上傳時斷線了，請檢查網路後再按一次「發布」"); }
+    if(!res.ok){ let t = ""; try{ t = (await res.json()).message || ""; }catch(e){} throw new Error(res.status === 403 || res.status === 401 ? "沒有上傳權限（需要管理員）" : res.status === 413 ? "圖片太大（上限 60 KB）" : t || "上傳失敗（" + res.status + "）"); }
+  },
+  async artPublish(mid, file){ return await this.rpc("mg_art_publish", { p_mid:mid, p_file:file }) || { ok:false, error:"unknown" }; },
+  async artRemove(mid){ return await this.rpc("mg_art_remove", { p_mid:mid }) || { ok:false, error:"unknown" }; },
+
   setStatus(t){ this.status = t; const e = $("ac-status"); if(e) e.textContent = t; },
 
   /* 開啟遊戲時 */
@@ -294,6 +312,8 @@ const Cloud = {
     catch(e){ const ok = /JWT|401|not_logged/i.test(e.message); out.push(["兌換碼", ok, ok ? "需要登入才能檢查" : "請執行 supabase/codes.sql（" + e.message + "）"]); }
     try{ await this.rpc("mg_mail_unread"); out.push(["信箱", true, "已啟用"]); }
     catch(e){ const ok = /JWT|401|not_logged/i.test(e.message); out.push(["信箱", ok, ok ? "需要登入才能檢查" : "請執行 supabase/mail.sql（" + e.message + "）"]); }
+    try{ await this.rpc("mg_art_list"); out.push(["立繪發布", true, "已啟用"]); }
+    catch(e){ out.push(["立繪發布", false, "請執行 supabase/art.sql（" + e.message + "）"]); }
     return out;
   }
 };

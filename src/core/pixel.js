@@ -196,14 +196,23 @@ function artCanvas(m, v, sil){
   if(sil){ x.globalCompositeOperation = "source-in"; x.fillStyle = "#2a2433"; x.fillRect(0, 0, ART_SZ, ART_SZ); }
   return c;
 }
-/* 啟動時讀取立繪清單；失敗（沒有這個檔案、離線）就當作沒有立繪，照舊顯示 */
+/* 啟動時讀取立繪清單，有兩個來源：
+   ① 雲端（Supabase）：開發者在遊戲裡按「發布」的，優先使用；沒網路或沒啟用時自動略過
+   ② assets/art/art.json：放在專案裡的檔案，當備援（原本推上 GitHub 的立繪仍然有效）
+   兩個都沒有，就當作沒有立繪，照舊顯示 16×16 像素圖 */
 async function loadArt(){
-  try{
-    const r = await fetch("assets/art/art.json?t=" + Math.floor(Date.now() / 600000), { cache:"no-cache" }); if(!r.ok) return;
-    const j = await r.json(); let n = 0;
-    for(const id in j){ if(MI[id] && j[id] && j[id].f){ ART[id] = { src:"assets/art/" + j[id].f + (j[id].v ? "?v=" + j[id].v : "") }; n++; } }
-    if(n){ SPR.clear(); SCACHE.clear(); if(typeof refresh === "function") refresh(); }
+  let n = 0;
+  try{   // ② 專案裡的檔案
+    const r = await fetch("assets/art/art.json?t=" + Math.floor(Date.now() / 600000), { cache:"no-cache" });
+    if(r.ok){ const j = await r.json(); for(const id in j){ if(MI[id] && j[id] && j[id].f){ ART[id] = { src:"assets/art/" + j[id].f + (j[id].v ? "?v=" + j[id].v : ""), from:"file" }; n++; } } }
   }catch(e){}
+  try{   // ① 雲端
+    if(typeof Cloud !== "undefined" && Cloud.on && Cloud.artOk){
+      const list = await Cloud.artList();
+      for(const x of list){ if(MI[x.mid] && x.file){ const old = ART[x.mid]; ART[x.mid] = { src:Cloud.artUrl(x.file, x.ver), from:"cloud" }; if(!old) n++; } }
+    }
+  }catch(e){ if(typeof Cloud !== "undefined") Cloud.noArt(e); }
+  if(n){ SPR.clear(); SCACHE.clear(); if(typeof refresh === "function") refresh(); }
 }
 
 const SPR = new Map();

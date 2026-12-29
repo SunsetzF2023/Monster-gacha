@@ -492,3 +492,6 @@ body.noscroll{overflow:hidden}
 .ad-has{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .ad-tag{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:999px;background:var(--field);border:1.5px solid var(--line);font-size:12px;font-weight:800}
 .ad-tag button{width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.08);font-weight:900;line-height:1}
+.ad-tag em{font-style:normal;font-size:10px;font-weight:900;color:var(--sub);background:rgba(0,0,0,.07);border-radius:999px;padding:1px 7px;margin-right:4px}
+.ad-tag.cloud{border-color:#2f9a5e}
+.ad-it i{background:#2f9a5e}

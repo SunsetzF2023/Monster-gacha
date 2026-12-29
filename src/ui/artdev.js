@@ -3,10 +3,10 @@
    ・把 AI 生成的角色圖（透明背景、洋紅 #FF00FF 背景、白底都可以）轉成遊戲用的 48×48 立繪
    ・處理方式是我用公子和月亮領主實測過最好的一種：去背 → 裁切 → Lanczos 縮小（不限色、不補描邊，
      因為那兩個會把藍眼睛、發光的青色這些最有價值的細節弄丟）
-   ・預覽 24 個形態，確認沒問題再「下載」：會得到處理好的 PNG 和更新後的 art.json，放進 assets/art/ 推上去
+   ・預覽 24 個形態，確認沒問題按「發布」：圖片直接上傳到 Supabase 儲存桶並登記，所有玩家下次開遊戲就會看到，不用推 GitHub
    ・只有資料庫認定的管理員（mg_admins 名單，見 supabase/admin.sql）才看得到入口；身分不存在存檔裡，改存檔無法偽造
    ========================================================= */
-const AD = { id:null, src:null, out:null, st:{ key:"auto", tol:70, outline:false, colors:0, pad:2 }, queue:[], done:{}, json:null };
+const AD = { id:null, src:null, out:null, st:{ key:"auto", tol:70, outline:false, colors:0, pad:2 } };
 
 /* ---------- 影像處理 ---------- */
 function adBg(im){   // 判斷背景：已經透明 / 洋紅 / 白
@@ -65,24 +65,35 @@ function adOutline(c){   // 在角色外圍補一圈深色輪廓（預設關閉�
 /* ---------- 面板 ---------- */
 async function adOpen(){
   if(!(await Cloud.checkAdmin())){ toast("你沒有開發者權限"); return; }   // 開啟的當下再問一次資料庫，不信任畫面上的狀態
-  AD.json = AD.json || JSON.parse(JSON.stringify(Object.fromEntries(Object.keys(ART).map(k => [k, { f:ART[k].src.split("/").pop().split("?")[0], v:+((ART[k].src.split("?v=")[1]) || 1) }]))));
-  openSheet(sheetHd("立繪工具（開發者）") + `<p class="muted" style="line-height:1.6">選一個怪物、上傳 AI 生成的角色圖。工具會自動去背、裁切、縮成 48×48，並預覽所有形態。確認後<b>下載</b>，放進專案的 <code>assets/art/</code> 再推上去。</p>
+  openSheet(sheetHd("立繪工具（開發者）") + `<p class="muted" style="line-height:1.6">選一個怪物、上傳 AI 生成的角色圖。工具會自動去背、裁切、縮成 48×48，並預覽所有形態。確認後按<b>「發布」</b>，所有玩家下次開遊戲就會看到，<b>不用再推 GitHub</b>。</p>
+    <p class="muted" id="ad-warn" style="color:#d0453a;display:none"></p>
     <input class="io" id="ad-q" placeholder="搜尋怪物（名字或 id，例如 公子、ter-moonlord）" autocomplete="off" style="margin:8px 0 6px">
     <div id="ad-list" class="ad-list"></div>
     <div id="ad-work" style="display:none"></div>
-    <div class="hd" style="margin-top:14px"><h2 style="font-size:17px">已有立繪（<span id="ad-n">0</span>）</h2></div><div id="ad-has" class="ad-has"></div>
-    <div class="acts"><button class="pbtn gold" type="button" id="ad-dl-json">下載 art.json</button></div>`);
+    <div class="hd" style="margin-top:14px"><h2 style="font-size:17px">已有立繪（<span id="ad-n">0</span>）</h2></div><div id="ad-has" class="ad-has"></div>`);
+  if(!Cloud.artOk){ const w = $("ad-warn"); w.style.display = ""; w.textContent = "立繪發布功能還沒啟用：請到 Supabase 執行 supabase/art.sql"; }
   $("ad-q").addEventListener("input", adList); adList(); adHas();
-  $("ad-dl-json").addEventListener("click", () => adDownload("art.json", new Blob([JSON.stringify(AD.json, null, 1)], { type:"application/json" })));
 }
 function adList(){
   const q = I18N.norm(($("ad-q").value || "").trim().toLowerCase()), L = $("ad-list"); L.innerHTML = "";
   const list = (q ? M.filter(m => I18N.norm((m.n + m.id + m.g).toLowerCase()).includes(q)) : M.filter(m => m.k === "boss").slice(0, 12)).slice(0, 24);
   if(!list.length){ L.innerHTML = `<p class="muted" style="padding:6px 2px">找不到符合的怪物</p>`; return; }
-  list.forEach(m => { const b = document.createElement("button"); b.type = "button"; b.className = "ad-it" + (AD.id === m.id ? " on" : ""); b.innerHTML = `<span class="rbadge ${m.r}">${m.r}</span><b>${esc(m.n)}</b><small>${esc(m.g)} · ${esc(m.id)}</small>${AD.json[m.id] || AD.done[m.id] ? "<i>已有</i>" : ""}`; b.addEventListener("click", () => adPick(m.id)); L.appendChild(b); });
+  list.forEach(m => { const b = document.createElement("button"); b.type = "button"; b.className = "ad-it" + (AD.id === m.id ? " on" : ""); b.innerHTML = `<span class="rbadge ${m.r}">${m.r}</span><b>${esc(m.n)}</b><small>${esc(m.g)} · ${esc(m.id)}</small>${ART[m.id] ? `<i>${ART[m.id].from === "cloud" ? "雲端" : "已有"}</i>` : ""}`; b.addEventListener("click", () => adPick(m.id)); L.appendChild(b); });
 }
-function adHas(){ const ids = Object.keys(AD.json), box = $("ad-has"); $("ad-n").textContent = ids.length; box.innerHTML = ids.map(id => `<span class="ad-tag">${esc((MI[id] || {}).n || id)}<button type="button" data-id="${esc(id)}" aria-label="移除">×</button></span>`).join("") || `<span class="muted">還沒有</span>`;
-  box.querySelectorAll("button").forEach(b => b.addEventListener("click", () => { if(confirm(`還原「${(MI[b.dataset.id] || {}).n || b.dataset.id}」成原本的像素圖？\n（下載新的 art.json 並推上去之後才會生效）`)){ delete AD.json[b.dataset.id]; adHas(); adList(); } })); }
+function adHas(){
+  const ids = Object.keys(ART), box = $("ad-has"); $("ad-n").textContent = ids.length;
+  box.innerHTML = ids.map(id => `<span class="ad-tag${ART[id].from === "cloud" ? " cloud" : ""}">${esc((MI[id] || {}).n || id)}${ART[id].from === "cloud" ? `<button type="button" data-id="${esc(id)}" aria-label="還原成原本的像素圖" title="還原成原本的像素圖">×</button>` : `<em title="這張放在專案的 assets/art/ 裡。重新發布一張就會改用雲端版本">檔案</em>`}</span>`).join("") || `<span class="muted">還沒有</span>`;
+  box.querySelectorAll("button").forEach(b => b.addEventListener("click", () => adRestore(b.dataset.id)));
+}
+async function adRestore(id){
+  const nm = (MI[id] || {}).n || id; if(!confirm(`把「${nm}」還原成原本的像素圖？\n所有玩家下次開遊戲就會看到原本的樣子。`)) return;
+  try{
+    const r = await Cloud.artRemove(id);
+    if(!r.ok){ toast(r.error === "not_admin" ? "你沒有開發者權限" : "還原失敗，請再試一次"); return; }
+    delete ART[id]; SPR.clear(); SCACHE.clear(); adHas(); adList(); refresh(); toast(`已還原「${nm}」`);
+    if(Cloud.artOk) loadArt();   // 如果專案的 art.json 裡還有同一隻，會自動改回去用檔案版
+  }catch(e){ Cloud.noArt(e); toast("還原失敗：" + e.message); }
+}
 function adPick(id){
   AD.id = id; adList(); const m = MI[id], w = $("ad-work"); w.style.display = "";
   w.innerHTML = `<div class="hd" style="margin-top:10px"><h2 style="font-size:17px">${esc(m.n)}</h2></div>
@@ -104,7 +115,7 @@ function adRun(){
     <div class="ad-cmp"><canvas id="ad-a" width="48" height="48"></canvas><canvas id="ad-b" width="48" height="48"></canvas><canvas id="ad-c" width="48" height="48"></canvas></div>
     <p class="muted" style="font-size:11px;margin:2px 0 8px">深色底 · 淺色底 · 遊戲裡的實際大小（約 100 像素）</p>
     <div class="hd" style="margin-top:8px"><h2 style="font-size:15px">卡面與形態預覽</h2></div><div id="ad-forms" class="ad-forms"></div>
-    <div class="acts"><button class="pbtn gold" type="button" id="ad-save">下載 ${esc(m.id)}.png</button></div>`;
+    <div class="acts"><button class="pbtn gold" type="button" id="ad-save">發布「${esc(m.n)}」</button></div><p class="muted" id="ad-st" style="text-align:center;min-height:20px" aria-live="polite"></p>`;
   const draw = (id, bg) => { const c = $(id), g = c.getContext("2d"); g.fillStyle = bg; g.fillRect(0, 0, 48, 48); g.drawImage(AD.out, 0, 0); };
   draw("ad-a", "#2a2433"); draw("ad-b", "#f3efe6"); draw("ad-c", "#8fd3ff");
   // 卡面與形態：暫時把這張圖當成該怪物的立繪，用遊戲自己的畫法預覽
@@ -116,11 +127,23 @@ function adRun(){
   tmp.src = AD.out.toDataURL("image/png");
   $("ad-save").addEventListener("click", () => adSave(m));
 }
-function adSave(m){
-  if(!AD.out) return; AD.out.toBlob(b => {
-    adDownload(m.id + ".png", b);
-    const ver = ((AD.json[m.id] || {}).v || 0) + 1; AD.json[m.id] = { f:m.id + ".png", v:ver }; AD.done[m.id] = 1;
-    toast(`已下載 ${m.id}.png。放進 assets/art/，再下載並替換 art.json`); adHas(); adList();
-  }, "image/png");
+/* 發布：① 上傳 PNG 到儲存桶 ② 登記到清單 ③ 立刻在自己這邊生效。每一步失敗都有明確提示，不會留下半套 */
+let AD_BUSY = false;
+async function adSave(m){
+  if(!AD.out || AD_BUSY) return; AD_BUSY = true; const btn = $("ad-save"), st = $("ad-st"); btn.disabled = true;
+  const say = t => { if($("ad-st")) $("ad-st").textContent = t; };
+  try{
+    if(!(await Cloud.checkAdmin())) throw new Error("你沒有開發者權限");
+    if(!Cloud.artOk) throw new Error("立繪發布功能還沒啟用，請先執行 supabase/art.sql");
+    const blob = await new Promise(res => AD.out.toBlob(res, "image/png")); if(!blob) throw new Error("產生圖片失敗");
+    if(blob.size > 61440) throw new Error(`圖片 ${Math.round(blob.size / 1024)} KB，超過上限 60 KB`);
+    const file = m.id + ".png";
+    say("上傳中…"); await Cloud.artUpload(file, blob);
+    say("發布中…"); const r = await Cloud.artPublish(m.id, file);
+    if(!r.ok) throw new Error({ not_admin:"你沒有開發者權限", no_file:"圖片沒有上傳成功，請再試一次", bad_id:"怪物 id 不正確", bad_file:"檔名不正確" }[r.error] || "發布失敗");
+    ART[m.id] = { src:Cloud.artUrl(file, r.ver), from:"cloud" }; SPR.clear(); SCACHE.clear();
+    SFX.coin(); toast(`已發布「${m.n}」（第 ${r.ver} 版），玩家下次開遊戲就會看到`); say(`✓ 已發布（第 ${r.ver} 版）`); adHas(); adList(); refresh();
+  }catch(e){ Cloud.noArt(e); say("✗ " + e.message); toast("發布失敗：" + e.message); }
+  AD_BUSY = false; if($("ad-save")) $("ad-save").disabled = false;
 }
 function adDownload(name, blob){ const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
