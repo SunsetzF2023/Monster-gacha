@@ -39,7 +39,7 @@ function closeChat(){
 
 /* ---------- 畫面 ---------- */
 function chHeader(){
-  const f = CH.f, p = presence(f), av = $("ch-av"); av.innerHTML = ""; av.appendChild(entryCanvas(friendAva(f)));
+  const f = applyNote(CH.f), p = presence(f), av = $("ch-av"); av.innerHTML = ""; av.appendChild(entryCanvas(friendAva(f)));
   $("ch-name").textContent = f.name || defaultName(f.uid);
   $("ch-st").innerHTML = `<i class="pdot inl ${p.on ? "on" : ""}"></i>${esc(p.text || "—")}`;
   $("ch-off").style.display = p.on ? "none" : "";
@@ -148,6 +148,7 @@ document.addEventListener("visibilitychange", () => { if(document.visibilityStat
 chPlaceholder();
 if(window.I18N && I18N.setLang){ const _sl = I18N.setLang; I18N.setLang = function(){ const r = _sl.apply(this, arguments); chPlaceholder(); return r; }; }   // 切換語言時同步更新
 $("ch-back").addEventListener("click", closeChat);
+$("ch-name").addEventListener("click", () => { if(CH) editNote(CH.f, chHeader); });   // 點聊天室上方的名字也能改備註
 $("ch-vs").addEventListener("click", chVs);
 $("ch-form").addEventListener("submit", ev => { ev.preventDefault(); chSend(); });
 $("ch-in").addEventListener("input", chAutosize);

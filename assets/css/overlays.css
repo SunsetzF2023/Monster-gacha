@@ -495,3 +495,7 @@ body.noscroll{overflow:hidden}
 .ad-tag em{font-style:normal;font-size:10px;font-weight:900;color:var(--sub);background:rgba(0,0,0,.07);border-radius:999px;padding:1px 7px;margin-right:4px}
 .ad-tag.cloud{border-color:#2f9a5e}
 .ad-it i{background:#2f9a5e}
+
+/* 好友備註（v32） */
+.fr-note{font-style:normal;font-size:10px;font-weight:800;margin-left:6px;padding:1px 6px;border-radius:999px;background:#e0a630;color:#3a2600;vertical-align:2px}
+#ch-name{cursor:pointer}

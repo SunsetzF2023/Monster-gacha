@@ -162,7 +162,7 @@ const Cloud = {
   },
 
   /* ---------- 好友 ---------- */
-  async loadFriends(){ this.friends = await this.rpc("mg_list_friends") || []; return this.friends; },
+  async loadFriends(){ this.friends = await this.rpc("mg_list_friends") || []; this.friends.forEach(applyNote); return this.friends; },
   async addFriend(uid){ const r = await this.rpc("mg_add_friend", { target_uid:String(uid) }); if(r && r.ok) this.friends = null; return r || { ok:false }; },
   async removeFriend(uid){ await this.rpc("mg_remove_friend", { target_uid:String(uid) }); this.friends = null; },
   async migrateFriends(){

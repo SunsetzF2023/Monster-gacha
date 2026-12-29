@@ -18,7 +18,7 @@ function fresh(){
   const u = newUid();
   return { v:4, uid:u, name:"冒險者" + u.slice(-4), lv:1, seg:[], opened:0, dust:0, smelted:0, cid:0, pity:0, streak:0, best:0,
     packs:{ basic:10, critter:1, terraria:1, lucky:1, variant:1 }, cards:[], mk:{ stock:3, t:Date.now() }, shelf:null, daily:null,
-    friends:[], redeemed:[], sent:0, shared:0, claimedG:[], claimedS:[], fate:[],
+    friends:[], notes:{}, redeemed:[], sent:0, shared:0, claimedG:[], claimedS:[], fate:[],
     pendSell:[], xp:0, lvGift:0, tot:{}, maxPity:0, team:[], tower:0, battle:{ w:0, l:0, streak:0, best:0, hist:[] },
     sound:true, vib:true, theme:"auto", lang:I18N.detect(), sel:"basic" };
 }
@@ -68,6 +68,7 @@ function saveWarn(len, err){
 /* 已下架的卡包，換成其他卡包 */
 const RETIRED_PACKS = { team:"lucky" };
 function migrate(s){
+  s.notes = s.notes && typeof s.notes === "object" ? s.notes : {};
   delete s.devArt;   // 舊版用網址 #dev 開啟開發者模式的旗標，已經不用了，留在存檔裡沒有意義也不安全，清掉
   for(const k in RETIRED_PACKS){ if(s.packs && s.packs[k]){ const to = RETIRED_PACKS[k]; s.packs[to] = (s.packs[to] || 0) + s.packs[k]; delete s.packs[k]; } }
   if(s.shelf && s.shelf.items) s.shelf.items = s.shelf.items.filter(x => PACKS[x.k]);

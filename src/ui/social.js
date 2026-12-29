@@ -119,19 +119,41 @@ function presence(f){
   if(s < 86400) return { on:false, text:`${Math.round(s / 3600)} 小時前在線` };
   return { on:false, text:`${Math.round(s / 86400)} 天前在線` };
 }
+/* ---------- 好友備註：存在存檔的 S.notes（以 UID 為鍵），會跟著雲端存檔同步，重新整理、換裝置都還在 ---------- */
+function applyNote(f){
+  if(!f) return f;
+  if(f.realName === undefined) f.realName = f.name || "";
+  const n = S.notes && S.notes[f.uid];
+  f.name = n || f.realName || defaultName(f.uid);
+  return f;
+}
+function editNote(f, after){
+  S.notes = S.notes || {};
+  const cur = S.notes[f.uid] || "";
+  const v = prompt(`給 ${f.realName || f.name || defaultName(f.uid)} 設定備註（最多 16 字，留空 = 取消備註）`, cur);
+  if(v === null) return;
+  const t = v.trim().slice(0, 16);
+  if(t) S.notes[f.uid] = t; else delete S.notes[f.uid];
+  applyNote(f);
+  (Cloud.friends || []).forEach(x => { if(x.uid === f.uid) applyNote(x); });
+  S.friends.forEach(x => { if(x.uid === f.uid) applyNote(x); });
+  save(); SFX.tap(); toast(t ? `已設定備註：${t}` : "已取消備註");
+  if(after) after();
+}
 function friendRow(f, cloud){
+  applyNote(f);
   const d = document.createElement("div"); d.className = "panel frow"; d.style.alignItems = "flex-start";
   const pr = cloud ? presence(f) : null, un = cloud ? (Cloud.unread[f.id] || 0) : 0;
   const sub = cloud ? `${pr.text ? `<span class="${pr.on ? "pon" : ""}">${pr.text}</span> · ` : ""}Lv ${f.lv} · ${f.species} 種` : `UID ${esc(f.uid)}${f.lv ? " · Lv " + f.lv : ""} · 本機好友`;
-  d.innerHTML = `<div class="av">${cloud ? `<i class="pdot ${pr.on ? "on" : ""}"></i>` : ""}</div><div class="grow"><b>${cloud ? "☁ " : ""}${esc(f.name || defaultName(f.uid))}</b><small>${sub}</small>${cloud ? `<small style="opacity:.75">UID ${esc(f.uid)}</small>` : ""}<div class="show"></div>
-    <div class="acts" style="margin-top:8px">${cloud && Cloud.chatOk ? `<button class="pbtn dark" type="button" data-c style="padding:6px;position:relative">聊天${un ? `<i class="badge on" style="top:-6px;right:-4px">${un > 99 ? "99+" : un}</i>` : ""}</button>` : ""}<button class="obtn" type="button" data-g style="padding:6px">送卡</button>${cloud ? "" : `<button class="obtn" type="button" data-n style="padding:6px">改備註</button>`}<button class="obtn" type="button" data-d style="padding:6px;color:#c0392b">刪除</button></div></div>`;
+  d.innerHTML = `<div class="av">${cloud ? `<i class="pdot ${pr.on ? "on" : ""}"></i>` : ""}</div><div class="grow"><b>${cloud ? "☁ " : ""}${esc(f.name || defaultName(f.uid))}${S.notes && S.notes[f.uid] ? '<em class="fr-note">備註</em>' : ""}</b>${S.notes && S.notes[f.uid] && f.realName ? `<small>暱稱：${esc(f.realName)}</small>` : ""}<small>${sub}</small>${cloud ? `<small style="opacity:.75">UID ${esc(f.uid)}</small>` : ""}<div class="show"></div>
+    <div class="acts" style="margin-top:8px">${cloud && Cloud.chatOk ? `<button class="pbtn dark" type="button" data-c style="padding:6px;position:relative">聊天${un ? `<i class="badge on" style="top:-6px;right:-4px">${un > 99 ? "99+" : un}</i>` : ""}</button>` : ""}<button class="obtn" type="button" data-g style="padding:6px">送卡</button><button class="obtn" type="button" data-n style="padding:6px">備註</button><button class="obtn" type="button" data-d style="padding:6px;color:#c0392b">刪除</button></div></div>`;
   d.querySelector(".av").appendChild(entryCanvas(friendAva(f)));
   const show = d.querySelector(".show"), w = (cloud ? f.showcase : f.w) || [];
   w.forEach(x => { const c = unsnap(x); if(c) show.appendChild(cardEl(c, { tiny:1, ro:1, owner:`${f.name} 的展示卡` })); });
   if(!w.length) show.style.display = "none";
   const ch = d.querySelector("[data-c]"); if(ch) ch.addEventListener("click", () => openChat(f));
   d.querySelector("[data-g]").addEventListener("click", () => giftChooseCard(f));
-  const n = d.querySelector("[data-n]"); if(n) n.addEventListener("click", () => { const v = prompt("好友備註名稱", f.name); if(v && v.trim()){ f.name = v.trim().slice(0, 16); save(); showFriends(); } });
+  const n = d.querySelector("[data-n]"); if(n) n.addEventListener("click", () => editNote(f, showFriends));
   d.querySelector("[data-d]").addEventListener("click", async () => {
     if(!confirm(`刪除好友 ${f.name}？${cloud ? "\n對方的列表也會同時移除你，你們之間的留言也看不到了。" : ""}`)) return;
     if(cloud){ try{ await Cloud.removeFriend(f.uid); }catch(e){ toast(e.message); return; } }
