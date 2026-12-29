@@ -76,7 +76,7 @@ function btView(view, arg){
   ({ hub:btHub, team:btTeamView, friends:btFriends, tower:btTower, pre:btPre, rec:btRecView, board:btBoard })[view](b, arg);
   $("bt-title").textContent = { hub:"放置對決", team:"配將", friends:"好友挑戰", tower:"怪物塔", pre:"戰前", rec:"戰績", board:"勝場榜" }[view] || "放置對決";
 }
-const btCardRow = (cards, o = {}) => { const d = document.createElement("div"); d.className = "grid g3"; cards.forEach(c => d.appendChild(cardEl(c, { mini:1, ro:1, ...o }))); return d; };
+const btCardRow = (cards, o = {}) => { const d = document.createElement("div"); d.className = "grid g3"; cards.forEach(c => { try{ d.appendChild(cardEl(c, { mini:1, ro:1, ...o })); }catch(e){ console.error("卡片顯示失敗", c, e); } }); return d; };
 
 /* ---------- 主畫面 ---------- */
 function btHub(b){

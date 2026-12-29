@@ -169,8 +169,9 @@ const ART = {};            // { 怪物id: { src:"assets/art/xxx.png?v=1", img:Im
 const ART_SZ = 48;
 function artOf(m){
   const a = ART[m.id]; if(!a) return null;
-  if(!a.img){ const im = new Image(); im.onload = () => { SPR.clear(); SCACHE.clear(); if(typeof refresh === "function") refresh(); }; im.src = a.src; a.img = im; }
-  return a.img.complete && a.img.naturalWidth ? a.img : null;
+  if(!a.img){ const im = new Image(); im.crossOrigin = "anonymous";   /* 雲端立繪在 Supabase 網域，不加這行畫布會被「污染」，讀像素時整張卡片出錯 */
+    im.onerror = () => { a.bad = 1; SPR.clear(); SCACHE.clear(); if(typeof refresh === "function") refresh(); }; im.onload = () => { SPR.clear(); SCACHE.clear(); if(typeof refresh === "function") refresh(); }; im.src = a.src; a.img = im; }
+  return !a.bad && a.img.complete && a.img.naturalWidth ? a.img : null;
 }
 /* 形態濾鏡（立繪用）：比舊怪物的濾鏡更保守，保留眼睛、發光處這些細節 */
 const ART_FX = {
@@ -184,7 +185,8 @@ function artFilter(v){ if(!v) return ""; if(ART_FX[v.fx]) return ART_FX[v.fx]; i
 function artBox(m){
   const a = ART[m.id]; if(!a || !a.img || !a.img.complete) return null; if(a.box) return a.box;
   const c = document.createElement("canvas"); c.width = c.height = ART_SZ; const x = c.getContext("2d"); x.drawImage(a.img, 0, 0, ART_SZ, ART_SZ);
-  const d = x.getImageData(0, 0, ART_SZ, ART_SZ).data; let x0 = ART_SZ, y0 = ART_SZ, x1 = 0, y1 = 0;
+  let d; try{ d = x.getImageData(0, 0, ART_SZ, ART_SZ).data; }catch(e){ return a.box = [0, 0, ART_SZ, ART_SZ]; }   // 讀不到像素就用整張，不讓卡片出錯
+  let x0 = ART_SZ, y0 = ART_SZ, x1 = 0, y1 = 0;
   for(let y = 0; y < ART_SZ; y++) for(let i = 0; i < ART_SZ; i++) if(d[(y * ART_SZ + i) * 4 + 3] > 20){ if(i < x0) x0 = i; if(i > x1) x1 = i; if(y < y0) y0 = y; if(y > y1) y1 = y; }
   return a.box = x1 >= x0 ? [x0, y0, x1 + 1, y1 + 1] : [0, 0, ART_SZ, ART_SZ];
 }

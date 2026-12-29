@@ -52,6 +52,15 @@ function arBugBox(where, err){
 /* ---------- 稱號 ---------- */
 function arTitle(rank){ const t = AR_TITLES.find(x => rank >= x[0] && rank <= x[1]); return t ? { n:t[2], c:t[3] } : null; }
 function arTitleHtml(rank){ const t = arTitle(rank); return t ? `<span class="ar-tt ${t.c}">${t.n}</span>` : ""; }
+/* 名字旁邊只放「一個」稱號：前 30 名的榮耀稱號是自帶的；第 31 名以後，裝配的成就稱號會取代預設的排名稱號 */
+function arBadgeFor(rank, tid){
+  if(rank <= AR_TOP) return arTitleHtml(rank);
+  if(tid && typeof TTL !== "undefined" && TTL[tid] && typeof ttlHtml === "function") return ttlHtml(tid);
+  return arTitleHtml(rank);
+}
+function arTitleIdOf(r){
+  try{ if(r.me) return typeof myTitle === "function" ? myTitle() : ""; if(r.npc) return typeof npcTitle === "function" ? npcTitle(r.b.i) : ""; return r.title || ""; }catch(e){ return ""; }
+}
 
 /* ---------- 人機召喚師：名字（固定 999 個，不重複） ---------- */
 const AR_NM = {
@@ -260,8 +269,9 @@ function arPut(box, r, o){
 }
 function arMeCard(rank, me, label, extra){
   const local = !(arUseCloud() && ARX.me), n = local ? arLocal().n : (ARX.me.today || 0);
-  $("ar-me").innerHTML = `<div class="ar-rk"><small>${label}</small><b>第 ${arFmt(rank)} 名</b></div><div class="grow"><b>${arEsc(me.name)}</b>${arTitleHtml(me.rank)}
+  $("ar-me").innerHTML = `<div class="ar-rk"><small>${label}</small><b>第 ${arFmt(rank)} 名</b></div><div class="grow"><b>${arEsc(me.name)}</b>${arBadgeFor(rank, arTitleIdOf(me))}${typeof showTitles === "function" ? '<button class="ar-ttl-btn" type="button" id="ar-ttl">稱號 ›</button>' : ""}
     <small class="muted">積分 <b>${arFmt(me.points)}</b> · 戰力 <b>${arFmt(me.power)}</b> · 今天計分 ${n} / ${AR_DAY}${local ? " · 本機" : ""}</small>${extra || ""}</div>`;
+  const tb = $("ar-ttl"); if(tb) tb.addEventListener("click", () => showTitles());
 }
 async function arDrawPower(all, me, alive){
   const box = $("ar-body"); box.innerHTML = `<p class="muted" style="text-align:center;padding:24px 0">計算戰力中…</p>`;
@@ -270,7 +280,7 @@ async function arDrawPower(all, me, alive){
   const myIdx = list.findIndex(r => r.me) + 1;
   arMeCard(myIdx, me, "戰力排名", `<small class="muted">天梯排名第 ${arFmt(me.rank)} 名</small>`);
   box.innerHTML = `<div class="ar-h ar-hall"><div><b>最強戰力 · 前 ${AR_TOP} 名</b><small>依防守隊總戰力排名，只能觀摩</small></div></div>`;
-  list.slice(0, AR_TOP).forEach((r, i) => arPut(box, r, { rank:i + 1, mode:"view", titleRank:r.rank, powFirst:true }));
+  list.slice(0, AR_TOP).forEach((r, i) => arPut(box, r, { rank:i + 1, mode:"view", powFirst:true }));
 }
 function arRow(r, o){
   const d = document.createElement("div"), tr = o.titleRank || o.rank;
@@ -278,7 +288,7 @@ function arRow(r, o){
   const pr = arPresence(arSeen(r)), cards = arCards(r), pw = arPow(r);
   const stat = o.powFirst ? `戰力 <b>${arFmt(pw)}</b> · ${arFmt(r.points)} 分` : `<b>${arFmt(r.points)}</b> 分 · 戰力 <b>${arFmt(pw)}</b>`;
   d.innerHTML = `<div class="ar-n">${arMedal(o.rank)}</div><div class="ar-av"><i class="ar-dot ${pr.on ? "on" : ""}"></i></div>
-    <div class="ar-main"><div class="ar-nm"><b>${arEsc(r.name)}</b>${r.me ? '<em class="ar-me-tag">你</em>' : ""}${arTitleHtml(tr)}</div>
+    <div class="ar-main"><div class="ar-nm"><b>${arEsc(r.name)}</b>${r.me ? '<em class="ar-me-tag">你</em>' : ""}${arBadgeFor(tr, arTitleIdOf(r))}</div>
       <small>${stat} · Lv ${arFmt(arLv(r))}${pr.text ? ` · <span class="${pr.on ? "ar-on" : ""}">${pr.text}</span>` : ""}</small>
       ${o.gain ? `<div class="ar-gain">${o.gain}</div>` : ""}<div class="ar-show"></div>
       ${r.me ? "" : `<div class="ar-acts"><button class="${o.mode === "fight" ? "pbtn gold" : "obtn"}" type="button">${o.mode === "fight" ? "挑戰" : "觀摩陣容"}</button></div>`}</div>`;
@@ -291,8 +301,8 @@ function arRow(r, o){
   return d;
 }
 function arWatch(r, rank){
-  openSheet(sheetHd("觀摩陣容") + `<div style="text-align:center;margin:4px 0 10px"><b style="font-size:18px">${arEsc(r.name)}</b><div>${arTitleHtml(rank)}</div>
-    <p class="muted">天梯第 ${arFmt(rank)} 名 · ${arFmt(r.points)} 分 · 戰力 ${arFmt(arPow(r))} · Lv ${arFmt(arLv(r))}</p></div><div id="ar-w"></div>
+  openSheet(sheetHd("觀摩陣容") + `<div style="text-align:center;margin:4px 0 10px"><b style="font-size:18px">${arEsc(r.name)}</b><div>${arBadgeFor(rank, arTitleIdOf(r))}</div>
+    <p class="muted">${ARX.tab === "power" ? "戰力" : "天梯"}第 ${arFmt(rank)} 名 · ${arFmt(r.points)} 分 · 戰力 ${arFmt(arPow(r))} · Lv ${arFmt(arLv(r))}</p></div><div id="ar-w"></div>
     <p class="muted" style="margin-top:10px">榮耀殿堂的召喚師只能觀摩，不能直接挑戰。想和他們交手，就靠積分爬上來吧！點卡片可以看完整資料。</p>`);
   $("ar-w").appendChild(arCardRow(arCards(r), `${r.name} 的防守隊`));
 }
@@ -300,7 +310,7 @@ function arChallenge(r){
   if(!arMine().length){ toast("你還沒有卡片，先去開包並設定防守隊"); return; }
   if(r.rank <= AR_TOP){ toast("榮耀殿堂的召喚師只能觀摩"); return; }
   if(arRecent().has(String(r.id))){ toast("最近 5 場打過這位對手，換一位吧"); return; }
-  btView("pre", { kind:"arena", name:r.name, cards:arCards(r), scale:1, label:"天梯", from:"board", arena:{ id:String(r.id), power:arPow(r), rank:r.rank, points:r.points, npc:!!r.npc } });
+  btView("pre", { kind:"arena", name:r.name, cards:arCards(r), scale:1, label:"天梯", from:"board", arena:{ id:String(r.id), power:arPow(r), rank:r.rank, points:r.points, npc:!!r.npc, title:arTitleIdOf(r) } });
 }
 function arRules(){
   openSheet(sheetHd("天梯規則") + `<div class="ar-rules">
@@ -309,7 +319,7 @@ function arRules(){
     <p><b>落敗扣分</b>：依表現扣 10~30 分，把對手打得越殘，扣得越少。</p>
     <p><b>對手強弱</b>：對手戰力比你高 20% 以上，勝利 ×1.3、落敗扣得少；只有你的 60%~80%，勝利只給一半、落敗多扣；不到 60% 的對手不會出現，也不給分。</p>
     <p><b>防刷分</b>：最近 5 場打過的對手不會再出現；兩場至少隔 3 秒；每天最多計 ${AR_DAY} 場（之後照樣可以打，只是不計分）。</p>
-    <p><b>榮耀殿堂</b>：前 ${AR_TOP} 名只能觀摩，不能直接挑戰，並有專屬稱號：</p>
+    <p><b>榮耀殿堂</b>：「積分天梯」和「最強戰力」各自的前 ${AR_TOP} 名只能觀摩，不能直接挑戰，並有專屬稱號（自帶，不會被裝配的稱號取代）。第 31 名以後顯示預設的排名稱號；裝配了成就稱號，就改顯示你裝配的那一個。</p>
     <div class="ar-tlist">${AR_TITLES.map(t => `<div><span class="ar-tt ${t[3]}">${t[2]}</span><small>${t[0] === t[1] ? `第 ${t[0]} 名` : t[1] > 99999 ? `第 ${t[0]} 名以後` : `第 ${t[0]}~${t[1]} 名`}</small></div>`).join("")}</div>
     <p class="muted">人機召喚師每 6~72 小時會各自重新組隊，積分也會小幅浮動。登入雲端帳號時，積分由伺服器結算。</p></div>`);
 }
@@ -409,7 +419,8 @@ async function arPatchResult(job){
   .ar-av canvas{width:28px;height:28px;image-rendering:pixelated}
   .ar-dot{position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;border-radius:50%;background:#b9b1c0;border:2px solid var(--p1,#fff)}.ar-dot.on{background:#3fcf6b}
   .ar-main{flex:1;min-width:0}
-  .ar-nm{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.ar-nm>b{font-size:15px;font-weight:900;color:var(--ink);word-break:break-all}
+  .ar-nm{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.ar-nm .ttl,.ar-me .ttl{margin-left:0}
+  .ar-ttl-btn{display:inline-block;vertical-align:2px;margin-left:6px;font-size:11px;font-weight:800;color:var(--sub);padding:1px 8px;border:1px solid var(--line);border-radius:999px}.ar-nm>b{font-size:15px;font-weight:900;color:var(--ink);word-break:break-all}
   .ar-main>small{display:block;font-size:12px;color:var(--sub);margin-top:3px;line-height:1.5}
   .ar-on{color:#2f9d58;font-weight:800}
   .ar-me-tag{font-style:normal;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:#4a87e6;color:#fff}

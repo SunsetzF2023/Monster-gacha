@@ -106,14 +106,6 @@ function ttlEquip(id){
   /* ② 天梯：排名稱號擴充到所有名次；每列加上成就稱號 */
   if(typeof AR_TITLES !== "undefined"){
     AR_TITLES.push([31, 100, "精英召喚師", "t9"], [101, 300, "資深召喚師", "t10"], [301, 600, "熟練召喚師", "t11"], [601, 1e9, "見習召喚師", "t12"]);
-    const _row = arRow;
-    arRow = function(r, o){
-      const d = _row(r, o), id = r.me ? myTitle() : r.npc ? npcTitle(r.b.i) : (r.title || "");
-      const nm = d.querySelector(".ar-nm"); if(nm && id) nm.insertAdjacentHTML("beforeend", ttlHtml(id));
-      return d;
-    };
-    const _mc = arMeCard;
-    arMeCard = function(rank, me){ _mc.apply(this, arguments); const g = $("ar-me") && $("ar-me").querySelector(".grow"), b = g && (g.querySelector(".ar-tt") || g.querySelector(":scope > b")); if(b){ const t = myTitle(); b.insertAdjacentHTML("afterend", (t ? ttlHtml(t) : "") + `<button class="ttl-chg" type="button">稱號 ›</button>`); $("ar-me").querySelector(".ttl-chg").addEventListener("click", showTitles); } };
     /* 真人玩家：從展示卡資料讀出稱號 */
     const _load = arLoad;
     arLoad = function(){ return _load.apply(this, arguments).then(() => { const raw = ARX.rawShow || {}; ["top", "pow", "near"].forEach(k => (ARX.real[k] || []).forEach(r => { r.title = raw[r.id] || ""; })); }); };
@@ -131,8 +123,13 @@ function ttlEquip(id){
   const _pre = btPre;
   btPre = function(b, o){
     _pre.apply(this, arguments);
-    try{ const g = b.querySelectorAll(".panel .goal"); const mine = myTitle(); if(g[1] && mine) g[1].firstChild.after(document.createRange().createContextualFragment(" " + ttlHtml(mine)));
-      const foe = o.arena && String(o.arena.id).startsWith("npc:") ? npcTitle(+String(o.arena.id).slice(4)) : (o.title || ""); if(g[0] && foe) g[0].firstChild.after(document.createRange().createContextualFragment(" " + ttlHtml(foe))); }catch(e){}
+    try{
+      const g = b.querySelectorAll(".panel .goal"), add = (el, html) => { if(!el || !html) return; const t = el.firstChild, w = document.createElement("span"); w.className = "ttl-nm"; el.insertBefore(w, t); w.appendChild(t); w.insertAdjacentHTML("beforeend", html); };   // 名字和稱號包在一起，稱號緊貼在名字右邊
+      if(o.kind === "arena" && o.arena && typeof arBadgeFor === "function"){
+        add(g[0], arBadgeFor(o.arena.rank, o.arena.title || ""));
+        add(g[1], arBadgeFor(arLadder().me.rank, myTitle()));
+      } else { add(g[0], o.title ? ttlHtml(o.title) : ""); add(g[1], myTitle() ? ttlHtml(myTitle()) : ""); }
+    }catch(e){}
   };
 
   /* ⑤ 戰鬥結果：記錄成就進度、檢查新稱號 */
@@ -170,6 +167,7 @@ function ttlEquip(id){
   .ttl-row button{flex:none;padding:6px 14px;font-size:13px}
   .ttl-bar{height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:5px}.ttl-bar i{display:block;height:100%;background:linear-gradient(90deg,#f7d57a,#d79d2e)}
   .ttl-chg{font-size:11px;font-weight:800;color:var(--sub);margin-left:6px;padding:1px 8px;border:1px solid var(--line);border-radius:999px}
+  .ttl-nm{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}.ttl-nm .ttl,.ttl-nm .ar-tt{margin-left:0}
   .ttl-pf{width:100%;display:flex;align-items:center;gap:10px;padding:12px 14px;margin:0 0 10px;text-align:left;font-weight:800}
   .ttl-pf span:first-child{flex:none}.ttl-pf span:nth-child(2){flex:1}.ttl-pf .ttl{margin-left:0}`;
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
