@@ -41,7 +41,7 @@ function ttlProgress(id){ try{ const [a, b] = TTL[id].p(); return [Math.max(0, a
 const ttlUnlocked = id => { const [a, b] = ttlProgress(id); return a >= b; };
 
 /* ---------- 顯示 ---------- */
-function ttlHtml(id){ const t = TTL[id]; return t ? `<span class="ttl q${t.tier}">${t.n}</span>` : ""; }
+function ttlHtml(id){ const t = TTL[id]; return t ? `<span class="ttl q${t.tier}" data-ttl="${id}" role="button" tabindex="0">${t.n}</span>` : ""; }
 function myTitle(){ return S.title && TTL[S.title] && ttlUnlocked(S.title) ? S.title : ""; }
 /* 從雲端展示卡資料裡讀出對方裝配的稱號 */
 function snapTitle(list){ const x = (list || []).find(o => o && o.t && !o.m); return x && TTL[x.t] ? x.t : ""; }
@@ -145,6 +145,62 @@ function ttlEquip(id){
   setTimeout(ttlCheckNew, 2500);
 })();
 
+/* ---------- 點稱號看說明（天梯、戰前、戰鬥中、好友、聊天室……任何地方都可以點） ---------- */
+const TTL_TIER = ["", "銅", "銀", "金", "彩虹"];
+function ttlInfo(el, who){
+  const rk = el.dataset.rk, id = el.dataset.ttl, holder = who ? `<p class="muted" style="text-align:center;margin-top:-4px">持有者：<b>${esc(who)}</b></p>` : "";
+  if(rk && typeof arTitle === "function"){
+    const r = +rk, t = AR_TITLES.find(x => r >= x[0] && r <= x[1]); if(!t) return;
+    const range = t[0] === t[1] ? `第 ${t[0]} 名` : t[1] > 99999 ? `第 ${t[0]} 名以後` : `第 ${t[0]}~${t[1]} 名`, top = t[1] <= AR_TOP;
+    openSheet(sheetHd("稱號資料") + `<div class="ttl-big">${el.outerHTML}</div>${holder}
+      <div class="ttl-kv"><b>類型</b><span>${top ? "榮耀稱號（榮耀殿堂專屬）" : "排名稱號"}</span></div>
+      <div class="ttl-kv"><b>獲得條件</b><span>「積分天梯」或「最強戰力」排在${range}</span></div>
+      <div class="ttl-kv"><b>說明</b><span>${top ? "自動獲得，名次掉出範圍就會失去；不會被裝配的成就稱號取代。" : "自動獲得，跟著名次變化；裝配了成就稱號時，會改顯示裝配的那一個。"}不加戰力。</span></div>
+      <div class="acts"><button class="obtn" type="button" data-x>關閉</button></div>`);
+    return;
+  }
+  const T = TTL[id]; if(!T) return;
+  const [a, b] = ttlProgress(id), ok = a >= b, on = myTitle() === id;
+  openSheet(sheetHd("稱號資料") + `<div class="ttl-big">${ttlHtml(id)}</div>${holder}
+    <div class="ttl-kv"><b>類型</b><span>成就稱號 · ${TTL_TIER[T.tier]}</span></div>
+    <div class="ttl-kv"><b>獲得條件</b><span>${esc(T.d)}</span></div>
+    <div class="ttl-kv"><b>說明</b><span>達成後可以在「我的 → 稱號」自由裝配或卸下，不加戰力。</span></div>
+    <div class="ttl-kv"><b>你的進度</b><span>${ok ? (on ? "已解鎖 · 裝配中" : "已解鎖") : `${fmt(Math.min(a, b))} / ${fmt(b)}`}</span></div>
+    ${ok ? "" : `<div class="ttl-bar" style="margin:4px 0 0"><i style="width:${Math.min(100, a / b * 100)}%"></i></div>`}
+    <div class="acts"><button class="obtn" type="button" data-x>關閉</button><button class="pbtn gold" type="button" id="ttl-go">${ok && !on ? "去裝配" : "查看所有稱號"}</button></div>`);
+  $("ttl-go").addEventListener("click", showTitles);
+}
+/* 找出這個稱號是誰的（顯示「持有者」） */
+function ttlWho(el){
+  const box = el.closest(".ar-nm, .ar-me .grow, .ttl-nm, .ttl-side, .frow .grow, .ch-who");
+  const b = box && (box.querySelector("b") || box.firstChild);
+  return b ? String(b.textContent || "").trim().slice(0, 16) : "";
+}
+document.addEventListener("click", ev => {
+  const el = ev.target.closest && ev.target.closest(".ar-tt[data-rk], .ttl[data-ttl]");
+  if(!el || el.closest(".ttl-big") || el.closest(".ttl-row")) return;
+  ev.preventDefault(); ev.stopPropagation(); try{ SFX.tap(); }catch(e){} ttlInfo(el, ttlWho(el));
+}, true);
+document.addEventListener("keydown", ev => { if(ev.key !== "Enter") return; const el = ev.target.closest && ev.target.closest(".ar-tt[data-rk], .ttl[data-ttl]"); if(el){ ev.preventDefault(); ttlInfo(el, ttlWho(el)); } });
+
+/* ---------- 戰鬥畫面上方：雙方名字與稱號（點稱號可以看說明） ---------- */
+(function(){
+  if(typeof btFight !== "function") return;
+  const _fight = btFight;
+  btFight = function(o){
+    const p = _fight.apply(this, arguments);
+    try{
+      const body = btBody(), arena = body && body.querySelector(".bt-arena"); if(!arena) return p;
+      let foe = "", mine = myTitle() ? ttlHtml(myTitle()) : "";
+      if(o.kind === "arena" && o.arena && typeof arBadgeFor === "function"){ foe = arBadgeFor(o.arena.rank, o.arena.title || ""); mine = arBadgeFor(arLadder().me.rank, myTitle()); }
+      else if(o.title) foe = ttlHtml(o.title);
+      if(!foe && !mine) return p;
+      arena.insertAdjacentHTML("beforebegin", `<div class="ttl-vsbar"><div class="ttl-side foe"><b>${esc(o.name || "對手")}</b>${foe}</div><span class="ttl-vs">VS</span><div class="ttl-side me"><b>${esc(S.name || "我")}</b>${mine}</div></div>`);
+    }catch(e){}
+    return p;
+  };
+})();
+
 /* ---------- 樣式 ---------- */
 (function(){
   const css = `
@@ -168,6 +224,13 @@ function ttlEquip(id){
   .ttl-bar{height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:5px}.ttl-bar i{display:block;height:100%;background:linear-gradient(90deg,#f7d57a,#d79d2e)}
   .ttl-chg{font-size:11px;font-weight:800;color:var(--sub);margin-left:6px;padding:1px 8px;border:1px solid var(--line);border-radius:999px}
   .ttl-nm{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}.ttl-nm .ttl,.ttl-nm .ar-tt{margin-left:0}
+  .ttl[data-ttl],.ar-tt[data-rk]{cursor:pointer}
+  .ttl-big{text-align:center;margin:6px 0 12px}.ttl-big .ttl,.ttl-big .ar-tt{font-size:16px;padding:4px 16px;margin:0}
+  .ttl-kv{display:flex;gap:12px;padding:9px 2px;border-bottom:1px solid var(--line);font-size:13px;line-height:1.6}.ttl-kv b{flex:none;width:68px;color:var(--sub)}.ttl-kv span{flex:1}
+  .ttl-vsbar{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:8px 10px;border-radius:14px;background:linear-gradient(180deg,var(--p1),var(--p2));border:1.5px solid var(--line)}
+  .ttl-side{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.ttl-side.me{justify-content:flex-end;text-align:right}
+  .ttl-side b{font-size:13px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.ttl-side .ttl,.ttl-side .ar-tt{margin-left:0}
+  .ttl-vs{flex:none;font-weight:900;color:var(--gold);font-size:14px}
   .ttl-pf{width:100%;display:flex;align-items:center;gap:10px;padding:12px 14px;margin:0 0 10px;text-align:left;font-weight:800}
   .ttl-pf span:first-child{flex:none}.ttl-pf span:nth-child(2){flex:1}.ttl-pf .ttl{margin-left:0}`;
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
