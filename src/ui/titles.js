@@ -1,0 +1,177 @@
+/* =========================================================
+   稱號系統（v32）
+   ・排名稱號：依天梯排名自動獲得（混沌、鴻蒙……見習），不用裝配
+   ・成就稱號：達成條件後解鎖，可以自由「裝配／卸下」，同時只能裝一個；不加戰力，純展示
+   ・顯示位置：天梯、好友列表、聊天室、戰前畫面、「我的」頁面
+   ・別人怎麼看到你的稱號：附在雲端的「展示卡」資料最後面（{ t:"稱號id" }），不需要新的 SQL；
+     讀卡片的地方都會自動略過這一筆
+   ・人機召喚師約一半會裝配成就稱號，排名越高越常見高階稱號
+   ========================================================= */
+/* [id, 名稱, 等級(1 銅 2 銀 3 金 4 彩), 說明, 進度函式() → [目前, 目標]] */
+const TITLES = [
+  ["rookie",  "初出茅廬",   1, "完成第一場對戰",                () => [ttlWins() + ttlLoss(), 1]],
+  ["war100",  "百戰勇士",   2, "累積勝利 100 場",               () => [ttlWins(), 100]],
+  ["war1000", "千勝傳說",   4, "累積勝利 1,000 場",             () => [ttlWins(), 1000]],
+  ["streak",  "連勝高手",   2, "最高連勝達到 10 場",            () => [(S.battle && S.battle.best) || 0, 10]],
+  ["undying", "不敗神話",   4, "最高連勝達到 30 場",            () => [(S.battle && S.battle.best) || 0, 30]],
+  ["perfect", "完美征服者", 3, "滿血獲勝 20 場",                () => [ttlStat("perfect"), 20]],
+  ["giant",   "逆天改命",   2, "戰勝戰力比你高 30% 以上的對手",  () => [ttlStat("upset"), 1]],
+  ["slayer",  "以弱勝強",   3, "戰勝戰力比你高 30% 以上的對手 20 次", () => [ttlStat("upset"), 20]],
+  ["tower10", "登塔者",     1, "怪物塔登上第 10 層",            () => [S.tower || 0, 10]],
+  ["tower50", "塔頂征服者", 3, "怪物塔登上第 50 層",            () => [S.tower || 0, 50]],
+  ["opener",  "開包狂人",   2, "累積開啟 1,000 個卡包",         () => [S.opened || 0, 1000]],
+  ["collect", "萬怪收藏家", 3, "圖鑑收集 500 格",               () => [ttlDex(), 500]],
+  ["lucky",   "歐皇",       2, "擁有至少 1 張神話（M）卡",       () => [ttlRar("M"), 1]],
+  ["myth",    "神話之主",   4, "擁有 5 種不同的神話（M）卡",     () => [ttlRar("M", true), 5]],
+  ["ladder1", "天梯新星",   2, "天梯積分達到 500",               () => [ttlPts(), 500]],
+  ["ladder2", "天梯強者",   3, "天梯積分達到 1,500",             () => [ttlPts(), 1500]],
+  ["social",  "交際達人",   1, "擁有 5 位好友",                  () => [ttlFriends(), 5]]
+];
+const TTL = Object.fromEntries(TITLES.map(t => [t[0], { id:t[0], n:t[1], tier:t[2], d:t[3], p:t[4] }]));
+
+/* ---------- 進度來源 ---------- */
+function ttlStat(k){ return (S.ttlStat && S.ttlStat[k]) || 0; }
+function ttlWins(){ return (S.battle && S.battle.w) || 0; }
+function ttlLoss(){ return (S.battle && S.battle.l) || 0; }
+function ttlDex(){ try{ return ownedEntries().size; }catch(e){ return 0; } }
+function ttlRar(r, distinct){ try{ const a = S.cards.filter(c => ce(c).r === r); return distinct ? new Set(a.map(c => c.m)).size : a.length; }catch(e){ return 0; } }
+function ttlPts(){ try{ return typeof arMyPts === "function" ? arMyPts() : 0; }catch(e){ return 0; } }
+function ttlFriends(){ return ((typeof Cloud !== "undefined" && Cloud.friends) ? Cloud.friends.length : 0) + (S.friends || []).length; }
+function ttlProgress(id){ try{ const [a, b] = TTL[id].p(); return [Math.max(0, a || 0), b]; }catch(e){ return [0, 1]; } }
+const ttlUnlocked = id => { const [a, b] = ttlProgress(id); return a >= b; };
+
+/* ---------- 顯示 ---------- */
+function ttlHtml(id){ const t = TTL[id]; return t ? `<span class="ttl q${t.tier}">${t.n}</span>` : ""; }
+function myTitle(){ return S.title && TTL[S.title] && ttlUnlocked(S.title) ? S.title : ""; }
+/* 從雲端展示卡資料裡讀出對方裝配的稱號 */
+function snapTitle(list){ const x = (list || []).find(o => o && o.t && !o.m); return x && TTL[x.t] ? x.t : ""; }
+/* 人機召喚師的稱號：固定、看起來像真人（排名越前面越常裝高階稱號） */
+function npcTitle(i){
+  const h = hnum("npc-title:" + i); if(h % 100 >= 55) return "";
+  const pool = TITLES.filter(t => i < 100 ? t[2] >= 3 : i < 400 ? t[2] >= 2 && t[2] <= 3 : t[2] <= 2);
+  return pool[(h >>> 7) % pool.length][0];
+}
+
+/* ---------- 戰鬥結束時記錄「滿血勝利」與「以弱勝強」 ---------- */
+function ttlAfterBattle(win){
+  try{
+    const u = BT.units || [], A = u.filter(x => x.side === "A"), B = u.filter(x => x.side === "B");
+    const hp = A.reduce((s, x) => s + Math.max(0, x.hp || 0), 0) / Math.max(1, A.reduce((s, x) => s + (x.max || 0), 0));
+    const pw = list => list.reduce((s, x) => s + (x.pw || 0), 0);
+    S.ttlStat = S.ttlStat || {};
+    if(win && hp >= .995) S.ttlStat.perfect = (S.ttlStat.perfect || 0) + 1;
+    if(win && pw(B) >= pw(A) * 1.3) S.ttlStat.upset = (S.ttlStat.upset || 0) + 1;
+  }catch(e){}
+}
+/* 新解鎖的稱號：提示一次 */
+function ttlCheckNew(){
+  S.ttlSeen = S.ttlSeen || [];
+  const fresh = TITLES.filter(t => !S.ttlSeen.includes(t[0]) && ttlUnlocked(t[0]));
+  if(!fresh.length) return;
+  fresh.forEach(t => S.ttlSeen.push(t[0])); save();
+  setTimeout(() => toast(`🎖 解鎖新稱號「${fresh[0][1]}」${fresh.length > 1 ? ` 等 ${fresh.length} 個` : ""}，到「我的 → 稱號」裝配`), 900);
+}
+
+/* ---------- 稱號頁 ---------- */
+function showTitles(){
+  const cur = myTitle(), list = [...TITLES].sort((a, b) => ttlUnlocked(b[0]) - ttlUnlocked(a[0]) || b[2] - a[2]);
+  const got = TITLES.filter(t => ttlUnlocked(t[0])).length;
+  openSheet(sheetHd("稱號") + `<p class="muted">已解鎖 <b>${got}</b> / ${TITLES.length}。裝配的稱號會顯示在天梯、好友列表、聊天室和戰前畫面，不加戰力。排名稱號（混沌、鴻蒙……）依天梯排名自動獲得。</p>
+    <div class="ttl-cur">目前裝配：${cur ? ttlHtml(cur) : '<span class="muted">（未裝配）</span>'}${cur ? '<button class="obtn" type="button" id="ttl-off">卸下</button>' : ""}</div>
+    <div id="ttl-list"></div>`);
+  const L = $("ttl-list");
+  list.forEach(([id, n, tier, d]) => {
+    const [a, b] = ttlProgress(id), ok = a >= b, on = cur === id, row = document.createElement("div");
+    row.className = "ttl-row" + (ok ? "" : " lock") + (on ? " on" : "");
+    row.innerHTML = `<div class="grow">${ok ? ttlHtml(id) : `<span class="ttl q0">${n}</span>`}<small>${d}</small>${ok ? "" : `<div class="ttl-bar"><i style="width:${Math.min(100, a / b * 100)}%"></i></div><small>${fmt(Math.min(a, b))} / ${fmt(b)}</small>`}</div>
+      ${ok ? `<button class="${on ? "obtn" : "pbtn gold"}" type="button">${on ? "已裝配" : "裝配"}</button>` : ""}`;
+    const btn = row.querySelector("button");
+    if(btn && !on) btn.addEventListener("click", () => ttlEquip(id));
+    L.appendChild(row);
+  });
+  const off = $("ttl-off"); if(off) off.addEventListener("click", () => ttlEquip(""));
+}
+function ttlEquip(id){
+  S.title = id || ""; save(); SFX.tap(); toast(id ? `已裝配「${TTL[id].n}」` : "已卸下稱號");
+  if(typeof Cloud !== "undefined" && Cloud.loggedIn && Cloud.upload){ Cloud.meta && (Cloud.meta.dirty = true); Cloud.upload(true).catch(() => {}); }   // 讓別人也看得到
+  if(typeof ARX !== "undefined") ARX.dirty = true;
+  showTitles();
+}
+
+/* ---------- 接上其他畫面（包裝，不改原檔） ---------- */
+(function(){
+  /* ① 展示卡資料：最後面附上裝配的稱號 */
+  if(typeof showcaseSnaps === "function"){ const _sc = showcaseSnaps; showcaseSnaps = function(){ const a = _sc.apply(this, arguments) || []; const t = myTitle(); return t ? [...a, { t }] : a; }; }
+
+  /* ② 天梯：排名稱號擴充到所有名次；每列加上成就稱號 */
+  if(typeof AR_TITLES !== "undefined"){
+    AR_TITLES.push([31, 100, "精英召喚師", "t9"], [101, 300, "資深召喚師", "t10"], [301, 600, "熟練召喚師", "t11"], [601, 1e9, "見習召喚師", "t12"]);
+    const _row = arRow;
+    arRow = function(r, o){
+      const d = _row(r, o), id = r.me ? myTitle() : r.npc ? npcTitle(r.b.i) : (r.title || "");
+      const nm = d.querySelector(".ar-nm"); if(nm && id) nm.insertAdjacentHTML("beforeend", ttlHtml(id));
+      return d;
+    };
+    const _mc = arMeCard;
+    arMeCard = function(rank, me){ _mc.apply(this, arguments); const g = $("ar-me") && $("ar-me").querySelector(".grow"), b = g && (g.querySelector(".ar-tt") || g.querySelector(":scope > b")); if(b){ const t = myTitle(); b.insertAdjacentHTML("afterend", (t ? ttlHtml(t) : "") + `<button class="ttl-chg" type="button">稱號 ›</button>`); $("ar-me").querySelector(".ttl-chg").addEventListener("click", showTitles); } };
+    /* 真人玩家：從展示卡資料讀出稱號 */
+    const _load = arLoad;
+    arLoad = function(){ return _load.apply(this, arguments).then(() => { const raw = ARX.rawShow || {}; ["top", "pow", "near"].forEach(k => (ARX.real[k] || []).forEach(r => { r.title = raw[r.id] || ""; })); }); };
+    if(Cloud.rpc){ const _rpc = Cloud.rpc; Cloud.rpc = async function(fn){ const out = await _rpc.apply(this, arguments);
+      if(fn === "mg_arena_list" && Array.isArray(out)){ ARX.rawShow = ARX.rawShow || {}; out.forEach(x => { ARX.rawShow[x.id] = snapTitle(x.showcase); }); }
+      return out; }; }
+    /* 規則頁的稱號表：只列榮耀殿堂那幾個，避免太長 */
+  }
+
+  /* ③ 好友列表、聊天室 */
+  if(typeof friendRow === "function"){ const _fr = friendRow; friendRow = function(f, cloud){ const d = _fr.apply(this, arguments), id = snapTitle(cloud ? f.showcase : f.w); const b = d.querySelector(".grow > b"); if(b && id) b.insertAdjacentHTML("afterend", ttlHtml(id)); return d; }; }
+  if(typeof chHeader === "function"){ const _ch = chHeader; chHeader = function(){ _ch.apply(this, arguments); try{ const id = snapTitle(CH.f.showcase), el = $("ch-name"); el.querySelectorAll(".ttl").forEach(x => x.remove()); if(id) el.insertAdjacentHTML("beforeend", " " + ttlHtml(id)); }catch(e){} }; }
+
+  /* ④ 戰前畫面：雙方名字旁顯示稱號 */
+  const _pre = btPre;
+  btPre = function(b, o){
+    _pre.apply(this, arguments);
+    try{ const g = b.querySelectorAll(".panel .goal"); const mine = myTitle(); if(g[1] && mine) g[1].firstChild.after(document.createRange().createContextualFragment(" " + ttlHtml(mine)));
+      const foe = o.arena && String(o.arena.id).startsWith("npc:") ? npcTitle(+String(o.arena.id).slice(4)) : (o.title || ""); if(g[0] && foe) g[0].firstChild.after(document.createRange().createContextualFragment(" " + ttlHtml(foe))); }catch(e){}
+  };
+
+  /* ⑤ 戰鬥結果：記錄成就進度、檢查新稱號 */
+  const _rw = btReward;
+  btReward = function(kind, win, floor){ ttlAfterBattle(win); const r = _rw.apply(this, arguments); ttlCheckNew(); return r; };
+
+  /* ⑥ 「我的」頁面：加「稱號」按鈕 */
+  if(typeof showProfile === "function"){ const _pf = showProfile; showProfile = function(){ _pf.apply(this, arguments);
+    const acts = $("pf-set") && $("pf-set").parentElement; if(!acts) return; const t = myTitle();
+    acts.insertAdjacentHTML("beforebegin", `<button class="panel ttl-pf" type="button" id="pf-ttl"><span>🎖 稱號</span><span>${t ? ttlHtml(t) : '<small class="muted">未裝配</small>'}</span><b>›</b></button>`);
+    $("pf-ttl").addEventListener("click", showTitles); }; }
+
+  setTimeout(ttlCheckNew, 2500);
+})();
+
+/* ---------- 樣式 ---------- */
+(function(){
+  const css = `
+  .ttl{display:inline-block;vertical-align:2px;margin-left:5px;font-size:10px;font-weight:900;letter-spacing:.5px;padding:1px 8px;border-radius:6px;white-space:nowrap;border:1px solid}
+  .ttl.q0{color:var(--sub);border-color:var(--line);background:transparent;margin-left:0}
+  .ttl.q1{color:#e7a874;border-color:#d9a070;background:rgba(217,160,112,.16)}
+  .ttl.q2{color:#bcd2ee;border-color:#9fb3cc;background:rgba(120,150,190,.25)}
+  .ttl.q3{color:#ffd25a;border-color:#e7b24c;background:rgba(241,196,91,.2)}
+  .ttl.q4{color:#fff;border-color:transparent;background:linear-gradient(90deg,#ff6b9d,#b07cff,#5cc8ff,#ff6b9d);background-size:300% 100%;animation:ttl-holo 5s linear infinite;text-shadow:0 1px 1px rgba(0,0,0,.35)}
+  @keyframes ttl-holo{to{background-position:300% 0}}
+  @media (prefers-reduced-motion:reduce){.ttl.q4{animation:none}}
+  .ar-tt.t9{background:linear-gradient(180deg,#6fd197,#2f9a5c)}.ar-tt.t10{background:linear-gradient(180deg,#6aa3f5,#2f68c8)}
+  .ar-tt.t11{background:linear-gradient(180deg,#a8a0b6,#6e6680)}.ar-tt.t12{background:linear-gradient(180deg,#c8bfae,#8f8370)}
+  .ttl-cur{display:flex;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border-radius:14px;background:var(--field);border:1.5px solid var(--line);font-weight:800;font-size:13px}
+  .ttl-cur .obtn{margin-left:auto;padding:5px 12px;font-size:12px}
+  .ttl-row{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:8px;border-radius:14px;border:1.5px solid var(--line);background:linear-gradient(180deg,var(--p1),var(--p2))}
+  .ttl-row.on{border-color:#e0a630;box-shadow:0 0 0 2px rgba(224,166,48,.25)}
+  .ttl-row.lock{opacity:.75}.ttl-row .grow{flex:1;min-width:0}.ttl-row .ttl{margin-left:0}
+  .ttl-row small{display:block;font-size:12px;color:var(--sub);margin-top:3px}
+  .ttl-row button{flex:none;padding:6px 14px;font-size:13px}
+  .ttl-bar{height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:5px}.ttl-bar i{display:block;height:100%;background:linear-gradient(90deg,#f7d57a,#d79d2e)}
+  .ttl-chg{font-size:11px;font-weight:800;color:var(--sub);margin-left:6px;padding:1px 8px;border:1px solid var(--line);border-radius:999px}
+  .ttl-pf{width:100%;display:flex;align-items:center;gap:10px;padding:12px 14px;margin:0 0 10px;text-align:left;font-weight:800}
+  .ttl-pf span:first-child{flex:none}.ttl-pf span:nth-child(2){flex:1}.ttl-pf .ttl{margin-left:0}`;
+  const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
+})();
+(function(){ const st = document.createElement("style"); st.textContent = `:root[data-theme=light] .ttl.q1{color:#9a5a2a}:root[data-theme=light] .ttl.q2{color:#4a6488}:root[data-theme=light] .ttl.q3{color:#9a6410}@media (prefers-color-scheme:light){:root[data-theme=auto] .ttl.q1{color:#9a5a2a}:root[data-theme=auto] .ttl.q2{color:#4a6488}:root[data-theme=auto] .ttl.q3{color:#9a6410}}`; document.head.appendChild(st); })();
