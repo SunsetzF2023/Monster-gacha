@@ -257,3 +257,26 @@ monster-gacha/
 ## 一鍵領取（v23）
 
 收集進度頁：「怪物組合」標題旁有「一鍵領取（N）」，會把所有已集齊、還沒領的組合一次領完；另外有「形態集齊」一列，可以一次領取所有集齊全部形態的物種。單組、單隻的領取按鈕仍然保留。領取時會重新計算，不會重複領。
+
+---
+
+## 兌換碼（v24）
+
+玩家在 **設定 → 兌換碼** 輸入，必須登入雲端帳號。檢查、次數、「註冊 N 天內才能領」都在資料庫裡判斷，手機上改不了。需要先在 Supabase 執行 `supabase/codes.sql`。
+
+**新增兌換碼**：Supabase 後台 → Table Editor → `mg_codes` → Insert row：
+
+| 欄位 | 意思 | 例子 |
+|---|---|---|
+| `code` | 兌換碼（一定要大寫） | `NEWBIE1000` |
+| `title` | 顯示給玩家看的名稱 | `新手千抽` |
+| `rewards` | 獎勵（JSON） | `{"basic":1000,"gold":10}` |
+| `max_uses` | 全服總共可用幾次，空白 = 不限 | `500` |
+| `per_user` | 每個帳號可以領幾次 | `1` |
+| `new_only_days` | 只限註冊幾天內的帳號，空白 = 不限 | `7` |
+| `starts_at` / `expires_at` | 開始／到期時間，空白 = 不限（節日碼用） | `2027-02-01` |
+| `active` | 關掉就失效 | `true` |
+
+**卡包代號**：`basic` 基礎包、`gold` 黃金包、`legend` 傳說包、`lucky` 幸運包、`super` 超稀有包、`variant` 變異包、`boss` 頭目包、`critter` 小動物包、`slime` 史萊姆包、`mini` 迷你包、`ancient` 遠古包、`twin` 雙子包、`night` 午夜包、`gamble` 賭狗包、`africa` 非酋包，以及各遊戲主題包（`terraria`、`pvz`、`angry`、`dq`、`clash`、`craft`、`genshin`、`pokemon`、`cats`、`kungfu`、`space`）。不存在的名稱會被忽略。
+
+兌換紀錄在 `mg_code_log` 表，可以看到誰在什麼時候用了哪組碼。連續輸入錯誤 8 次會鎖 15 分鐘。

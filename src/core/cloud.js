@@ -217,6 +217,14 @@ const Cloud = {
   async leaderboard(){ return await this.rpc("mg_leaderboard") || []; },
   async myRank(){ return await this.rpc("mg_my_rank"); },
 
+  /* ---------- 兌換碼 ---------- */
+  codesOk:true,
+  noCodes(e){ if(/mg_redeem_code|mg_my_codes|mg_code_pending|mg_code_delivered|PGRST202|42883|42P01/i.test((e && e.message || "") + (e && e.code || ""))) this.codesOk = false; },
+  async redeemCode(code){ return await this.rpc("mg_redeem_code", { p_code:String(code || "") }) || { ok:false, error:"unknown" }; },
+  async codeDelivered(id){ try{ await this.rpc("mg_code_delivered", { p_log_id:id }); }catch(e){} },
+  async codePending(){ return await this.rpc("mg_code_pending") || []; },
+  async myCodes(){ return await this.rpc("mg_my_codes") || []; },
+
   setStatus(t){ this.status = t; const e = $("ac-status"); if(e) e.textContent = t; },
 
   /* 開啟遊戲時 */
@@ -228,6 +236,7 @@ const Cloud = {
     this.ready = true;
     this.loadInbox().catch(() => {});
     if(typeof settlePending === "function") setTimeout(settlePending, 1500);
+    if(typeof settleCodes === "function") setTimeout(settleCodes, 2500);
     this.ping(); this.loadFriends().catch(() => {}); this.loadUnread().then(() => { refreshLite(); if(this.totalUnread) toast(`你有 ${this.totalUnread} 則新留言`); });
   },
 
@@ -248,6 +257,8 @@ const Cloud = {
     catch(e){ const ok = /JWT|401|permission|row-level/i.test(e.message); out.push(["大廳資料表", ok, ok ? "已建立" : "請執行 supabase/hall.sql（" + e.message + "）"]); }
     try{ await this.rpc("mg_my_rank"); out.push(["勝場榜", true, "已啟用"]); }
     catch(e){ const ok = /JWT|401|not_logged/i.test(e.message); out.push(["勝場榜", ok, ok ? "需要登入才能檢查" : "請執行 supabase/board.sql（" + e.message + "）"]); }
+    try{ await this.rpc("mg_my_codes"); out.push(["兌換碼", true, "已啟用"]); }
+    catch(e){ const ok = /JWT|401|not_logged/i.test(e.message); out.push(["兌換碼", ok, ok ? "需要登入才能檢查" : "請執行 supabase/codes.sql（" + e.message + "）"]); }
     return out;
   }
 };
