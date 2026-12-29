@@ -115,8 +115,19 @@ const Cloud = {
       const a = avatarEntry();
       await this.req(`/rest/v1/mg_profiles?id=eq.${this.user}`, { method:"PATCH", keepalive,
         body:{ name:S.name.slice(0, 16), lv:S.lv, avatar:a.key, species:ownedSpecies().size, opened:S.opened, showcase:showcaseSnaps() } });
-      this.setStatus("已同步");
-    }catch(e){ this.setStatus("同步失敗：" + e.message); }
+      this.setStatus("已同步"); this.syncFails = 0;
+    }catch(e){
+      this.setStatus("同步失敗：" + e.message);
+      this.syncFails = (this.syncFails || 0) + 1;
+      // 連續失敗兩次以上才提醒（偶爾斷線不用嚇玩家），而且一次提醒之後 2 分鐘內不再重複
+      if(this.syncFails >= 2 && Date.now() - (this.syncWarned || 0) > 120000){
+        this.syncWarned = Date.now();
+        const szn = typeof saveSize === "function" ? saveSize() / 1048576 : 0, sz = szn.toFixed(1), big = szn > 2 && /5000000|too large|payload|413|check constraint|mg_saves_data_check/i.test(e.message);   // 必須存檔真的很大，才說是「太大」，免得誤導玩家
+        toast(big ? `⚠ 存檔太大（${sz} MB），無法同步到雲端，請熔煉用不到的卡片` : "⚠ 雲端同步失敗，進度只存在這台裝置，請檢查網路");
+      }
+      this.meta.dirty = true;                                   // 沒上傳成功，要記得還有變更沒同步
+      if(!this.timer) this.timer = setTimeout(() => this.upload(), 30000);   // 30 秒後自動再試
+    }
     finally{ this.uploading = false; }
   },
   async fetchSave(){ const r = await this.req(`/rest/v1/mg_saves?select=data,updated_at&user_id=eq.${this.user}`); return r && r[0]; },

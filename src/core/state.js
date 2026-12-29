@@ -42,10 +42,27 @@ function load(){
   }
   return f;
 }
+/* 存檔。寫入本機失敗（通常是存檔太大、超過瀏覽器的 5 MB 限制，微信內建瀏覽器更小）時，
+   不能默默吞掉：玩家以為存好了，重新整理才發現進度倒退。所以失敗會立刻警告，
+   並且仍然照常上傳雲端（雲端的上限比本機寬鬆）。 */
+let SAVE_FAIL = 0, SAVE_WARNED = 0;
 function save(){
   const j = JSON.stringify(S);
-  try{ localStorage.setItem(KEY, j); }catch(e){}
+  try{ localStorage.setItem(KEY, j); SAVE_FAIL = 0; }
+  catch(e){
+    SAVE_FAIL++;
+    if(Date.now() - SAVE_WARNED > 60000){ SAVE_WARNED = Date.now(); setTimeout(() => saveWarn(j.length, e), 0); }   // 一分鐘最多提醒一次，不洗版
+  }
   if(typeof Cloud !== "undefined") Cloud.touched(j);   // 登入時自動上傳到雲端
+}
+/* 目前存檔大小（以「字元」計，localStorage 實際占用約是這個數字的 2 倍） */
+const SAVE_SOFT = 2400000;   // 超過這個大小就提醒：開始接近瀏覽器的上限
+function saveSize(){ try{ return JSON.stringify(S).length; }catch(e){ return 0; } }
+function saveWarn(len, err){
+  const mb = (len / 1048576).toFixed(1), cloud = typeof Cloud !== "undefined" && Cloud.loggedIn;
+  const msg = cloud ? `存檔太大（${mb} MB），這台裝置存不下。雲端存檔仍在同步，但請先熔煉一些用不到的卡片，並避免關閉頁面前沒同步完成。` : `存檔太大（${mb} MB），這台裝置存不下，重新整理後進度會倒退！請馬上熔煉用不到的卡片，或登入雲端帳號。`;
+  if(typeof toast === "function") toast("⚠ " + msg.slice(0, 60) + "…");
+  if(typeof openSheet === "function") try{ openSheet(sheetHd("⚠ 存檔空間不足") + `<p style="font-size:14px;line-height:1.7">${esc(msg)}</p><p class="muted">卡片越多，存檔越大。<b>熔煉</b>可以把重複、用不到的卡換成碎片，馬上縮小存檔。</p><div class="acts"><button class="pbtn gold" type="button" id="sv-melt">去熔煉</button><button class="obtn" type="button" data-x>知道了</button></div>`); $("sv-melt").addEventListener("click", () => { closeSheet(); showFurnace(); }); }catch(x){}
 }
 
 /* 已下架的卡包，換成其他卡包 */

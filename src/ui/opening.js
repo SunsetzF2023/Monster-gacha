@@ -6,7 +6,7 @@ let OP = null, revealing = false;
 function startOpen(key, n){
   const have = S.packs[key] || 0;
   if(!have){ toast(`沒有${PACKS[key].n}了，去市場領取吧`); return; }
-  SFX.init(); n = Math.max(1, Math.min(n, have));
+  SFX.init(); n = Math.max(1, Math.min(n, have, OPEN_MAX));
   const res = openPacks(key, n), all = res.flatMap(p => p.cards), best = all.reduce((a, x) => Math.max(a, rIdx(ce(x.c).r)), 0);
   OP = { key, res, all, best, stage:0 };
   setupOpen(key, PACKS[key].n + (res.length > 1 ? ` ×${res.length}` : ""), res.length > 1 ? ("×" + res.length) : null, best);

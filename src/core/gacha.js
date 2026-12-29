@@ -1,6 +1,7 @@
 /* =========================================================
    抽卡核心：機率、卡池、開包、升級
    ========================================================= */
+const OPEN_MAX = 1000;   // 單次連開／一鍵開包最多開幾包（太多會讓手機卡住，也會讓存檔暴增）；想調整改這個數字
 const PITY = 150;   // 連續多少張沒有 SSR+ 就保底（SSR、E、L 其中之一）
 const SEGS = 5;   // 開幾包升一級
 const XP = { N:1, R:2, SR:5, SSR:10, E:20, L:40, UR:80, M:200 };
@@ -105,11 +106,11 @@ function cardFrom(m, v, sd){ sd = sd >>> 0; return { m, v, sd, no:String(ri(rng(
 /* 開 n 包，回傳每包的結果 */
 let pendingLv = [];
 function openPacks(key, n){
-  const def = PACKS[key], out = [];
+  const def = PACKS[key], out = [], own = ownedEntries();   // 只在開頭算一次已擁有的圖鑑格，之後邊開邊補（原本每開一包就掃一遍所有卡片，卡越多越慢）
   for(let p = 0; p < n; p++){
     if((S.packs[key] || 0) <= 0) break;
     S.packs[key]--; S.opened++; dAdd("open", 1); if(def.theme) dAdd("theme", 1);
-    const own = ownedEntries(), cards = [], fixed = rollSpecial(key), cnt = fixed ? fixed.length : (def.cards || 3), g = def.gold ? Math.floor(Math.random() * cnt) : -1;
+    const cards = [], fixed = rollSpecial(key), cnt = fixed ? fixed.length : (def.cards || 3), g = def.gold ? Math.floor(Math.random() * cnt) : -1;
     for(let i = 0; i < cnt; i++){
       let e;
       if(fixed) e = fixed[i];

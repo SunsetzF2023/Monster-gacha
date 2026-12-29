@@ -13,13 +13,25 @@ async function bulkOpen(){
   const before = ownedEntries(), lv0 = S.lv, used = {}, all = [];
   /* 只開「按下去當下手上有的」卡包；升級送的卡包留在托盤裡，由玩家決定要不要再開。
      （以前會連鎖把升級獎勵也開掉，每級送 5 包之後會一路滾下去，10 包可以開到 Lv300 以上） */
+  /* 一次最多開 OPEN_MAX 包，超過的留在背包，下次再開；每開 40 包就讓出一次畫面並更新進度，手機不會卡死 */
+  const bk0 = $("bulk"); bk0.classList.add("on"); $("bk-res").style.display = "none"; $("bk-anim").style.display = "";
+  let budget = Math.min(OPEN_MAX, totalPacks()), done = 0; const total0 = budget;
+  $("bk-count").textContent = `正在開啟 0 / ${total0} 包……`; $("bk-stack").innerHTML = "";
   for(const k of ownedKeys()){
-    const n = S.packs[k]; used[k] = (used[k] || 0) + n;
-    openPacks(k, n).forEach(p => p.cards.forEach(x => all.push(x.c)));
+    let left = Math.min(S.packs[k], budget);
+    while(left > 0){
+      const n = Math.min(40, left), res = openPacks(k, n);
+      res.forEach(p => p.cards.forEach(x => all.push(x.c)));
+      used[k] = (used[k] || 0) + res.length; left -= n; budget -= res.length; done += res.length;
+      if(!res.length) break;
+      $("bk-count").textContent = `正在開啟 ${done} / ${total0} 包……`;
+      await new Promise(r => setTimeout(r, 0));                       // 讓畫面有機會更新，不要整個凍結
+    }
+    if(budget <= 0) break;
   }
   BK_LV.length = 0; const bkList = pendingLv.splice(0); BK_LV.push(...bkList);   // 一鍵開包升的級，先留著，回到主頁再播動畫
   const lvRw = {}; bkList.forEach(x => { for(const k in x.rw) lvRw[k] = (lvRw[k] || 0) + x.rw[k]; });
-  const packN = Object.values(used).reduce((a, b) => a + b, 0);
+  const packN = Object.values(used).reduce((a, b) => a + b, 0), leftover = totalPacks();
 
   /* 2. 統計 */
   const byR = rBlank(), newKeys = new Set(), forms = {};
@@ -30,10 +42,10 @@ async function bulkOpen(){
     .sort((a, b) => rIdx(ce(b).r) - rIdx(ce(a).r) || info(b).pw - info(a).pw);
 
   /* 3. 快速演出 */
-  const bk = $("bulk"); bk.classList.add("on"); $("bk-res").style.display = "none"; $("bk-anim").style.display = "";
+  const bk = $("bulk");
   const stack = $("bk-stack"); stack.innerHTML = "";
   Object.keys(used).slice(0, 6).forEach((k, i) => { const p = packEl(k, 110, "×" + used[k]); p.style.setProperty("--i", i); p.classList.add("bk-p"); stack.appendChild(p); });
-  $("bk-count").textContent = `正在開啟 ${packN} 包……`;
+  $("bk-count").textContent = `開完了！整理結果中……`;
   SFX.charge(rIdx(ce(best).r));
   for(let i = 0; i < Math.min(6, Object.keys(used).length); i++){ await sleep(110); SFX.tear(); }
   await sleep(350);
@@ -45,6 +57,7 @@ async function bulkOpen(){
   /* 5. 總結 */
   bk.classList.add("on"); $("bk-anim").style.display = "none"; $("bk-res").style.display = "";
   $("bk-title").textContent = `開了 ${packN} 包 · ${all.length} 張卡`;
+  if(leftover > 0) $("bk-title").insertAdjacentHTML("afterend", `<p class="bk-cap" id="bk-cap">一次最多開 ${OPEN_MAX} 包，背包還有 <b>${leftover}</b> 包，再按一次繼續開</p>`); else { const o = $("bk-cap"); if(o) o.remove(); }
   $("bk-r").innerHTML = ORDER.map(r => `<div><span class="rbadge ${r}">${r}</span><b>${byR[r]}</b></div>`).join("");
   const fl = Object.keys(forms);
   $("bk-meta").innerHTML = [
@@ -60,6 +73,7 @@ async function bulkOpen(){
   const sm = smeltable().length; $("bk-smelt").textContent = sm ? `一鍵熔煉重複（${sm}）` : "沒有重複的卡"; $("bk-smelt").disabled = !sm;
   $("bk-res").scrollTop = 0;
   bulkBusy = false; refresh();
+  if(saveSize() > SAVE_SOFT) setTimeout(() => saveWarn(saveSize(), null), 400);   // 存檔已經很大，提醒玩家熔煉
 }
 
 function closeBulk(){ $("bulk").classList.remove("on"); refresh(); if(typeof BK_LV !== "undefined" && BK_LV.length){ pendingLv.push(...BK_LV.splice(0)); setTimeout(playLevelUps, 200); } }

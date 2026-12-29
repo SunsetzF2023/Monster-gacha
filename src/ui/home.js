@@ -25,9 +25,9 @@ function renderHome(){
     st.onpointermove = ev => { const b = st.getBoundingClientRect(); tl.style.setProperty("--ry", ((ev.clientX - b.left) / b.width - .5) * 24 + "deg"); tl.style.setProperty("--rx", (.5 - (ev.clientY - b.top) / b.height) * 16 + "deg"); };
     st.onpointerleave = () => { tl.style.setProperty("--rx", "0deg"); tl.style.setProperty("--ry", "0deg"); };
   }
-  $("multi").innerHTML = have > 1 ? `<button class="obtn" type="button" data-n="5" ${have < 5 ? "disabled" : ""}>5 連開</button><button class="obtn" type="button" data-n="10" ${have < 10 ? "disabled" : ""}>10 連開</button><button class="obtn" type="button" data-n="${have}">全部開完（${have}）</button>` : "";
+  $("multi").innerHTML = have > 1 ? `<button class="obtn" type="button" data-n="5" ${have < 5 ? "disabled" : ""}>5 連開</button><button class="obtn" type="button" data-n="10" ${have < 10 ? "disabled" : ""}>10 連開</button><button class="obtn" type="button" data-n="${Math.min(have, OPEN_MAX)}">${have > OPEN_MAX ? `開 ${OPEN_MAX} 包（共 ${fmt(have)}）` : `全部開完（${have}）`}</button>` : "";
   $("multi").querySelectorAll("button").forEach(b => b.addEventListener("click", () => startOpen(S.sel, +b.dataset.n)));
-  const tp = totalPacks(); $("bulk-btn").hidden = tp < 2; $("bulk-n").textContent = `全部 ${tp} 包`;
+  const tp = totalPacks(); $("bulk-btn").hidden = tp < 2; $("bulk-n").textContent = tp > OPEN_MAX ? `開 ${OPEN_MAX} 包（共 ${fmt(tp)}）` : `全部 ${tp} 包`;
   $("pity").innerHTML = `再開 <b>${PITY - S.pity}</b> 張必出 SSR 以上`;
   const tr = $("tray"); tr.innerHTML = ""; tr.style.display = keys.length ? "" : "none";
   keys.forEach(k => {
