@@ -86,12 +86,12 @@ const Cloud = {
     const d = await this.req("/auth/v1/token?grant_type=password", { method:"POST", auth:false, body:{ email:this.emailOf(username), password } });
     this.setSession(d, username); this.ready = false;
     try{ await this.reconcile(true); } finally { this.ready = true; }
-    await this.migrateFriends(); this.loadInbox().catch(() => {}); this.ping(); this.loadUnread().then(() => refreshLite()); this.loadMailUnread();
+    await this.migrateFriends(); this.loadInbox().catch(() => {}); this.ping(); this.loadUnread().then(() => refreshLite()); this.loadMailUnread(); this.checkAdmin();
   },
   async signOut(){
     if(this.timer) await this.flush();
     try{ await this.req("/auth/v1/logout", { method:"POST" }); }catch(e){}
-    this.sess = null; this.saveSess(); this.friends = null; this.inbox = []; this.unread = {}; this.unreadRows = []; this.stars = null; this.mailUnread = 0; this.meta = {}; this.saveMeta();
+    this.sess = null; this.saveSess(); this.friends = null; this.inbox = []; this.unread = {}; this.unreadRows = []; this.stars = null; this.mailUnread = 0; this.isAdmin = false; this.meta = {}; this.saveMeta();
   },
   async changePassword(p){ await this.req("/auth/v1/user", { method:"PUT", body:{ password:p } }); },
   async profile(){ const r = await this.req(`/rest/v1/mg_profiles?select=uid,username,name&id=eq.${this.user}`); return r && r[0]; },
@@ -248,6 +248,14 @@ const Cloud = {
     refreshLite(); return this.mailUnread;
   },
 
+  /* ---------- 管理員身分：只由資料庫決定，結果只放在記憶體（不存進存檔，改存檔無法偽造） ---------- */
+  isAdmin:false,
+  async checkAdmin(){
+    this.isAdmin = false; if(!this.loggedIn) return false;
+    try{ this.isAdmin = (await this.rpc("mg_is_admin")) === true; }catch(e){ this.isAdmin = false; }
+    return this.isAdmin;
+  },
+
   setStatus(t){ this.status = t; const e = $("ac-status"); if(e) e.textContent = t; },
 
   /* 開啟遊戲時 */
@@ -260,6 +268,7 @@ const Cloud = {
     this.loadInbox().catch(() => {});
     if(typeof settlePending === "function") setTimeout(settlePending, 1500);
     if(typeof settleCodes === "function") setTimeout(settleCodes, 2500);
+    this.checkAdmin();
     this.loadMailUnread();
     this.ping(); this.loadFriends().catch(() => {}); this.loadUnread().then(() => { refreshLite(); if(this.totalUnread) toast(`你有 ${this.totalUnread} 則新留言`); });
   },

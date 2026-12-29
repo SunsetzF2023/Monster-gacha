@@ -68,6 +68,7 @@ function saveWarn(len, err){
 /* 已下架的卡包，換成其他卡包 */
 const RETIRED_PACKS = { team:"lucky" };
 function migrate(s){
+  delete s.devArt;   // 舊版用網址 #dev 開啟開發者模式的旗標，已經不用了，留在存檔裡沒有意義也不安全，清掉
   for(const k in RETIRED_PACKS){ if(s.packs && s.packs[k]){ const to = RETIRED_PACKS[k]; s.packs[to] = (s.packs[to] || 0) + s.packs[k]; delete s.packs[k]; } }
   if(s.shelf && s.shelf.items) s.shelf.items = s.shelf.items.filter(x => PACKS[x.k]);
   if(!PACKS[s.sel]) s.sel = "basic";

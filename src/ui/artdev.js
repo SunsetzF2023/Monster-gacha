@@ -4,7 +4,7 @@
    ・處理方式是我用公子和月亮領主實測過最好的一種：去背 → 裁切 → Lanczos 縮小（不限色、不補描邊，
      因為那兩個會把藍眼睛、發光的青色這些最有價值的細節弄丟）
    ・預覽 24 個形態，確認沒問題再「下載」：會得到處理好的 PNG 和更新後的 art.json，放進 assets/art/ 推上去
-   ・只在網址後面加 #dev 時才會出現入口，一般玩家看不到
+   ・只有資料庫認定的管理員（mg_admins 名單，見 supabase/admin.sql）才看得到入口；身分不存在存檔裡，改存檔無法偽造
    ========================================================= */
 const AD = { id:null, src:null, out:null, st:{ key:"auto", tol:70, outline:false, colors:0, pad:2 }, queue:[], done:{}, json:null };
 
@@ -63,7 +63,8 @@ function adOutline(c){   // 在角色外圍補一圈深色輪廓（預設關閉�
 }
 
 /* ---------- 面板 ---------- */
-function adOpen(){
+async function adOpen(){
+  if(!(await Cloud.checkAdmin())){ toast("你沒有開發者權限"); return; }   // 開啟的當下再問一次資料庫，不信任畫面上的狀態
   AD.json = AD.json || JSON.parse(JSON.stringify(Object.fromEntries(Object.keys(ART).map(k => [k, { f:ART[k].src.split("/").pop().split("?")[0], v:+((ART[k].src.split("?v=")[1]) || 1) }]))));
   openSheet(sheetHd("立繪工具（開發者）") + `<p class="muted" style="line-height:1.6">選一個怪物、上傳 AI 生成的角色圖。工具會自動去背、裁切、縮成 48×48，並預覽所有形態。確認後<b>下載</b>，放進專案的 <code>assets/art/</code> 再推上去。</p>
     <input class="io" id="ad-q" placeholder="搜尋怪物（名字或 id，例如 公子、ter-moonlord）" autocomplete="off" style="margin:8px 0 6px">
@@ -123,7 +124,3 @@ function adSave(m){
   }, "image/png");
 }
 function adDownload(name, blob){ const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
-
-/* 入口：只有網址帶 #dev 才會開啟開發者模式，之後設定頁才會出現「立繪工具」；一般玩家看不到 */
-window.addEventListener("hashchange", () => { if(location.hash === "#dev"){ S.devArt = 1; save(); toast("已開啟開發者模式，到設定裡找「立繪工具」"); } });
-if(location.hash === "#dev"){ S.devArt = 1; save(); }

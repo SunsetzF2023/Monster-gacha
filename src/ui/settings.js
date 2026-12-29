@@ -18,7 +18,7 @@ function showSettings(){
     <div class="setrow"><div><b>音效</b><small>開包、翻牌與稀有度音效</small></div><button type="button" class="sw${S.sound ? " on" : ""}" id="st-snd" aria-label="音效"></button></div>
     <div class="setrow"><div><b>震動</b><small>開出 SSR / UR 時震動（Android）</small></div><button type="button" class="sw${S.vib ? " on" : ""}" id="st-vib" aria-label="震動"></button></div>
     <div class="setrow"><div><b>雲端帳號</b><small>${!Cloud.on ? "尚未設定" : Cloud.loggedIn ? "已登入：" + esc(Cloud.sess.username || "") : "未登入（只存在這台裝置）"}</small></div><button type="button" class="obtn" id="st-acc">${Cloud.loggedIn ? "管理" : "登入"}</button></div>
-    ${S.devArt ? `<div class="setrow"><div><b>立繪工具</b><small>開發者專用</small></div><button type="button" class="obtn" id="st-dev">開啟</button></div>` : ""}
+    ${Cloud.isAdmin ? `<div class="setrow"><div><b>立繪工具</b><small>開發者專用</small></div><button type="button" class="obtn" id="st-dev">開啟</button></div>` : ""}
     <div class="setrow"><div><b>兌換碼</b><small>輸入兌換碼領取卡包</small></div><button type="button" class="obtn" id="st-cd">兌換</button></div>
     <div class="setrow"><div><b>雲端連線檢查</b><small>檢查伺服器設定是否正確</small></div><button type="button" class="obtn" id="st-dg">檢查</button></div>
     <div class="setrow"><div><b>本機存檔</b><small>匯出、匯入或清除</small></div><button type="button" class="obtn" id="st-save">管理</button></div>
