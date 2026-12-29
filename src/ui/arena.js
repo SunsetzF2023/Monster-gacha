@@ -1,5 +1,5 @@
 /* =========================================================
-   召喚師天梯（v31.1）：取代原本的「勝場榜」
+   召喚師天梯（v31.2）：取代原本的「勝場榜」
    ・積分天梯：新玩家 0 分，排在第 1000 名左右。打「排名附近」的對手：
        勝利依我方剩餘血量加分：滿血 +50、75% 以上 +30、50%~75% +20、50% 以下 +15
        落敗依表現扣 10~30 分（把對手打得越殘，扣得越少）
@@ -11,6 +11,7 @@
    ・登入雲端：積分由伺服器結算（supabase/arena.sql）；沒登入或還沒執行 SQL：只記在這台裝置
    ・v31.1：不再依賴其他檔案裡細節可能不同的小工具（頭像、日期、數字格式、選形態），全部自己處理；
              畫面任何一段出錯都會直接顯示錯誤訊息，不會變成一片空白
+   ・v31.2：殿堂列的 class 改叫 ar-hall（原本的 hall 和「召喚師大廳」全螢幕畫面的 .hall 撞名，每一列都變成全螢幕蓋住畫面）
    ========================================================= */
 const AR_NPC = 999, AR_TOP = 30, AR_PICK = 5, AR_RECENT = 5, AR_DAY = 100, AR_GAP = 8000, AR_FULL = .995;
 const AR_TITLES = [[1,1,"混沌召喚師","t1"],[2,2,"鴻蒙召喚師","t2"],[3,3,"太初召喚師","t3"],[4,4,"無極召喚師","t4"],[5,10,"主宰召喚師","t5"],[11,20,"至尊召喚師","t6"],[21,25,"巔峰召喚師","t7"],[26,30,"殿堂召喚師","t8"]];
@@ -248,7 +249,7 @@ async function arDraw(alive){
     if(!cands.length) box.insertAdjacentHTML("beforeend", `<div class="ar-empty">附近暫時沒有適合的對手，按「換一批」再試試</div>`);
     cands.forEach(r => arPut(box, r, { rank:r.rank, mode:"fight", gain:arGainText(me.power, arPow(r)) }));
   }
-  box.insertAdjacentHTML("beforeend", `<div class="ar-h hall"><div><b>榮耀殿堂 · 前 ${AR_TOP} 名</b><small>只能觀摩，不能挑戰</small></div></div>`);
+  box.insertAdjacentHTML("beforeend", `<div class="ar-h ar-hall"><div><b>榮耀殿堂 · 前 ${AR_TOP} 名</b><small>只能觀摩，不能挑戰</small></div></div>`);
   all.slice(0, AR_TOP).forEach(r => arPut(box, r, { rank:r.rank, mode:"view" }));
   box.insertAdjacentHTML("beforeend", `<p class="muted" style="text-align:center;margin:10px 0 4px">天梯共 ${arFmt(all.length)} 位召喚師</p>`);
 }
@@ -268,12 +269,12 @@ async function arDrawPower(all, me, alive){
   const list = [...all].sort((a, b) => arPow(b) - arPow(a) || b.points - a.points || (a.me ? 1 : 0) - (b.me ? 1 : 0));
   const myIdx = list.findIndex(r => r.me) + 1;
   arMeCard(myIdx, me, "戰力排名", `<small class="muted">天梯排名第 ${arFmt(me.rank)} 名</small>`);
-  box.innerHTML = `<div class="ar-h hall"><div><b>最強戰力 · 前 ${AR_TOP} 名</b><small>依防守隊總戰力排名，只能觀摩</small></div></div>`;
+  box.innerHTML = `<div class="ar-h ar-hall"><div><b>最強戰力 · 前 ${AR_TOP} 名</b><small>依防守隊總戰力排名，只能觀摩</small></div></div>`;
   list.slice(0, AR_TOP).forEach((r, i) => arPut(box, r, { rank:i + 1, mode:"view", titleRank:r.rank, powFirst:true }));
 }
 function arRow(r, o){
   const d = document.createElement("div"), tr = o.titleRank || o.rank;
-  d.className = "panel ar-r" + (r.me ? " me" : "") + (o.rank <= 3 ? " top" + o.rank : "") + (tr <= AR_TOP ? " hall" : "");
+  d.className = "panel ar-r" + (r.me ? " me" : "") + (o.rank <= 3 ? " ar-top" + o.rank : "") + (tr <= AR_TOP ? " ar-hall" : "");
   const pr = arPresence(arSeen(r)), cards = arCards(r), pw = arPow(r);
   const stat = o.powFirst ? `戰力 <b>${arFmt(pw)}</b> · ${arFmt(r.points)} 分` : `<b>${arFmt(r.points)}</b> 分 · 戰力 <b>${arFmt(pw)}</b>`;
   d.innerHTML = `<div class="ar-n">${arMedal(o.rank)}</div><div class="ar-av"><i class="ar-dot ${pr.on ? "on" : ""}"></i></div>
@@ -397,10 +398,10 @@ async function arPatchResult(job){
   .ar-bug{margin:8px 0;padding:10px 12px;border-radius:12px;border:2px solid #d0453a;background:rgba(208,69,58,.12);color:var(--ink);font-size:12px;line-height:1.5;word-break:break-all}
   .ar-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 2px 8px}
   .ar-h b{display:block;font-size:17px;font-weight:900}.ar-h small{color:var(--sub);font-size:12px;font-weight:700}
-  .ar-h.hall b{background:linear-gradient(90deg,#c98a1a,#ff6b9d,#7a5cff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .ar-h.ar-hall b{background:linear-gradient(90deg,#c98a1a,#ff6b9d,#7a5cff);-webkit-background-clip:text;background-clip:text;color:transparent}
   .ar-r{display:flex;gap:10px;align-items:flex-start;padding:12px;margin-bottom:10px}
   .ar-r.me{border-color:#4a87e6}
-  .ar-r.hall{border-color:#e7c46a}
+  .ar-r.ar-hall{border-color:#e7c46a}
   .ar-n{width:30px;flex:none;text-align:center;font-size:18px;font-weight:900;color:var(--sub);line-height:44px}
   .ar-n .mdl{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;font-size:15px;font-weight:900;color:#fff;margin-top:8px}
   .ar-n .mdl.m1{background:linear-gradient(180deg,#ffe08a,#c98a1a);color:#4a2c00}.ar-n .mdl.m2{background:linear-gradient(180deg,#e6ebf2,#98a3b3);color:#33404f}.ar-n .mdl.m3{background:linear-gradient(180deg,#f0b88a,#b0693a)}
