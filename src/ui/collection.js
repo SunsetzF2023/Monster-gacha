@@ -5,6 +5,24 @@ let cFil = "all", cSort = "def";
 
 function groupState(g, ownS, ownE){ const n = groupProgress(g, ownS, ownE); return { n, done: n === g.mem.length, claimed: S.claimedG.includes(g.id) }; }
 
+/* 一鍵領取：把所有「已集齊、還沒領」的組合一次領完。領的時候重新算一次，不會多領，也不會重複領 */
+function claimableGroups(){ const ownE = ownedEntries(), ownS = ownedSpecies(); return GROUPS.filter(g => !S.claimedG.includes(g.id) && groupDone(g, ownS, ownE)); }
+function claimAllGroups(){
+  const list = claimableGroups(); if(!list.length){ toast("沒有可以領取的組合"); return; }
+  const tot = {}; list.forEach(g => { S.claimedG.push(g.id); for(const k in g.reward) tot[k] = (tot[k] || 0) + g.reward[k]; });
+  addPacksTo(tot); save(); SFX.reveal("SSR"); vib([30, 40, 60]);
+  claimToast(`領取了 ${list.length} 組：`, tot); refresh();
+}
+/* 集齊全部形態的物種（SP_REWARD）：同樣可以一鍵領取 */
+function claimableSpecies(){ const own = ownedEntries(); return M.filter(m => !S.claimedS.includes(m.id) && m.forms.every(f => own.has(f.key))); }
+function claimAllSpecies(){
+  const list = claimableSpecies(); if(!list.length){ toast("沒有可以領取的物種"); return; }
+  const tot = {}; list.forEach(m => { S.claimedS.push(m.id); for(const k in SP_REWARD) tot[k] = (tot[k] || 0) + SP_REWARD[k]; });
+  addPacksTo(tot); save(); SFX.coin(); vib([30, 40, 60]);
+  claimToast(`領取了 ${list.length} 隻物種：`, tot); refresh();
+}
+function claimToast(head, tot){ const t = rwText(tot); toast(head + (t.length > 40 ? t.slice(0, 38) + "…" : t)); }
+
 function renderCol(){
   const ownE = ownedEntries(), ownS = ownedSpecies(), tot = ENTRIES.length, got = ENTRIES.filter(e => ownE.has(e.key)).length;
   const per = r => [ENTRIES.filter(e => e.r === r && ownE.has(e.key)).length, ENTRIES.filter(e => e.r === r).length];
@@ -16,6 +34,8 @@ function renderCol(){
     <div class="rcols">${ORDER.map(r => { const [a, b] = per(r); return `<div><span class="rbadge ${r}">${r}</span><b>${a}<small> / ${b}</small></b></div>`; }).join("")}</div>`;
   $("c-mini").innerHTML = `<div class="panel"><small>物種</small><b>${ownS.size}</b><small>/ ${M.length}</small></div><div class="panel"><small>全形態集齊</small><b>${fullSp}</b><small>/ ${M.length}</small></div>`;
   $("c-gct").textContent = `${gDone} / ${GROUPS.length}`;
+  { const n = claimableGroups().length, b = $("c-claimall"); b.hidden = !n; b.textContent = `一鍵領取（${n}）`; }
+  { const n = claimableSpecies().length, row = $("c-sp-row"); row.hidden = !n; $("c-sp-txt").textContent = `有 ${n} 隻物種已集齊全部形態，可領取 ${rwText(Object.fromEntries(Object.keys(SP_REWARD).map(k => [k, SP_REWARD[k] * n])))}`; }
 
   let list = GROUPS.map((g, i) => ({ g, i, st:groupState(g, ownS, ownE) }));
   if(cFil === "done") list = list.filter(x => x.st.done);
@@ -44,5 +64,7 @@ function renderCol(){
 }
 
 $("c-back").addEventListener("click", () => go("dex"));
+$("c-claimall").addEventListener("click", claimAllGroups);
+$("c-sp-claim").addEventListener("click", claimAllSpecies);
 $("c-seg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { cFil = b.dataset.v; $("c-seg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); renderCol(); }));
 $("c-sort").addEventListener("change", e => { cSort = e.target.value; renderCol(); });

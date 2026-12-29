@@ -7,10 +7,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>萬怪之一 · Monster Gacha</title>
 <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/css/base.css?v=22">
-<link rel="stylesheet" href="assets/css/cards.css?v=22">
-<link rel="stylesheet" href="assets/css/pages.css?v=22">
-<link rel="stylesheet" href="assets/css/overlays.css?v=22">
+<link rel="stylesheet" href="assets/css/base.css?v=23">
+<link rel="stylesheet" href="assets/css/cards.css?v=23">
+<link rel="stylesheet" href="assets/css/pages.css?v=23">
+<link rel="stylesheet" href="assets/css/overlays.css?v=23">
 <script>try{var t=JSON.parse(localStorage.getItem("wanguai-v4")||"{}").theme;if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body>
@@ -61,7 +61,8 @@
     <div class="colhead"><h1>收集進度</h1></div>
     <div class="panel cstat" id="c-stat"></div>
     <div class="mini2" id="c-mini"></div>
-    <div class="grph"><h2>怪物組合</h2><span id="c-gct">0 / 0</span></div>
+    <div class="claimrow" id="c-sp-row" hidden><span id="c-sp-txt"></span><button class="pbtn gold claimall" type="button" id="c-sp-claim">一鍵領取</button></div>
+    <div class="grph"><h2>怪物組合</h2><span id="c-gct">0 / 0</span><button class="pbtn gold claimall" type="button" id="c-claimall" hidden>一鍵領取</button></div>
     <p class="grpd">標「?」的成員任何形態都算；標了形態（例如「暗影?」）的必須是那個形態。每組限領一次。</p>
     <div class="tools" style="margin-top:0">
       <div class="seg" id="c-seg"><button type="button" data-v="all" class="on">全部</button><button type="button" data-v="done">已集齊</button><button type="button" data-v="doing">收集中</button><button type="button" data-v="none">未收集</button></div>
@@ -152,62 +153,62 @@
 <div class="toast" id="toast"></div>
 
 <!-- ⓪ 雲端設定 -->
-<script src="src/config.js?v=22"></script>
+<script src="src/config.js?v=23"></script>
 <!-- ① 資料（新增遊戲時，在 monsters/ 加一個檔案，並在這裡加一行） -->
-<script src="src/core/util.js?v=22"></script>
-<script src="src/core/i18n.js?v=22"></script>
-<script src="src/data/registry.js?v=22"></script>
-<script src="src/data/sprites.js?v=22"></script>
-<script src="src/data/variants.js?v=22"></script>
-<script src="src/data/flavor.js?v=22"></script>
-<script src="src/data/lines.js?v=22"></script>
-<script src="src/data/skills.js?v=22"></script>
-<script src="src/data/monsters/angry-birds.js?v=22"></script>
-<script src="src/data/monsters/classic-mobile.js?v=22"></script>
-<script src="src/data/monsters/terraria.js?v=22"></script>
-<script src="src/data/monsters/genshin.js?v=22"></script>
-<script src="src/data/monsters/pokemon-go.js?v=22"></script>
-<script src="src/data/monsters/battle-cats.js?v=22"></script>
-<script src="src/data/monsters/kungfu-panda.js?v=22"></script>
-<script src="src/data/monsters/terraria-more.js?v=22"></script>
-<script src="src/data/monsters/minecraft-more.js?v=22"></script>
-<script src="src/data/monsters/pokemon-more.js?v=22"></script>
-<script src="src/data/monsters/genshin-more.js?v=22"></script>
-<script src="src/data/monsters/others-more.js?v=22"></script>
-<script src="src/data/groups.js?v=22"></script>
-<script src="src/data/packs.js?v=22"></script>
+<script src="src/core/util.js?v=23"></script>
+<script src="src/core/i18n.js?v=23"></script>
+<script src="src/data/registry.js?v=23"></script>
+<script src="src/data/sprites.js?v=23"></script>
+<script src="src/data/variants.js?v=23"></script>
+<script src="src/data/flavor.js?v=23"></script>
+<script src="src/data/lines.js?v=23"></script>
+<script src="src/data/skills.js?v=23"></script>
+<script src="src/data/monsters/angry-birds.js?v=23"></script>
+<script src="src/data/monsters/classic-mobile.js?v=23"></script>
+<script src="src/data/monsters/terraria.js?v=23"></script>
+<script src="src/data/monsters/genshin.js?v=23"></script>
+<script src="src/data/monsters/pokemon-go.js?v=23"></script>
+<script src="src/data/monsters/battle-cats.js?v=23"></script>
+<script src="src/data/monsters/kungfu-panda.js?v=23"></script>
+<script src="src/data/monsters/terraria-more.js?v=23"></script>
+<script src="src/data/monsters/minecraft-more.js?v=23"></script>
+<script src="src/data/monsters/pokemon-more.js?v=23"></script>
+<script src="src/data/monsters/genshin-more.js?v=23"></script>
+<script src="src/data/monsters/others-more.js?v=23"></script>
+<script src="src/data/groups.js?v=23"></script>
+<script src="src/data/packs.js?v=23"></script>
 <!-- ② 核心 -->
-<script src="src/core/catalog.js?v=22"></script>
-<script src="src/core/state.js?v=22"></script>
-<script src="src/core/audio.js?v=22"></script>
-<script src="src/core/stats.js?v=22"></script>
-<script src="src/core/pixel.js?v=22"></script>
-<script src="src/core/gacha.js?v=22"></script>
-<script src="src/core/npc.js?v=22"></script>
-<script src="src/core/battle-engine.js?v=22"></script>
-<script src="src/core/cloud.js?v=22"></script>
+<script src="src/core/catalog.js?v=23"></script>
+<script src="src/core/state.js?v=23"></script>
+<script src="src/core/audio.js?v=23"></script>
+<script src="src/core/stats.js?v=23"></script>
+<script src="src/core/pixel.js?v=23"></script>
+<script src="src/core/gacha.js?v=23"></script>
+<script src="src/core/npc.js?v=23"></script>
+<script src="src/core/battle-engine.js?v=23"></script>
+<script src="src/core/cloud.js?v=23"></script>
 <!-- ③ 介面 -->
-<script src="src/ui/components.js?v=22"></script>
-<script src="src/ui/home.js?v=22"></script>
-<script src="src/ui/opening.js?v=22"></script>
-<script src="src/ui/lvup.js?v=22"></script>
-<script src="src/ui/bulk.js?v=22"></script>
-<script src="src/ui/detail.js?v=22"></script>
-<script src="src/ui/dex.js?v=22"></script>
-<script src="src/ui/collection.js?v=22"></script>
-<script src="src/ui/trophies.js?v=22"></script>
-<script src="src/ui/market.js?v=22"></script>
-<script src="src/ui/daily.js?v=22"></script>
-<script src="src/ui/social.js?v=22"></script>
-<script src="src/ui/fate.js?v=22"></script>
-<script src="src/ui/settings.js?v=22"></script>
-<script src="src/ui/account.js?v=22"></script>
+<script src="src/ui/components.js?v=23"></script>
+<script src="src/ui/home.js?v=23"></script>
+<script src="src/ui/opening.js?v=23"></script>
+<script src="src/ui/lvup.js?v=23"></script>
+<script src="src/ui/bulk.js?v=23"></script>
+<script src="src/ui/detail.js?v=23"></script>
+<script src="src/ui/dex.js?v=23"></script>
+<script src="src/ui/collection.js?v=23"></script>
+<script src="src/ui/trophies.js?v=23"></script>
+<script src="src/ui/market.js?v=23"></script>
+<script src="src/ui/daily.js?v=23"></script>
+<script src="src/ui/social.js?v=23"></script>
+<script src="src/ui/fate.js?v=23"></script>
+<script src="src/ui/settings.js?v=23"></script>
+<script src="src/ui/account.js?v=23"></script>
 <!-- ④ 啟動 -->
-<script src="src/ui/battle.js?v=22"></script>
-<script src="src/ui/board.js?v=22"></script>
-<script src="src/ui/hall.js?v=22"></script>
-<script src="src/ui/chat.js?v=22"></script>
-<script src="src/ui/scroll.js?v=22"></script>
-<script src="src/main.js?v=22"></script>
+<script src="src/ui/battle.js?v=23"></script>
+<script src="src/ui/board.js?v=23"></script>
+<script src="src/ui/hall.js?v=23"></script>
+<script src="src/ui/chat.js?v=23"></script>
+<script src="src/ui/scroll.js?v=23"></script>
+<script src="src/main.js?v=23"></script>
 </body>
 </html>
