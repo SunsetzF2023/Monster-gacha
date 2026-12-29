@@ -190,11 +190,56 @@ function artBox(m){
   for(let y = 0; y < ART_SZ; y++) for(let i = 0; i < ART_SZ; i++) if(d[(y * ART_SZ + i) * 4 + 3] > 20){ if(i < x0) x0 = i; if(i > x1) x1 = i; if(y < y0) y0 = y; if(y > y1) y1 = y; }
   return a.box = x1 >= x0 ? [x0, y0, x1 + 1, y1 + 1] : [0, 0, ART_SZ, ART_SZ];
 }
+/* =========================================================
+   手動套用濾鏡（v320）：iPhone / 微信的瀏覽器（WebKit）不支援畫布的 ctx.filter，
+   設了也沒反應，所以立繪的 24 個形態在 iPhone 上看起來全部一樣。
+   這裡把 CSS 濾鏡（hue-rotate、saturate、sepia、grayscale、brightness、contrast）
+   用 W3C 規格的同一套矩陣逐像素計算，任何瀏覽器結果都一樣。
+   ========================================================= */
+function fxMatrix(name, a){
+  const S = (r1, r2, r3) => [...r1, ...r2, ...r3];
+  if(name === "grayscale"){ const s = 1 - Math.min(1, a); return S([.2126 + .7874 * s, .7152 - .7152 * s, .0722 - .0722 * s], [.2126 - .2126 * s, .7152 + .2848 * s, .0722 - .0722 * s], [.2126 - .2126 * s, .7152 - .7152 * s, .0722 + .9278 * s]); }
+  if(name === "sepia"){ const s = 1 - Math.min(1, a); return S([.393 + .607 * s, .769 - .769 * s, .189 - .189 * s], [.349 - .349 * s, .686 + .314 * s, .168 - .168 * s], [.272 - .272 * s, .534 - .534 * s, .131 + .869 * s]); }
+  if(name === "saturate"){ const s = a; return S([.213 + .787 * s, .715 - .715 * s, .072 - .072 * s], [.213 - .213 * s, .715 + .285 * s, .072 - .072 * s], [.213 - .213 * s, .715 - .715 * s, .072 + .928 * s]); }
+  if(name === "hue-rotate"){ const r = a * Math.PI / 180, c = Math.cos(r), n = Math.sin(r);
+    return S([.213 + c * .787 - n * .213, .715 - c * .715 - n * .715, .072 - c * .072 + n * .928], [.213 - c * .213 + n * .143, .715 + c * .285 + n * .140, .072 - c * .072 - n * .283], [.213 - c * .213 - n * .787, .715 - c * .715 + n * .715, .072 + c * .928 + n * .072]); }
+  return null;
+}
+function fxParse(str){
+  const out = [], re = /([a-z-]+)\(\s*([-\d.]+)(deg|%)?\s*\)/g; let m;
+  while((m = re.exec(str || ""))){ let v = parseFloat(m[2]); if(m[3] === "%") v /= 100; if(isFinite(v)) out.push([m[1], v]); }
+  return out;
+}
+/* 在已經畫好的畫布上套用濾鏡；讀不到像素（跨網域）就回傳 false */
+function fxApply(ctx, w, h, str){
+  const ops = fxParse(str); if(!ops.length) return true;
+  let im; try{ im = ctx.getImageData(0, 0, w, h); }catch(e){ return false; }
+  const d = im.data, mats = ops.map(([n, a]) => ({ n, a, m:fxMatrix(n, a) }));
+  for(let i = 0; i < d.length; i += 4){
+    if(!d[i + 3]) continue;
+    let r = d[i], g = d[i + 1], b = d[i + 2];
+    for(const o of mats){
+      if(o.m){ const M = o.m, R = M[0] * r + M[1] * g + M[2] * b, G = M[3] * r + M[4] * g + M[5] * b, B = M[6] * r + M[7] * g + M[8] * b; r = R; g = G; b = B; }
+      else if(o.n === "brightness"){ r *= o.a; g *= o.a; b *= o.a; }
+      else if(o.n === "contrast"){ const k = 127.5 * (1 - o.a); r = r * o.a + k; g = g * o.a + k; b = b * o.a + k; }
+      r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
+    }
+    d[i] = r; d[i + 1] = g; d[i + 2] = b;
+  }
+  ctx.putImageData(im, 0, 0); return true;
+}
+/* 畫圖片並套用濾鏡：優先手動計算（各瀏覽器一致），讀不到像素時才退回 ctx.filter */
+function fxDraw(x, im, w, h, str){
+  if(!str){ x.drawImage(im, 0, 0, w, h); return; }
+  x.drawImage(im, 0, 0, w, h);
+  if(fxApply(x, w, h, str)) return;
+  x.clearRect(0, 0, w, h); x.filter = str; x.drawImage(im, 0, 0, w, h); x.filter = "none";
+}
+
 function artCanvas(m, v, sil){
   const im = artOf(m); if(!im) return null;
   const c = document.createElement("canvas"); c.width = c.height = ART_SZ; const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
-  if(!sil && artFilter(v)) x.filter = artFilter(v);
-  x.drawImage(im, 0, 0, ART_SZ, ART_SZ); x.filter = "none";
+  fxDraw(x, im, ART_SZ, ART_SZ, sil ? "" : artFilter(v));
   if(sil){ x.globalCompositeOperation = "source-in"; x.fillStyle = "#2a2433"; x.fillRect(0, 0, ART_SZ, ART_SZ); }
   return c;
 }
@@ -225,8 +270,7 @@ function composite(m, v, sil){
   const im = imgOf(m);
   if(im){
     x.imageSmoothingEnabled = false;
-    if(!sil && imgFilter(v)) x.filter = imgFilter(v);
-    x.drawImage(im, 0, 0, SZ, SZ); x.filter = "none";
+    fxDraw(x, im, SZ, SZ, sil ? "" : imgFilter(v));
     if(sil){ x.globalCompositeOperation = "source-in"; x.fillStyle = "#2a2433"; x.fillRect(0, 0, SZ, SZ); }
     SPR.set(key, c); return c;
   }
