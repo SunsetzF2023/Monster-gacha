@@ -86,12 +86,12 @@ const Cloud = {
     const d = await this.req("/auth/v1/token?grant_type=password", { method:"POST", auth:false, body:{ email:this.emailOf(username), password } });
     this.setSession(d, username); this.ready = false;
     try{ await this.reconcile(true); } finally { this.ready = true; }
-    await this.migrateFriends(); this.loadInbox().catch(() => {}); this.ping(); this.loadUnread().then(() => refreshLite());
+    await this.migrateFriends(); this.loadInbox().catch(() => {}); this.ping(); this.loadUnread().then(() => refreshLite()); this.loadMailUnread();
   },
   async signOut(){
     if(this.timer) await this.flush();
     try{ await this.req("/auth/v1/logout", { method:"POST" }); }catch(e){}
-    this.sess = null; this.saveSess(); this.friends = null; this.inbox = []; this.unread = {}; this.unreadRows = []; this.stars = null; this.meta = {}; this.saveMeta();
+    this.sess = null; this.saveSess(); this.friends = null; this.inbox = []; this.unread = {}; this.unreadRows = []; this.stars = null; this.mailUnread = 0; this.meta = {}; this.saveMeta();
   },
   async changePassword(p){ await this.req("/auth/v1/user", { method:"PUT", body:{ password:p } }); },
   async profile(){ const r = await this.req(`/rest/v1/mg_profiles?select=uid,username,name&id=eq.${this.user}`); return r && r[0]; },
@@ -225,6 +225,18 @@ const Cloud = {
   async codePending(){ return await this.rpc("mg_code_pending") || []; },
   async myCodes(){ return await this.rpc("mg_my_codes") || []; },
 
+  /* ---------- 信箱（開發團隊的信、禮物歷史） ---------- */
+  mailOk:true, mailUnread:0,
+  noMail(e){ if(/mg_mailbox|mg_mail_claim|mg_mail_unread|mg_gift_history|PGRST202|42883|42P01/i.test((e && e.message || "") + (e && e.code || ""))) this.mailOk = false; },
+  async mailbox(){ return await this.rpc("mg_mailbox", { p_limit:80 }) || []; },
+  async mailClaim(id){ return await this.rpc("mg_mail_claim", { p_id:id }) || { ok:false, error:"unknown" }; },
+  async giftHistory(){ return await this.rpc("mg_gift_history", { p_limit:80 }) || []; },
+  async loadMailUnread(){
+    if(!this.loggedIn || !this.mailOk) return 0;
+    try{ this.mailUnread = +(await this.rpc("mg_mail_unread")) || 0; }catch(e){ this.noMail(e); this.mailUnread = 0; }
+    refreshLite(); return this.mailUnread;
+  },
+
   setStatus(t){ this.status = t; const e = $("ac-status"); if(e) e.textContent = t; },
 
   /* 開啟遊戲時 */
@@ -237,6 +249,7 @@ const Cloud = {
     this.loadInbox().catch(() => {});
     if(typeof settlePending === "function") setTimeout(settlePending, 1500);
     if(typeof settleCodes === "function") setTimeout(settleCodes, 2500);
+    this.loadMailUnread();
     this.ping(); this.loadFriends().catch(() => {}); this.loadUnread().then(() => { refreshLite(); if(this.totalUnread) toast(`你有 ${this.totalUnread} 則新留言`); });
   },
 
@@ -259,6 +272,8 @@ const Cloud = {
     catch(e){ const ok = /JWT|401|not_logged/i.test(e.message); out.push(["勝場榜", ok, ok ? "需要登入才能檢查" : "請執行 supabase/board.sql（" + e.message + "）"]); }
     try{ await this.rpc("mg_my_codes"); out.push(["兌換碼", true, "已啟用"]); }
     catch(e){ const ok = /JWT|401|not_logged/i.test(e.message); out.push(["兌換碼", ok, ok ? "需要登入才能檢查" : "請執行 supabase/codes.sql（" + e.message + "）"]); }
+    try{ await this.rpc("mg_mail_unread"); out.push(["信箱", true, "已啟用"]); }
+    catch(e){ const ok = /JWT|401|not_logged/i.test(e.message); out.push(["信箱", ok, ok ? "需要登入才能檢查" : "請執行 supabase/mail.sql（" + e.message + "）"]); }
     return out;
   }
 };

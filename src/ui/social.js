@@ -246,38 +246,8 @@ function redeemOld(o){
   const c = unsnap(o.c); if(!c) return toast("禮物碼無效");
   redeemGift({ to:o.to, gid:o.g, m:c.m, v:c.v, sd:c.sd, from:o.f, name:o.fn });
 }
-function showGift(){
-  openSheet(sheetHd("禮物") + `${Cloud.loggedIn ? `<div class="hd" style="margin-top:4px"><h2 style="font-size:18px">禮物箱</h2></div><div id="gi-box"><p class="muted">載入中…</p></div>` : ""}
-    <div class="hd" style="margin-top:14px"><h2 style="font-size:18px">輸入禮物碼</h2></div>
-    <p class="muted">貼上好友給你的禮物碼或連結</p><textarea class="io" id="gi" placeholder="G.xxxxx" style="height:72px"></textarea><div class="acts" style="margin-top:0"><button class="obtn" type="button" id="gi-b">領取</button></div>`);
-  $("gi-b").addEventListener("click", () => { try{ const p = parseInput($("gi").value); closeSheet(); handleParsed(p); }catch(e){ toast("代碼無效，請確認是否完整"); } });
-  if(Cloud.loggedIn) Cloud.loadInbox().then(renderInbox).catch(e => { const b = $("gi-box"); if(b) b.innerHTML = `<p class="muted">${esc(e.message)}</p>`; });
-}
-function renderInbox(list){
-  const box = $("gi-box"); if(!box) return;
-  if(!list.length){ box.innerHTML = `<p class="muted" style="padding:8px 0">禮物箱是空的</p>`; return; }
-  box.innerHTML = `<div class="grid g3" id="gi-g"></div><div class="acts"><button class="pbtn gold" type="button" id="gi-all">全部領取（${list.length}）</button></div>`;
-  list.forEach(g => {
-    const c = Object.assign(cardFrom(g.card.m, g.card.v || "base", g.card.s), { u:0, f:0, t:0 }); if(!EI[c.m + "|" + c.v]) return;
-    const w = document.createElement("div"); w.appendChild(cardEl(c, { mini:1, click:false }));
-    w.insertAdjacentHTML("beforeend", `<div style="font-size:11px;text-align:center;margin-top:4px;color:var(--sub);font-weight:800">來自 ${esc(g.from_name || "好友")}</div>`);
-    $("gi-g").appendChild(w);
-  });
-  $("gi-all").addEventListener("click", async () => {
-    $("gi-all").disabled = true; let best = null, n = 0;
-    for(const g of list){
-      try{
-        const card = await Cloud.claim(g.id); if(!card || !EI[card.m + "|" + (card.v || "base")]) continue;
-        const c = Object.assign(cardFrom(card.m, card.v || "base", card.s), { u:++S.cid, f:0, t:Date.now(), from:String(g.from_name || "好友").slice(0, 16) });
-        S.cards.push(c); n++; if(!best || rIdx(ce(c).r) > rIdx(ce(best).r)) best = c;
-      }catch(e){}
-    }
-    Cloud.inbox = []; save(); closeSheet(); refresh();
-    if(!n){ toast("沒有可以領取的禮物"); return; }
-    SFX.reveal(ce(best).r); toast(`領取了 ${n} 份禮物！`);
-    if(rIdx(ce(best).r) >= 3) legend(best);
-  });
-}
+/* 信箱（原本的禮物箱）已移到 src/ui/mailbox.js：開發團隊的信、好友送卡、歷史、兌換紀錄 */
+
 /* ---------- 打開連結 / 貼上代碼後的處理 ---------- */
 function handleParsed(p){
   switch(p.type){
@@ -304,5 +274,4 @@ function handleHash(){
 }
 
 $("sd-friend").addEventListener("click", showFriends);
-$("s-gift").addEventListener("click", showGift);
 window.addEventListener("hashchange", handleHash);

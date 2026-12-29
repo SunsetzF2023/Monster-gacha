@@ -14,7 +14,7 @@ function refreshLite(){
   const own = ownedSpecies(), ownE = ownedEntries(), gr = GROUPS.filter(g => !S.claimedG.includes(g.id) && groupDone(g, own, ownE)).length;
   $("b-col").textContent = gr; $("b-col").classList.toggle("on", gr > 0);
   paintTo($("ava"), avatarEntry());
-  const gi = Cloud.inbox.length; $("b-gift").textContent = gi; $("b-gift").classList.toggle("on", gi > 0);
+  const gi = Cloud.inbox.length + (Cloud.mailUnread || 0); $("b-gift").textContent = gi > 99 ? "99+" : gi; $("b-gift").classList.toggle("on", gi > 0);
   $("b-prof").classList.toggle("on", Cloud.on && !Cloud.loggedIn);
   const un = Cloud.totalUnread; $("b-fr").textContent = un > 99 ? "99+" : un; $("b-fr").classList.toggle("on", un > 0);
 }
