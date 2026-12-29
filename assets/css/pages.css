@@ -232,3 +232,11 @@ select.sort{margin-left:auto;border:1.5px solid var(--line);background:var(--fie
 .claimrow span{flex:1;font-size:13px;font-weight:800;line-height:1.5}
 .claimrow .claimall{flex:none;padding:8px 14px;font-size:13px;letter-spacing:0}
 @media (prefers-reduced-motion:reduce){.grph .claimall{animation:none}}
+
+/* 碎片批量兌換（v34） */
+.exch.exq{align-items:flex-start}
+.exq-p{display:block;font-size:12px;font-weight:800;color:var(--gold);margin-top:2px}
+.exq-b{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:6px}
+.exq-b button{padding:5px 0;font-size:13px;font-weight:900;line-height:1.15;border-radius:10px}
+.exq-b button small{display:block;font-size:9.5px;font-weight:700;opacity:.85}
+.exq-b button:disabled{opacity:.4}

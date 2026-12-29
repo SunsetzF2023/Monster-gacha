@@ -2,7 +2,8 @@
    市場：等級禮包、免費基礎包、每 5 分鐘刷新的貨架、碎片兌換
    ========================================================= */
 const MK_INT = 60 * 1000, MK_CAP = 30, SHELF_INT = 5 * 60 * 1000;   // 貨架每 5 分鐘重新上架
-const EXCH = [["lucky",60],["variant",100],["gamble",150],["super",150],["gold",400],["legend",1500]];
+const EXCH = [["lucky",800],["variant",1200],["gamble",1500],["super",2000],["gold",6000],["legend",25000]];   // v34 漲價：熔煉 1 個基礎包約得 12~18 碎片
+const EXCH_QTY = [1, 10, 50, 100];
 const SHELF_POOL = () => ["basic","basic","basic", ...THEMES, ...THEMES, "critter","critter","slime","mini","africa"];
 const SHELF_RARE = ["lucky","variant","super"];   // 每次貨架有 15% 機率出現 1 格稀有包（黃金包、傳說包不會上架）
 
@@ -96,9 +97,15 @@ function renderMkt(){
   if(ex.dataset.d !== String(S.dust)){
     ex.dataset.d = S.dust; ex.innerHTML = "";
     EXCH.forEach(([k, cost]) => {
-      const d = document.createElement("div"); d.className = "panel exch"; d.appendChild(packEl(k, 44));
-      d.insertAdjacentHTML("beforeend", `<div class="grow"><b>${PACKS[k].n}</b><p>${PACKS[k].d}</p></div><button class="pbtn gold" type="button" ${S.dust < cost ? "disabled" : ""}>${cost} 碎片</button>`);
-      d.querySelector("button").addEventListener("click", () => { if(S.dust < cost) return; S.dust -= cost; S.packs[k] = (S.packs[k] || 0) + 1; save(); SFX.coin(); toast(`兌換 ${PACKS[k].n} ×1`); refresh(); });
+      const d = document.createElement("div"); d.className = "panel exch exq"; d.appendChild(packEl(k, 44));
+      d.insertAdjacentHTML("beforeend", `<div class="grow"><b>${PACKS[k].n}</b><p>${PACKS[k].d}</p><small class="exq-p">每個 ${fmt(cost)} 碎片</small>
+        <div class="exq-b">${EXCH_QTY.map(n => `<button class="${n === 1 ? "pbtn gold" : "obtn"}" type="button" data-n="${n}" ${S.dust < cost * n ? "disabled" : ""}>×${n}<small>${fmt(cost * n)}</small></button>`).join("")}</div></div>`);
+      d.querySelectorAll("button[data-n]").forEach(bt => bt.addEventListener("click", () => {
+        const n = +bt.dataset.n, total = cost * n; if(S.dust < total) return;
+        if(n >= 10 && !confirm(`用 ${fmt(total)} 碎片兌換 ${PACKS[k].n} ×${n}？`)) return;
+        if(S.dust < total) return;
+        S.dust -= total; S.packs[k] = (S.packs[k] || 0) + n; save(); SFX.coin(); toast(`兌換 ${PACKS[k].n} ×${n}`); refresh();
+      }));
       ex.appendChild(d);
     });
   }

@@ -96,11 +96,11 @@ function arNames(){
 /* ---------- 人機召喚師：積分、陣容（由時間算出來，每個人看到的都一樣） ---------- */
 function arBase(i){
   const h = hnum("arena:" + i), f = i / (AR_NPC - 1);
-  return { i, id:"npc:" + i, f, base:Math.max(3, Math.round(3000 * Math.pow(1 - f, 1.7))) + (h % 7), period:6 + (h % 67), phase:(h >>> 8) % 72,
+  return { i, id:"npc:" + i, f, base:Math.max(3, Math.round(1200 / Math.pow(1 + i / 8, .6) - 60)) + (h % 7), period:6 + (h % 67), phase:(h >>> 8) % 72,
     lv:Math.max(1, Math.round(10 + 2400 * Math.pow(1 - f, 2.4))) };
 }
 const arEpoch = (b, t) => Math.floor((t / 36e5 + b.phase) / b.period);                 // 每位人機各自的「重新組隊」週期（6~72 小時）
-function arPoints(b, t){ const r = rng(hnum(b.id + ":p:" + arEpoch(b, t))); return Math.max(1, Math.round(b.base + (r() * 2 - 1) * (.03 * b.base + 6))); }
+function arPoints(b, t){ const r = rng(hnum(b.id + ":p:" + arEpoch(b, t))); return Math.max(1, Math.round(b.base + (r() * 2 - 1) * (.02 * b.base + 3))); }
 /* 依「圖鑑格」的稀有度直接挑（形態本身就有稀有度），不經過開包流程 */
 function arPool(rar){ if(!ARX.pools[rar]) ARX.pools[rar] = ENTRIES.filter(e => e.r === rar); return ARX.pools[rar].length ? ARX.pools[rar] : ENTRIES; }
 function arTeam(n){
@@ -145,7 +145,7 @@ const arMyPow = () => arTeamPow(arMine());
 const arNoSql = e => /mg_arena|PGRST202|42883|42P01|42703/i.test(((e && e.message) || "") + ((e && e.code) || ""));
 
 /* ---------- 計分（和 supabase/arena.sql 完全同一套規則；登入時以伺服器為準） ---------- */
-function arMult(ratio){ return ratio < .6 ? 0 : ratio < .8 ? .5 : ratio >= 1.2 ? 1.3 : 1; }
+function arMult(ratio){ return ratio >= 1.2 ? 1.3 : 1; }   // v34：對手比你弱不再減分；比你強 20% 以上多給 30%
 function arDelta(win, hp, ehp, ratio, rnd){
   if(win){ const base = hp >= AR_FULL ? 50 : hp >= .75 ? 30 : hp >= .5 ? 20 : 15; return Math.round(base * arMult(ratio)); }
   const perf = 1 - Math.min(1, Math.max(0, ehp)), base = 30 - Math.round(20 * perf) + Math.floor(rnd * 7) - 3;
@@ -154,7 +154,7 @@ function arDelta(win, hp, ehp, ratio, rnd){
 function arGainText(myPow, oppPow){
   const ratio = oppPow / Math.max(1, myPow), m = arMult(ratio);
   const lose = ratio >= 1.2 ? "10~21" : ratio < .8 ? "13~30" : "10~30";
-  const hint = ratio >= 1.2 ? "（對手比你強，多給 30%）" : ratio < .8 ? "（對手比你弱，只給一半）" : "";
+  const hint = ratio >= 1.2 ? "（對手比你強，多給 30%）" : "";
   return `勝 <b class="up">+${Math.round(15 * m)}~${Math.round(50 * m)}</b> · 敗 <b class="dn">-${lose}</b>${hint}`;
 }
 
@@ -317,7 +317,7 @@ function arRules(){
     <p><b>起點</b>：新召喚師 0 分，排在第 1000 名左右。積分最低是 0。</p>
     <p><b>勝利加分</b>（看我方剩餘血量）：滿血 +50、75% 以上 +30、50%~75% +20、50% 以下 +15。</p>
     <p><b>落敗扣分</b>：依表現扣 10~30 分，把對手打得越殘，扣得越少。</p>
-    <p><b>對手強弱</b>：對手戰力比你高 20% 以上，勝利 ×1.3、落敗扣得少；只有你的 60%~80%，勝利只給一半、落敗多扣；不到 60% 的對手不會出現，也不給分。</p>
+    <p><b>對手強弱</b>：對手戰力比你高 20% 以上，勝利 ×1.3、落敗扣得少；戰力不到你 60% 的對手不會出現在挑戰名單（避免刷分）。</p>
     <p><b>防刷分</b>：最近 5 場打過的對手不會再出現；兩場至少隔 3 秒；每天最多計 ${AR_DAY} 場（之後照樣可以打，只是不計分）。</p>
     <p><b>榮耀殿堂</b>：「積分天梯」和「最強戰力」各自的前 ${AR_TOP} 名只能觀摩，不能直接挑戰，並有專屬稱號（自帶，不會被裝配的稱號取代）。第 31 名以後顯示預設的排名稱號；裝配了成就稱號，就改顯示你裝配的那一個。</p>
     <div class="ar-tlist">${AR_TITLES.map(t => `<div><span class="ar-tt ${t[3]}">${t[2]}</span><small>${t[0] === t[1] ? `第 ${t[0]} 名` : t[1] > 99999 ? `第 ${t[0]} 名以後` : `第 ${t[0]}~${t[1]} 名`}</small></div>`).join("")}</div>

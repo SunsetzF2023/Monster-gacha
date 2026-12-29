@@ -9,7 +9,7 @@
    ・需要 supabase/events.sql；沒登入或還沒執行時，試煉、混沌、爭鋒照樣能玩（只記在這台裝置），戰團需要登入
    ・不修改原檔：用包裝的方式接上 btView、btReward、teamCards、openPacks、cardEl
    ========================================================= */
-const EV_TRIAL_DAYS = 3, EV_WEEK_DAYS = 7, EV_TRIAL_COST = 3, EV_CHAOS_COST = 10, EV_CHAOS_DAY = 5, EV_GWAR_DAY = 5;
+const EV_TRIAL_DAYS = 3, EV_WEEK_DAYS = 7, EV_CHAOS_DAY = 5, EV_GWAR_DAY = 5;   // v34：所有活動都不消耗卡包
 const EV_RACE_MS = [[300, { lucky:1 }], [600, { gold:1 }], [1000, { gold:2 }], [1500, { legend:1 }], [2000, { legend:1, gold:2 }]];
 const EV_ROLE = { leader:"戰團長", elite:"戰團尖兵", member:"戰團士卒" };
 const EV_BADGES = [["g1","#e0533c","⚔"],["g2","#4a87e6","🛡"],["g3","#2f9a5e","🌿"],["g4","#9a5ce6","🔮"],["g5","#e0a630","👑"],["g6","#ff6b9d","🌸"],["g7","#3ec6d6","❄"],["g8","#f07a2a","🔥"],["g9","#5a5a7a","🌙"],["g10","#8a4ae0","⚡"],["g11","#c0392b","🐉"],["g12","#16a085","🌀"]];
@@ -28,18 +28,6 @@ function evNames(){ try{ return arNames(); }catch(e){ return Array.from({ length
 function evAva(i){ const e = ENTRIES[hnum("ev-ava:" + i) % ENTRIES.length]; return e.key; }
 function evSet(id, html){ const el = $(id); if(el) el.innerHTML = html; }
 
-/* 卡包＝體力：優先扣基礎包，不夠再扣數量最多的卡包（特殊卡包：轉世、前世、傳說不扣） */
-const EV_NOPAY = new Set(["rebirth", "past", "legend"]);
-function evCanPay(n){ return Object.keys(S.packs).reduce((a, k) => a + (PACKS[k] && !EV_NOPAY.has(k) ? S.packs[k] : 0), 0) >= n; }
-function evPay(n){
-  if(!evCanPay(n)) return null; const used = {};
-  const take = (k, q) => { const t = Math.min(q, S.packs[k] || 0); if(t){ S.packs[k] -= t; used[k] = (used[k] || 0) + t; } return t; };
-  n -= take("basic", n);
-  while(n > 0){ const k = Object.keys(S.packs).filter(x => PACKS[x] && !EV_NOPAY.has(x) && S.packs[x] > 0).sort((a, b) => S.packs[b] - S.packs[a])[0]; if(!k) break; n -= take(k, n); }
-  save(); return used;
-}
-const evPackLeft = () => Object.keys(S.packs).reduce((a, k) => a + (PACKS[k] && !EV_NOPAY.has(k) ? S.packs[k] : 0), 0);
-
 /* =========================================================
    污染（X）：多元宇宙崩毀產生的混沌生靈。不在稀有度表裡，玩家抽不到
    ========================================================= */
@@ -47,11 +35,33 @@ const X_NAME = "污染", X_EN = "eXtinction";
 function xCard(e, seed){ return Object.assign(cardFrom(e.m.id, e.v.id, seed >>> 0), { u:0, f:0, t:0, x:1 }); }
 
 /* =========================================================
-   1. 限時試煉大賽
+   人機名冊：天梯那 999 位人機，就是所有活動共用的「召喚師」
+   ・每位有固定的 id（npc:編號）、不重複的名字、頭像、陣容、稱號、所屬戰團
+   ・天梯有名有姓的強者會在試煉、混沌、爭鋒、戰團戰、大廳頻繁露臉
+   ・ctrl 欄位以後改成 "ai"，就能交給 AI 操作（目前由系統控制）
+   ========================================================= */
+const NPC_CTRL = "system";
+function npcList(){ if(!ARX.t) ARX.t = Date.now(); return arNpcList(ARX.t); }
+function npcGuild(i){ return i < 420 ? EV_NPC_GUILD[hnum("npc-guild:" + i) % EV_NPC_GUILD.length] : ""; }
+function npcInfo(n){ const t = arTeam(n); return { npc:true, ctrl:NPC_CTRL, id:n.id, i:n.b.i, name:n.name, avatar:t.avatar, power:t.power, cards:t.cards, lv:n.b.lv, guild:npcGuild(n.b.i), title:typeof npcTitle === "function" ? npcTitle(n.b.i) : "" }; }
+/* 每期／每週從名冊挑出「不重複」的人機；topShare 比例一定從天梯前 60 名挑 */
+function npcPick(seed, count, topShare, force){
+  const L = npcList(), r = rng(hnum("npc-pick:" + seed)), used = new Set(), out = [];
+  for(let i = 0; i < Math.min(force || 0, count); i++){ used.add(i); out.push(L[i]); }       // 天梯最強的幾位一定出場
+  const take = (lo, hi) => { for(let t = 0; t < 60; t++){ const i = lo + Math.floor(r() * (hi - lo)); if(!used.has(i)){ used.add(i); out.push(L[i]); return; } } };
+  const top = Math.round(count * (topShare ?? .4));
+  while(out.length < top) take(0, 60);
+  while(out.length < count) take(0, Math.min(L.length, 600));
+  return out;
+}
+
+/* =========================================================
+   1. 限時試煉大賽（v34）：沒有體力，和真人玩家、人機召喚師對戰，比本期戰勝幾位對手
    ========================================================= */
 function evGameList(){ if(EV.games) return EV.games; const n = {}; M.forEach(m => { n[m.g] = (n[m.g] || 0) + 1; }); return EV.games = Object.keys(n).filter(g => n[g] >= 18).sort(); }
 const EV_TRAITS = ["貪吃", "膽小", "群居", "嗜睡", "好奇", "黏人", "噴火", "飛行", "夜行", "劇毒", "鑽地", "吸血"];
 const EV_FORMS = [["shadow", "暗影"], ["mini", "迷你"], ["giant", "巨型"], ["crystal", "水晶"], ["gold", "黃金"], ["fire", "烈焰"], ["frost", "冰霜"], ["ancient", "遠古"]];
+const EV_TRIAL_WIN = { basic:2 }, EV_TRIAL_DUST = 30;
 /* 規則：s = 靜態條件（看圖鑑格就知道），c = 卡片條件（要看這張卡的個別資料） */
 function evRule(k){
   const r = rng(hnum("trial-rule:" + k)), pick = a => a[Math.floor(r() * a.length)], type = Math.floor(r() * 8);
@@ -68,7 +78,11 @@ function evOk(rule, c){ try{ const e = ce(c); if(rule.s && !rule.s(e)) return fa
 function evEligible(rule){ return S.cards.filter(c => evOk(rule, c)).sort((a, b) => info(b).pw - info(a).pw); }
 function evTrial(){
   const k = evSeason(EV_TRIAL_DAYS), E = evS();
-  if(!E.trial || E.trial.season !== k){ const old = E.trial; E.trial = { season:k, best:0, team:[] }; if(old && old.best) (E.trialHist = E.trialHist || {})[old.season] = old.best; save(); }
+  if(!E.trial || E.trial.season !== k || E.trial.v !== 2){
+    const old = E.trial;
+    if(old && old.v === 2 && old.wins) (E.trialHist = E.trialHist || {})[old.season] = old.wins;
+    E.trial = { v:2, season:k, wins:0, beaten:[], team:old && old.season === k ? (old.team || []) : [] }; save();
+  }
   return { k, rule:evRule(k), st:E.trial };
 }
 function evTrialTeam(T){
@@ -77,67 +91,112 @@ function evTrialTeam(T){
   if(team.length < 3) for(const c of ok){ if(team.length >= 3) break; if(!team.includes(c.u)) team.push(c.u); }
   return team.map(u => S.cards.find(c => c.u === u)).filter(Boolean);
 }
-/* 第 n 層的敵人：同樣遵守本期規則，越高層越強 */
-function evTrialFoe(T, n){
-  const r = rng(hnum("trial-foe:" + T.k + ":" + n)), maxR = Math.min(7, 1 + Math.floor(n / 4));
-  let pool = ENTRIES.filter(e => (!T.rule.s || T.rule.s(e)) && rIdx(e.r) <= maxR);
-  if(!pool.length) pool = ENTRIES.filter(e => !T.rule.s || T.rule.s(e));
-  if(!pool.length) pool = ENTRIES;
-  pool.sort((a, b) => rIdx(b.r) - rIdx(a.r)); pool = pool.slice(0, Math.max(12, Math.ceil(pool.length * .5)));
-  const cards = [];
-  for(let i = 0; i < 3; i++){
+/* 本期合規的圖鑑格（依稀有度分好），每期算一次 */
+function evLegal(T){
+  if(EV.legal && EV.legal.k === T.k) return EV.legal.by;
+  const by = {}; ORDER.forEach(r => { by[r] = []; });
+  ENTRIES.forEach(e => { if(!T.rule.s || T.rule.s(e)) by[e.r].push(e); });
+  EV.legal = { k:T.k, by }; return by;
+}
+/* 人機的試煉隊伍：遵守本期規則，稀有度依他在天梯的排名 */
+function evNpcTrialTeam(T, n){
+  const key = "tt:" + T.k + ":" + n.id; if(EV.cache[key]) return EV.cache[key];
+  const i = n.b.i, band = AR_BANDS.find(x => i < x[0])[1], by = evLegal(T), r = rng(hnum(key)), cards = [], used = new Set();
+  const tot = Object.values(band).reduce((a, v) => a + v, 0);
+  for(let k = 0; k < 3; k++){
+    let x = r() * tot, rar = Object.keys(band)[0];
+    for(const q in band){ if((x -= band[q]) < 0){ rar = q; break; } }
     let c = null;
-    for(let t = 0; t < 40; t++){ const e = pool[Math.floor(r() * pool.length)], x = Object.assign(cardFrom(e.m.id, e.v.id, hnum("tf:" + T.k + ":" + n + ":" + i + ":" + t)), { u:0, f:0, t:0 }); if(!c) c = x; if(evOk(T.rule, x)){ c = x; break; } }
-    cards.push(c);
+    for(let ri = rIdx(rar); ri >= 0 && !c; ri--){
+      const pool = by[ORDER[ri]]; if(!pool.length) continue;
+      for(let t = 0; t < 25; t++){
+        const e = pool[Math.floor(r() * pool.length)]; if(used.has(e.m.id) && pool.length > 3) continue;
+        const cc = Object.assign(cardFrom(e.m.id, e.v.id, hnum(key + ":" + k + ":" + t)), { u:0, f:0, t:0 });
+        if(evOk(T.rule, cc)){ c = cc; used.add(e.m.id); break; }
+      }
+    }
+    if(c) cards.push(c);
   }
-  return { cards, scale:.72 + n * .045, name:`試煉第 ${n} 層` };
+  return EV.cache[key] = { cards, power:teamPower(cards) };
 }
-const evTrialReward = n => n % 10 === 0 ? { gold:1, basic:2 } : n % 5 === 0 ? { lucky:1, basic:1 } : { basic:1 };
-/* 人機選手：最佳層數隨賽季時間成長 */
-function evTrialNpcs(k){
-  const names = evNames(), prog = Math.min(1, Math.max(.05, (evNow() - k * 864e5 * EV_TRIAL_DAYS) / (864e5 * EV_TRIAL_DAYS)));
-  return Array.from({ length:40 }, (_, i) => { const h = hnum("tn:" + k + ":" + i), top = 6 + (h % 55) * (i < 5 ? 1.3 : 1);
-    return { npc:true, id:"npc:" + i, name:names[(h >>> 4) % names.length], stage:Math.max(1, Math.floor(top * Math.sqrt(prog))), avatar:evAva(h) }; });
+/* 挑戰名單：4 位戰力相近 + 2 位天梯前 60 名的強者 + 真人玩家；打贏過的不會再出現；每打完一場換一批 */
+function evTrialCands(T, myPow, real){
+  const beaten = new Set(T.st.beaten.map(String)), r = rng(hnum("tc:" + T.k + ":" + (EV.tseed || 0) + ":" + T.st.wins + ":" + S.uid)), out = [];
+  const L = npcList().slice(0, 900).filter(n => !beaten.has(n.id));
+  const near = L.map(n => ({ n, d:Math.abs(arTeam(n).power * .8 - myPow) })).sort((a, b) => a.d - b.d).slice(0, 24).map(x => x.n);
+  const pickFrom = (list, k) => { list = list.filter(n => !out.some(o => o.id === n.id)); while(k-- > 0 && list.length) out.push(list.splice(Math.floor(r() * list.length), 1)[0]); };
+  pickFrom(near, 4); pickFrom(L.filter(n => n.b.i < 60), 2);
+  const rows = out.map(n => { const t = evNpcTrialTeam(T, n), I = npcInfo(n); return { ...I, cards:t.cards, power:t.power }; }).filter(x => x.cards.length);
+  (real || []).filter(x => !x.me && x.team && !beaten.has(String(x.id))).slice(0, 3).forEach(x => {
+    const cards = (x.team || []).map(unsnap).filter(Boolean).slice(0, 3); if(!cards.length) return;
+    rows.push({ id:String(x.id), name:x.name || "召喚師", avatar:x.avatar, cards, power:teamPower(cards), title:snapTitleSafe(x.team), real:true });
+  });
+  return rows.sort((a, b) => a.power - b.power);
 }
-async function evTrialBoard(k){
-  const rows = evTrialNpcs(k); let real = [];
+const snapTitleSafe = list => { try{ return typeof snapTitle === "function" ? snapTitle(list) : ""; }catch(e){ return ""; } };
+/* 排行榜：人機的戰勝數隨賽季時間成長；只顯示前 10 名，加上自己的名次 */
+function evTrialNpcRows(k, prog){
+  return npcPick("trialb:" + k, 30, .6, 8).map(n => { const i = n.b.i, h = hnum("tw:" + k + ":" + n.id), maxW = Math.round(4 + Math.max(0, 120 - i) * .22 + h % 9);
+    return { npc:true, id:n.id, name:n.name, wins:Math.floor(maxW * Math.pow(prog, .75)), title:typeof npcTitle === "function" ? npcTitle(i) : "" }; });
+}
+async function evTrialRows(k){
+  const prog = Math.min(1, Math.max(.03, (evNow() - k * 864e5 * EV_TRIAL_DAYS) / (864e5 * EV_TRIAL_DAYS)));
+  const rows = evTrialNpcRows(k, prog); let real = [];
   try{ real = (await evRpc("mg_trial_board", { p_season:k })) || []; }catch(e){}
-  real.forEach(x => rows.push({ id:x.id, name:x.name, stage:x.stage, avatar:x.avatar, me:x.me }));
-  const E = evS(), mine = k === evSeason(EV_TRIAL_DAYS) ? E.trial.best : (E.trialHist || {})[k] || 0;
-  if(!rows.some(x => x.me) && mine) rows.push({ me:true, id:"me", name:S.name, stage:mine, avatar:(avatarEntry() || ENTRIES[0]).key });
-  rows.sort((a, b) => b.stage - a.stage || (a.me ? -1 : 0) || (b.me ? 1 : 0));
-  rows.forEach((x, i) => { x.rank = i + 1; });
-  return rows;
+  real.forEach(x => rows.push({ id:x.id, name:x.name, wins:+x.wins || 0, team:x.team, avatar:x.avatar, me:x.me }));
+  const E = evS(), mine = k === evSeason(EV_TRIAL_DAYS) ? evTrial().st.wins : (E.trialHist || {})[k] || 0;
+  const me = rows.find(x => x.me); if(me) me.wins = Math.max(me.wins, mine); else rows.push({ me:true, id:"me", name:S.name, wins:mine });
+  rows.sort((a, b) => b.wins - a.wins || (a.me ? 1 : 0) - (b.me ? 1 : 0)); rows.forEach((x, i) => { x.rank = i + 1; });
+  return { rows, real };
 }
-/* 上一期結束：依名次給獎勵與稱號進度 */
+/* 上一期結束：依名次發獎（只發一次） */
 async function evTrialSettle(){
-  const E = evS(), k = evSeason(EV_TRIAL_DAYS) - 1, best = (E.trialHist || {})[k]; E.trialPaid = E.trialPaid || {};
-  if(!best || E.trialPaid[k]) return;
-  const rows = await evTrialBoard(k), me = rows.find(x => x.me); if(!me) return;
-  const pct = me.rank / rows.length, rw = me.rank <= 3 ? { legend:1, gold:3 } : pct <= .1 ? { gold:3, lucky:2 } : pct <= .5 ? { gold:1, lucky:1 } : { lucky:1 };
-  E.trialPaid[k] = 1; addPacksTo(rw); if(me.rank <= 3) E.stat.trialTop3 = (E.stat.trialTop3 || 0) + 1; if(pct <= .1) E.stat.trialTop10 = (E.stat.trialTop10 || 0) + 1; save(); refresh();
-  openSheet(sheetHd("上一期試煉結算") + `<p style="text-align:center;font-size:15px">你在上一期打到第 <b>${best}</b> 層，排名第 <b>${me.rank}</b> 名（共 ${rows.length} 人）</p><div class="rwds" id="ev-rw"></div><div class="acts"><button class="pbtn gold" type="button" data-x>收下</button></div>`);
+  const E = evS(), k = evSeason(EV_TRIAL_DAYS) - 1, wins = (E.trialHist || {})[k]; E.trialPaid = E.trialPaid || {};
+  if(!wins || E.trialPaid[k]) return;
+  const { rows } = await evTrialRows(k), me = rows.find(x => x.me); if(!me) return;
+  const rw = me.rank <= 3 ? { legend:1, gold:3 } : me.rank <= 10 ? { gold:3, lucky:2 } : { lucky:1, basic:5 };
+  E.trialPaid[k] = 1; addPacksTo(rw); if(me.rank <= 3) E.stat.trialTop3 = (E.stat.trialTop3 || 0) + 1; if(me.rank <= 10) E.stat.trialTop10 = (E.stat.trialTop10 || 0) + 1; save(); refresh();
+  openSheet(sheetHd("上一期試煉結算") + `<p style="text-align:center;font-size:15px">你在上一期戰勝了 <b>${wins}</b> 位對手，排名第 <b>${me.rank}</b> 名</p><div class="rwds" id="ev-rw"></div><div class="acts"><button class="pbtn gold" type="button" data-x>收下</button></div>`);
   rewardRow($("ev-rw"), rw, 60);
 }
-function evTrialView(b){
-  const T = evTrial(), team = evTrialTeam(T), elig = evEligible(T.rule).length, next = T.st.best + 1, foe = evTrialFoe(T, next);
-  b.innerHTML = `<div class="panel ev-hero trial"><div class="ev-kick">限時試煉 · 第 ${T.k % 1000} 期 · 剩 ${evLeft(EV_TRIAL_DAYS)}</div><h3>${esc(T.rule.n)}</h3><p>${esc(T.rule.d)}</p>
-      <div class="ev-chips"><span>我的最高：第 <b>${T.st.best}</b> 層</span><span>可用的卡：<b>${elig}</b> 張</span><span>體力：卡包 <b>${evPackLeft()}</b></span></div></div>
-    <div class="panel"><div class="goal">試煉隊伍<span>戰力 ${teamPower(team)}</span></div><div id="ev-tt"></div>
-      <div class="acts"><button class="obtn" type="button" id="ev-tpick">換隊伍</button><button class="obtn" type="button" id="ev-tboard">排行榜</button></div></div>
-    <div class="panel"><div class="goal">第 ${next} 層<span>敵方戰力約 ${Math.round(teamPower(foe.cards) * foe.scale)}</span></div><div id="ev-tf"></div>
-      <p class="muted">首次通關獎勵：${rwText(evTrialReward(next))} · 每次挑戰消耗 ${EV_TRIAL_COST} 個卡包</p>
-      <div class="acts"><button class="pbtn gold" type="button" id="ev-tgo">挑戰第 ${next} 層</button></div></div>
-    <p class="muted" style="text-align:center">每期 ${EV_TRIAL_DAYS} 天，結束後依排名發獎勵：前 3 名「試煉霸主」、前 10%「試煉精英」稱號進度</p>`;
+/* 把我的試煉隊伍交給伺服器，讓其他玩家也能挑戰我（每次換隊伍、打開試煉時） */
+function evTrialPush(team){
+  if(!Cloud.loggedIn || !EV.ok || !team.length) return;
+  const snap = team.map(c => ({ m:c.m, v:c.v || "base", s:c.sd, n:c.no })), key = JSON.stringify(snap);
+  if(EV.pushed === key) return; EV.pushed = key;
+  evRpc("mg_trial_team", { p_team:snap, p_power:teamPower(team) }).catch(() => {});
+}
+function evTrialRow(x, rank, extra){
+  const nm = `<b>${esc(x.name)}</b>${x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : ""}`;
+  return `<div class="ev-row${x.me ? " me" : ""}"><span class="ev-rk">${rank}</span><b class="ev-nm">${nm}</b><span class="ev-v">${extra}</span></div>`;
+}
+async function evTrialView(b){
+  const T = evTrial(), team = evTrialTeam(T), elig = evEligible(T.rule).length, myPow = teamPower(team), run = BT.run;
+  b.innerHTML = `<div class="panel ev-hero trial"><div class="ev-kick">限時試煉 · 第 ${T.k % 1000} 期 · 剩 ${evLeft(EV_TRIAL_DAYS)}</div><h3>${esc(T.rule.n)}</h3><p>${esc(T.rule.d)}。和其他召喚師用同一條規則對戰，本期戰勝越多位，排名越前面！</p>
+      <div class="ev-chips"><span>本期戰勝：<b>${T.st.wins}</b> 位</span><span>可用的卡：<b>${elig}</b> 張</span><span>不消耗卡包</span></div></div>
+    <div class="panel"><div class="goal">試煉隊伍<span>戰力 ${myPow}</span></div><div id="ev-tt"></div>
+      <div class="acts"><button class="obtn" type="button" id="ev-tpick">換隊伍</button><button class="obtn" type="button" id="ev-tboard">完整排行</button></div></div>
+    <div class="ev-h"><b>本期戰勝最多 · 前 10 名</b></div><div id="ev-top"><p class="muted">讀取中…</p></div>
+    <div class="ev-h"><b>挑戰對手</b><button class="obtn" type="button" id="ev-tre">換一批</button></div><div id="ev-tc"><p class="muted">尋找對手…</p></div>
+    <p class="muted" style="text-align:center;margin-top:8px">每戰勝一位：+${EV_TRIAL_DUST} 碎片、${rwText(EV_TRIAL_WIN)}；同一位對手每期只算一次。<br>期末前 3 名「試煉霸主」、前 10 名「試煉精英」。</p>`;
   $("ev-tt").appendChild(team.length ? btCardRow(team) : Object.assign(document.createElement("p"), { className:"muted", textContent:"你沒有符合本期規則的卡。多開幾包，下一期會換新規則！" }));
-  $("ev-tf").appendChild(btCardRow(foe.cards));
   $("ev-tpick").addEventListener("click", () => evPickTeam(T));
-  $("ev-tboard").addEventListener("click", () => evBoardSheet("試煉排行榜 · " + T.rule.n, evTrialBoard(T.k), x => `第 ${x.stage} 層`));
-  $("ev-tgo").addEventListener("click", () => {
-    if(team.length < 1){ toast("你沒有符合本期規則的卡"); return; }
-    if(!evCanPay(EV_TRIAL_COST)){ toast(`卡包不夠（需要 ${EV_TRIAL_COST} 個），去開包或市場領取吧`); return; }
-    btView("pre", { kind:"trial", name:foe.name, cards:foe.cards, scale:foe.scale, label:"試煉", from:"trial", stage:next, season:T.k, team:team.map(c => c.u) });
-  });
+  $("ev-tre").addEventListener("click", () => { EV.tseed = (EV.tseed || 0) + 1; SFX.tap(); btView("trial"); });
+  evTrialPush(team);
+  const { rows, real } = await evTrialRows(T.k); if(BT.view !== "trial" || BT.run !== run) return;
+  const me = rows.find(x => x.me);
+  $("ev-top").innerHTML = rows.slice(0, 10).map(x => evTrialRow(x, x.rank, `${x.wins} 勝`)).join("") + (me && me.rank > 10 ? evTrialRow(me, me.rank, `${me.wins} 勝`) : "");
+  $("ev-tboard").addEventListener("click", () => evBoardSheet("試煉排行 · " + T.rule.n, Promise.resolve(rows), x => `${x.wins} 勝`));
+  const box = $("ev-tc"), cands = team.length ? evTrialCands(T, myPow, real) : [];
+  if(!team.length){ box.innerHTML = `<div class="empty" style="padding:16px 0">先湊齊符合規則的卡，才能挑戰</div>`; }
+  else if(!cands.length){ box.innerHTML = `<div class="empty" style="padding:16px 0">本期的對手你都打贏了，太強了！</div>`; }
+  else { box.innerHTML = ""; cands.forEach(x => {
+    const d = document.createElement("div"); d.className = "panel ev-opp";
+    d.innerHTML = `<div class="grow"><div class="ev-onm"><b>${esc(x.name)}</b>${x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : ""}</div>
+      <small>試煉戰力 ${fmt(x.power)}${x.guild ? " · " + esc(x.guild) : ""}${x.i !== undefined && x.i < 60 ? ` · <span class="ev-strong">天梯強者</span>` : ""}</small><div class="ev-oc"></div></div><button class="pbtn gold" type="button">挑戰</button>`;
+    d.querySelector(".ev-oc").appendChild(btCardRow(x.cards, { owner:`${x.name} 的試煉隊伍` }));
+    d.querySelector(":scope > button").addEventListener("click", () => btView("pre", { kind:"trial", name:x.name, cards:x.cards, scale:1, label:"試煉", from:"trial", opp:String(x.id), title:x.title || "", team:team.map(c => c.u) }));
+    box.appendChild(d); }); }
   evTrialSettle();
 }
 function evPickTeam(T){
@@ -165,16 +224,15 @@ async function evChaosView(b){
   b.innerHTML = `<div class="panel ev-hero chaos"><div class="ev-kick">混沌入侵 · 本週剩 ${evLeft(EV_WEEK_DAYS)}</div><h3>${esc(boss.name)}</h3>
       <p>召喚師召喚了太多異次元生靈，多元宇宙互相碰撞崩毀，裂縫中湧出被<b class="xr-word">污染（X）</b>的混沌生靈。所有召喚師與戰團一起討伐它！</p>
       <div class="ev-hp"><i id="ev-chp" style="width:100%"></i><span id="ev-chpt">讀取中…</span></div>
-      <div class="ev-chips"><span>我本週傷害：<b id="ev-cmy">${evBig(C.dmg)}</b></span><span>今天剩餘：<b>${EV_CHAOS_DAY - C.dayHits}</b> / ${EV_CHAOS_DAY} 次</span><span>體力：卡包 <b>${evPackLeft()}</b></span></div></div>
+      <div class="ev-chips"><span>我本週傷害：<b id="ev-cmy">${evBig(C.dmg)}</b></span><span>今天剩餘：<b>${EV_CHAOS_DAY - C.dayHits}</b> / ${EV_CHAOS_DAY} 次（免費）</span></div></div>
     <div class="panel"><div class="goal">混沌生靈<span class="xr-pill">X 污染</span></div><div id="ev-cb"></div>
-      <p class="muted">每次討伐消耗 ${EV_CHAOS_COST} 個卡包；不論勝負，依造成的傷害給碎片和卡包。污染（X）是被多元宇宙侵蝕的生靈，玩家無法收服。</p>
+      <p class="muted">每天 ${EV_CHAOS_DAY} 次免費討伐；不論勝負，依造成的傷害給碎片和卡包。點卡片可以查看混沌生靈的資料。污染（X）是被多元宇宙侵蝕的生靈，玩家無法收服。</p>
       <div class="acts"><button class="obtn" type="button" id="ev-cbd">傷害排行</button><button class="pbtn gold xr-btn" type="button" id="ev-cgo">討伐</button></div></div>`;
-  $("ev-cb").appendChild(btCardRow(boss.cards, { click:false }));
+  $("ev-cb").appendChild(btCardRow(boss.cards, { owner:"混沌生靈 · 污染（X）" }));
   $("ev-cbd").addEventListener("click", () => evChaosBoardSheet(wk));
   $("ev-cgo").addEventListener("click", () => {
     if(!btEnsureTeam().length){ toast("你還沒有防守隊"); return; }
     if(C.dayHits >= EV_CHAOS_DAY){ toast("今天的討伐次數用完了，明天再來"); return; }
-    if(!evCanPay(EV_CHAOS_COST)){ toast(`卡包不夠（需要 ${EV_CHAOS_COST} 個）`); return; }
     btView("pre", { kind:"chaos", name:boss.name, cards:boss.cards, scale:boss.scale, label:"混沌入侵", from:"chaos" });
   });
   let real = 0; try{ const r = await evRpc("mg_chaos_board", { p_week:wk }); if(r) real = +r.total || 0; }catch(e){}
@@ -184,13 +242,13 @@ async function evChaosView(b){
 async function evChaosBoardSheet(wk){
   openSheet(sheetHd("混沌入侵 · 傷害排行") + `<div class="seg" id="ev-cs"><button type="button" class="on" data-t="p">召喚師</button><button type="button" data-t="g">戰團</button></div><div id="ev-cl" style="margin-top:10px"><p class="muted">讀取中…</p></div>`);
   let r = null; try{ r = await evRpc("mg_chaos_board", { p_week:wk }); }catch(e){}
-  const names = evNames(), p = Math.min(1, (evNow() - wk * 864e5 * EV_WEEK_DAYS) / (864e5 * EV_WEEK_DAYS));
-  const players = Array.from({ length:25 }, (_, i) => { const h = hnum("cn:" + wk + ":" + i); return { name:names[h % names.length], dmg:Math.floor((40000 + h % 900000) * Math.pow(p, .9)), avatar:evAva(h) }; });
+  const p = Math.min(1, (evNow() - wk * 864e5 * EV_WEEK_DAYS) / (864e5 * EV_WEEK_DAYS));
+  const players = npcPick("chaos:" + wk, 30, .5, 8).map(n => { const i = n.b.i, h = hnum("cn:" + wk + ":" + n.id); return { name:n.name, title:typeof npcTitle === "function" ? npcTitle(i) : "", dmg:Math.floor((60000 + Math.max(0, 600 - i) * 1800 + h % 90000) * Math.pow(p, .9)) }; });
   ((r && r.players) || []).forEach(x => players.push({ name:x.name, dmg:+x.dmg, avatar:x.avatar, me:x.me }));
   const C = evChaosState(); if(!players.some(x => x.me) && C.dmg) players.push({ name:S.name, dmg:C.dmg, me:true, avatar:(avatarEntry() || ENTRIES[0]).key });
   const guilds = evNpcGuilds(wk).map(g => ({ name:g.name, badge:g.badge, dmg:g.chaos })); ((r && r.guilds) || []).forEach(x => guilds.push({ name:x.name, badge:x.badge, dmg:+x.dmg, real:1 }));
   const draw = t => { const L = t === "p" ? players : guilds; L.sort((a, b) => b.dmg - a.dmg);
-    $("ev-cl").innerHTML = L.slice(0, 40).map((x, i) => `<div class="ev-row${x.me ? " me" : ""}"><span class="ev-rk">${i + 1}</span>${t === "g" ? evBadge(x.badge) : ""}<b>${esc(x.name)}</b><span class="ev-v">${evBig(x.dmg)}</span></div>`).join(""); };
+    $("ev-cl").innerHTML = L.slice(0, 40).map((x, i) => `<div class="ev-row${x.me ? " me" : ""}"><span class="ev-rk">${i + 1}</span>${t === "g" ? evBadge(x.badge) : ""}<b class="ev-nm"><b>${esc(x.name)}</b>${x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : ""}</b><span class="ev-v">${evBig(x.dmg)}</span></div>`).join(""); };
   $("ev-cs").querySelectorAll("button").forEach(x => x.addEventListener("click", () => { $("ev-cs").querySelectorAll("button").forEach(y => y.classList.toggle("on", y === x)); draw(x.dataset.t); }));
   draw("p");
 }
@@ -211,8 +269,8 @@ async function evRaceFlush(){
   if(EV_RACE_Q && !EV_RACE_T) EV_RACE_T = setTimeout(evRaceFlush, 4000);
 }
 function evRaceNpcs(wk){
-  const names = evNames(), p = Math.min(1, (evNow() - wk * 864e5 * EV_WEEK_DAYS) / (864e5 * EV_WEEK_DAYS));
-  return Array.from({ length:40 }, (_, i) => { const h = hnum("rn:" + wk + ":" + i); return { npc:true, name:names[(h >>> 3) % names.length], opens:Math.floor((200 + h % (i < 4 ? 26000 : 9000)) * p), avatar:evAva(h) }; });
+  const p = Math.min(1, (evNow() - wk * 864e5 * EV_WEEK_DAYS) / (864e5 * EV_WEEK_DAYS));
+  return npcPick("race:" + wk, 40, .3, 5).map(n => { const h = hnum("rn:" + wk + ":" + n.id); return { npc:true, name:n.name, opens:Math.floor((300 + Math.max(0, 300 - n.b.i) * 40 + h % 6000) * p) }; });
 }
 async function evRaceBoard(wk){
   const rows = evRaceNpcs(wk); let r = null; try{ r = await evRpc("mg_race_board", { p_week:wk }); }catch(e){}
@@ -337,17 +395,20 @@ function evGuildShop(box){
     $("ev-shop").appendChild(el); });
 }
 async function evGuildWar(box, me){
-  box.innerHTML = `<p class="muted" style="margin:4px 2px 8px">挑戰其他戰團的成員：勝 +10、敗 +2 戰團戰積分。每天 ${EV_GWAR_DAY} 次，同一位對手每天一次。本週戰團排名依戰團戰積分。</p><p class="muted">今天剩餘 <b>${EV_GWAR_DAY - (me.my.war_hits || 0)}</b> 次</p><div id="ev-gw"><p class="muted">尋找對手…</p></div>`;
+  box.innerHTML = `<p class="muted" style="margin:4px 2px 8px">挑戰其他戰團的成員（包括人機戰團）：勝 +10、敗 +2 戰團戰積分。每天 ${EV_GWAR_DAY} 次，同一位對手每天一次。本週戰團排名依戰團戰積分。</p><p class="muted">今天剩餘 <b>${Math.max(0, EV_GWAR_DAY - (me.my.war_hits || 0))}</b> 次</p><div id="ev-gw"><p class="muted">尋找對手…</p></div>`;
   let list = []; try{ list = (await evRpc("mg_gwar_targets")) || []; }catch(e){}
-  const L = $("ev-gw"); if(!L) return;
-  if(!list.length){ L.innerHTML = `<div class="empty" style="padding:20px 0">目前還沒有其他戰團的成員可以挑戰。邀請朋友建立戰團吧！</div>`; return; }
-  L.innerHTML = "";
-  list.forEach(t => { const cards = (t.showcase || []).map(unsnap).filter(Boolean).slice(0, 3), d = document.createElement("div"); d.className = "panel ev-mem";
-    d.innerHTML = `<div class="grow"><b>${esc(t.name)}</b><small>${evBadge(t.badge)} ${esc(t.guild)} · 戰力 ${fmt(t.power)}</small><div class="ev-gwc"></div></div><button class="pbtn gold" type="button">挑戰</button>`;
-    d.querySelector(".ev-gwc").appendChild(btCardRow(cards));
-    d.querySelector("button").addEventListener("click", () => { if((me.my.war_hits || 0) >= EV_GWAR_DAY){ toast("今天的戰團戰次數用完了"); return; } if(!cards.length){ toast("對手沒有防守隊"); return; }
-      btView("pre", { kind:"gwar", name:t.name, cards, scale:1, label:"戰團戰", from:"guild", target:t.id }); });
+  const L = $("ev-gw"); if(!L) return; L.innerHTML = "";
+  const E = evS(); E.gwarHit = E.gwarHit && E.gwarHit.day === today() ? E.gwarHit : { day:today(), ids:[] };
+  const rows = list.map(t => ({ id:t.id, name:t.name, guild:t.guild, badge:t.badge, power:t.power, cards:(t.showcase || []).map(unsnap).filter(Boolean).slice(0, 3), title:snapTitleSafe(t.showcase), real:true }));
+  npcPick("gwar:" + today() + ":" + me.guild.id, 14, .4).filter(n => npcGuild(n.b.i)).slice(0, 6).forEach(n => { const I = npcInfo(n);
+    rows.push({ id:I.id, name:I.name, guild:I.guild, badge:EV_BADGES[hnum("ngb:" + I.guild) % EV_BADGES.length][0], power:I.power, cards:I.cards, title:I.title }); });
+  rows.filter(x => !E.gwarHit.ids.includes(String(x.id))).forEach(t => { const d = document.createElement("div"); d.className = "panel ev-mem";
+    d.innerHTML = `<div class="grow"><div class="ev-onm"><b>${esc(t.name)}</b>${t.title && typeof ttlHtml === "function" ? ttlHtml(t.title) : ""}</div><small>${evBadge(t.badge)} ${esc(t.guild)} · 戰力 ${fmt(t.power)}</small><div class="ev-gwc"></div></div><button class="pbtn gold" type="button">挑戰</button>`;
+    d.querySelector(".ev-gwc").appendChild(btCardRow(t.cards, { owner:`${t.name} 的防守隊` }));
+    d.querySelector(":scope > button").addEventListener("click", () => { if((me.my.war_hits || 0) >= EV_GWAR_DAY){ toast("今天的戰團戰次數用完了"); return; } if(!t.cards.length){ toast("對手沒有防守隊"); return; }
+      btView("pre", { kind:"gwar", name:t.name, cards:t.cards, scale:1, label:"戰團戰", from:"guild", target:String(t.id), title:t.title || "" }); });
     L.appendChild(d); });
+  if(!L.children.length) L.innerHTML = `<div class="empty" style="padding:20px 0">今天的對手都打過了，明天再來！</div>`;
 }
 async function evGuildRank(box, me){
   box.innerHTML = `<p class="muted">讀取中…</p>`;
@@ -380,13 +441,21 @@ async function evGuildJoinView(b){
   load();
 }
 
+/* 戰團戰結算：新版 mg_gwar_hit2 可以打人機；伺服器還沒更新時，真人對手退回舊版 */
+async function evGwarHit(target, win){
+  try{ return await Cloud.rpc("mg_gwar_hit2", { p_target:String(target), p_win:win }); }
+  catch(e){ if(!/mg_gwar_hit2|PGRST202|42883/i.test(e.message + (e.code || ""))) throw e;
+    if(/^npc:/.test(target)) return { ok:false, error:"need_sql" };
+    return await evRpc("mg_gwar_hit", { p_target:target, p_win:win }); }
+}
+
 /* =========================================================
    活動大廳
    ========================================================= */
 function evHub(b){
   const T = evTrial(), C = evChaosState(), R = evRace();
-  b.innerHTML = `<div class="ev-lore"><b>多元宇宙告急</b><p>召喚師們召喚了太多異次元生靈，世界之間開始互相碰撞崩毀。限時試煉、混沌討伐、開包爭鋒，證明你是最強的召喚師！</p></div>
-    <button class="ev-card trial" type="button" data-v="trial"><div><small>限時試煉 · 剩 ${evLeft(EV_TRIAL_DAYS)}</small><b>${esc(T.rule.n)}</b><p>${esc(T.rule.d)}</p></div><em>最高 ${T.st.best} 層</em></button>
+  b.innerHTML = `<div class="ev-lore"><b>多元宇宙告急</b><p>召喚師們召喚了太多異次元生靈，世界之間開始互相碰撞崩毀。限時試煉、混沌討伐、開包爭鋒，證明你是最強的召喚師！所有活動都不消耗卡包。</p></div>
+    <button class="ev-card trial" type="button" data-v="trial"><div><small>限時試煉 · 剩 ${evLeft(EV_TRIAL_DAYS)}</small><b>${esc(T.rule.n)}</b><p>${esc(T.rule.d)}</p></div><em>已勝 ${T.st.wins} 位</em></button>
     <button class="ev-card chaos" type="button" data-v="chaos"><div><small>混沌入侵 · 剩 ${evLeft(EV_WEEK_DAYS)}</small><b>${esc(evChaosBoss(C.week).name)}</b><p>全服討伐<span class="xr-word">污染（X）</span>生靈</p></div><em>今天 ${EV_CHAOS_DAY - C.dayHits} 次</em></button>
     <button class="ev-card race" type="button" data-v="race"><div><small>開包爭鋒 · 剩 ${evLeft(EV_WEEK_DAYS)}</small><b>誰是開包之王</b><p>開越多包排名越前，每日階段獎勵</p></div><em>今天 ${fmt(R.dayOpens)} 包</em></button>
     <button class="ev-card guild" type="button" data-v="guild"><div><small>戰團</small><b>召喚師戰團</b><p>建設、任務、商店、戰團戰</p></div><em>›</em></button>`;
@@ -437,10 +506,16 @@ const EV_VIEWS = { events:[evHub, "活動"], trial:[evTrialView, "限時試煉"]
     const o = EV.cur || {}, txt = [], E = evS();
     try{ if(typeof ttlAfterBattle === "function") ttlAfterBattle(win); }catch(e){}
     if(kind === "trial"){
-      const T = evTrial(), n = o.stage || 1;
-      if(win && n === T.st.best + 1){ T.st.best = n; E.stat.trialBest = Math.max(E.stat.trialBest || 0, n); const rw = evTrialReward(n); addPacksTo(rw); txt.push(`通關第 ${n} 層！獲得 ${rwText(rw)}`); evRpc("mg_trial_submit", { p_stage:n, p_power:teamPower(teamCards()) }).catch(() => {}); }
-      else if(win) txt.push("這層已經通關過了");
-      else txt.push("挑戰失敗，調整隊伍再來！");
+      const T = evTrial(), id = String(o.opp || "");
+      if(win && id && !T.st.beaten.includes(id)){
+        T.st.beaten.push(id); T.st.wins++; E.stat.trialBest = Math.max(E.stat.trialBest || 0, T.st.wins);
+        S.dust += EV_TRIAL_DUST; addPacksTo(EV_TRIAL_WIN);
+        txt.push(`戰勝 ${o.name}！本期已戰勝 ${T.st.wins} 位`, `+${EV_TRIAL_DUST} 碎片、${rwText(EV_TRIAL_WIN)}`);
+        const team = teamCards(); evRpc("mg_trial_win", { p_opp:id, p_team:team.map(c => ({ m:c.m, v:c.v || "base", s:c.sd, n:c.no })), p_power:teamPower(team) }).catch(() => {});
+      }
+      else if(win) txt.push("這位對手本期已經贏過了，不重複計算");
+      else txt.push("落敗了，換個隊伍再挑戰（不會扣任何東西）");
+      EV.tseed = (EV.tseed || 0) + 1;
     }
     if(kind === "chaos"){
       const u = BT.units || [], dmg = Math.round(u.filter(x => x.side === "B").reduce((a, x) => a + (x.max - Math.max(0, x.hp)), 0) * 10), C = evChaosState();
@@ -451,32 +526,32 @@ const EV_VIEWS = { events:[evHub, "活動"], trial:[evTrialView, "限時試煉"]
     }
     if(kind === "gwar"){
       txt.push("戰團戰積分結算中…");
-      evRpc("mg_gwar_hit", { p_target:o.target, p_win:!!win }).then(r => { const p = [...document.querySelectorAll("#bt-res .bt-result p")].find(x => /戰團戰積分/.test(x.textContent));
+      evGwarHit(o.target, !!win).then(r => { if(r && r.ok){ const E2 = evS(); E2.gwarHit = E2.gwarHit && E2.gwarHit.day === today() ? E2.gwarHit : { day:today(), ids:[] }; E2.gwarHit.ids.push(String(o.target)); } const p = [...document.querySelectorAll("#bt-res .bt-result p")].find(x => /戰團戰積分/.test(x.textContent));
         if(r && r.ok){ if(win) E.gcoin += 10; save(); if(p) p.textContent = `戰團戰積分 +${r.pts}${win ? " · 戰團幣 +10" : ""} · 今天還剩 ${r.left} 次`; }
-        else if(p) p.textContent = "戰團戰：" + ({ daily_cap:"今天的次數用完了", repeat:"今天已經打過這位對手", no_guild:"你不在戰團裡", bad_target:"對手已經不在戰團了" }[r && r.error] || "沒有計分"); }).catch(() => {});
+        else if(p) p.textContent = "戰團戰：" + ({ daily_cap:"今天的次數用完了", repeat:"今天已經打過這位對手", no_guild:"你不在戰團裡", bad_target:"對手已經不在戰團了", need_sql:"要打人機戰團，請管理員執行 v34 的 SQL" }[r && r.error] || "沒有計分"); }).catch(() => {});
     }
     save();
     try{ if(typeof ttlCheckNew === "function") ttlCheckNew(); }catch(e){}
     setTimeout(() => { const a = $("rs-again"); if(!a) return; const nb = a.cloneNode(true);
-      nb.textContent = kind === "trial" ? (win ? "下一層" : "再試一次") : kind === "chaos" ? "再次討伐" : "下一位對手";
+      nb.textContent = kind === "trial" ? "下一位對手" : kind === "chaos" ? "再次討伐" : "下一位對手";
       nb.addEventListener("click", () => btView(kind === "gwar" ? "guild" : kind)); a.replaceWith(nb); }, 0);
     return txt;
   };
-  /* 開戰時扣體力（卡包），並記下這場的資料 */
+  /* 記下這場的資料（v34：所有活動都不消耗卡包） */
   const _pre = btPre;
   btPre = function(b, o){
     _pre.apply(this, arguments); EV.cur = o;
-    if(o && (o.kind === "trial" || o.kind === "chaos")){
-      const cost = o.kind === "trial" ? EV_TRIAL_COST : EV_CHAOS_COST, go = $("pr-go"); if(!go) return;
-      go.textContent = `開戰！（消耗 ${cost} 包）`;
-      go.addEventListener("click", ev => { if(!evPay(cost)){ ev.stopImmediatePropagation(); toast("卡包不夠"); } else refresh(); }, true);
-    }
     if(o && o.kind === "chaos"){ const p = b.querySelector(".panel"); if(p) p.classList.add("xr-panel"); }
   };
 
   /* ④ 開包爭鋒：統計開了幾包 */
   const _op = openPacks; openPacks = function(){ const r = _op.apply(this, arguments); try{ evRaceCount(r.length); }catch(e){} return r; };
 
+  /* ⑤ 污染（X）卡：點開看資料時，最上面加一條說明 */
+  if(typeof showDetail === "function"){ const _sd = showDetail; showDetail = function(card){ const r = _sd.apply(this, arguments);
+    try{ const d = $("detail"); d.classList.toggle("xr-detail", !!(card && card.x)); const old = d.querySelector(".xr-note"); if(old) old.remove();
+      if(card && card.x){ const art = $("dt-art"); if(art) art.insertAdjacentHTML("beforebegin", `<div class="xr-note"><b class="xr-pill">X 污染</b> 多元宇宙崩毀時誕生的混沌生靈，被侵蝕的力量遠超原本的稀有度。<b>無法收服</b>，只能討伐。</div>`); } }catch(e){}
+    return r; }; }
   /* ⑤ 污染（X）卡的外觀 */
   const _ce = cardEl; cardEl = function(c, o){
     const d = _ce.apply(this, arguments);
@@ -492,8 +567,8 @@ const EV_VIEWS = { events:[evHub, "活動"], trial:[evTrialView, "限時試煉"]
   /* ⑥ 新稱號 */
   if(typeof TITLES !== "undefined" && typeof TTL !== "undefined"){
     [["trialking", "試煉霸主", 4, "限時試煉大賽獲得前 3 名", () => [evS().stat.trialTop3 || 0, 1]],
-     ["trialelite", "試煉精英", 3, "限時試煉大賽進入前 10%", () => [evS().stat.trialTop10 || 0, 1]],
-     ["trial30", "試煉攀登者", 2, "限時試煉打到第 30 層", () => [evS().stat.trialBest || 0, 30]],
+     ["trialelite", "試煉精英", 3, "限時試煉大賽進入前 10 名", () => [evS().stat.trialTop10 || 0, 1]],
+     ["trial30", "試煉挑戰者", 2, "單期限時試煉戰勝 20 位對手", () => [evS().stat.trialBest || 0, 20]],
      ["chaos", "混沌討伐者", 3, "對混沌生靈累積造成 10 萬傷害", () => [evS().stat.chaosDmg || 0, 100000]],
      ["chaos2", "滅世者", 4, "對混沌生靈累積造成 100 萬傷害", () => [evS().stat.chaosDmg || 0, 1000000]],
      ["guildsoul", "戰團之魂", 2, "累積完成 30 次戰團建設", () => [evS().stat.builds || 0, 30]],
@@ -503,19 +578,24 @@ const EV_VIEWS = { events:[evHub, "活動"], trial:[evTrialView, "限時試煉"]
   /* ⑦ 新獎盃 */
   if(typeof trophies === "function"){ const _tr = trophies; trophies = function(){ const a = _tr.apply(this, arguments), st = evS().stat; const i = a.findIndex(x => x.hid);
     a.splice(i < 0 ? a.length : i, 0,
-      { n:"試煉之路", d:v => `限時試煉打到第 ${v} 層`, v:st.trialBest || 0, t:[5, 15, 30, 60] },
+      { n:"試煉之路", d:v => `單期限時試煉戰勝 ${v} 位對手`, v:st.trialBest || 0, t:[3, 10, 20, 40] },
       { n:"混沌獵人", d:v => `累積造成 ${fmt(v)} 點混沌傷害`, v:st.chaosDmg || 0, t:[10000, 100000, 500000, 2000000] },
       { n:"戰團基石", d:v => `完成 ${v} 次戰團建設`, v:st.builds || 0, t:[5, 30, 100, 300] },
       { n:"爭鋒者", d:v => `一週內開啟 ${fmt(v)} 包`, v:st.raceBest || 0, t:[300, 1000, 3000, 10000] });
     return a; }; }
 
-  /* ⑧ 側邊按鈕：活動、戰團 */
+  /* ⑧ 右側按鈕欄：轉世台、活動、戰團（左側放不下了） */
   const side = $("side");
   if(side){
-    side.insertAdjacentHTML("beforeend", `<button class="sbtn ev-sb" type="button" id="sd-ev" aria-label="活動"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 15.6 6.6 18.5l1.2-6L3.3 8.3l6.1-.7z"/></svg><i class="badge" id="b-ev"></i></button><small>活動</small>
+    const R = document.createElement("aside"); R.className = "side side-r"; R.id = "side-r"; side.after(R);
+    const fate = $("sd-fate"); if(fate){ const lab = fate.nextElementSibling && fate.nextElementSibling.tagName === "SMALL" ? fate.nextElementSibling : null; R.appendChild(fate); if(lab) R.appendChild(lab); }
+    R.insertAdjacentHTML("beforeend", `<button class="sbtn ev-sb" type="button" id="sd-ev" aria-label="活動"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 15.6 6.6 18.5l1.2-6L3.3 8.3l6.1-.7z"/></svg><i class="badge" id="b-ev"></i></button><small>活動</small>
       <button class="sbtn" type="button" id="sd-guild" aria-label="戰團"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v18M5 4h12l-2.5 4L17 12H5"/></svg></button><small>戰團</small>`);
     $("sd-ev").addEventListener("click", () => { EV.root = "events"; btOpen("events"); });
     $("sd-guild").addEventListener("click", () => { EV.root = "guild"; btOpen("guild"); });
+    const syncR = () => { R.style.display = side.style.display; };
+    if(typeof go === "function"){ const _go = go; go = function(){ const r = _go.apply(this, arguments); syncR(); return r; }; }
+    new MutationObserver(syncR).observe(side, { attributes:true, attributeFilter:["style"] }); syncR();
   }
   setInterval(() => { try{ const R = evRace(), can = EV_RACE_MS.some(m => R.dayOpens >= m[0] && !R.claimed.includes(m[0])), b = $("b-ev"); if(b){ b.textContent = can ? "!" : ""; b.classList.toggle("on", can); } }catch(e){} }, 2000);   // 爭鋒有獎勵可領時，「活動」按鈕亮紅點
   if(Cloud.diagnose){ const _dg = Cloud.diagnose; Cloud.diagnose = async function(){ const out = await _dg.apply(this, arguments);
@@ -575,6 +655,18 @@ const EV_VIEWS = { events:[evHub, "活動"], trial:[evTrialView, "限時試煉"]
   .ev-badges{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:4px 0}.ev-bpick{padding:4px;border-radius:12px;border:2px solid transparent}.ev-bpick.on{border-color:#e0a630}
   .ev-sel{outline:3px solid #e0a630;outline-offset:2px;border-radius:12px}
   .ev-sb{box-shadow:0 0 0 2px rgba(160,80,255,.35),0 2px 8px rgba(140,80,255,.4)}
+  .side.side-r{left:auto;right:8px;top:178px}
+  .ev-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 2px 8px}.ev-h b{font-size:16px;font-weight:900}.ev-h button{padding:5px 12px;font-size:12px}
+  .ev-row .ev-nm{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;overflow:hidden}.ev-row .ev-nm > b{flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.ev-nm .ttl{margin-left:0;flex:none}
+  .ev-row .ttl,.ev-onm .ttl,.ev-row .ar-tt{margin:0!important}
+  .ev-real{flex:none;font-style:normal;font-size:9.5px;font-weight:900;padding:1px 6px;border-radius:999px;background:#4a87e6;color:#fff}
+  .ev-opp{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin-bottom:8px}.ev-opp .grow{flex:1;min-width:0}.ev-opp small{display:block;font-size:12px;color:var(--sub);margin-top:3px}
+  .ev-opp > button{flex:none;align-self:center;padding:8px 14px}.ev-oc{margin-top:6px}
+  .ev-onm{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.ev-onm b{font-size:15px;font-weight:900}.ev-onm .ttl{margin-left:0}
+  .ev-strong{color:#e0533c;font-weight:800}
+  .xr-note{margin:0 0 10px;padding:9px 12px;border-radius:12px;font-size:12.5px;line-height:1.6;color:#e6c8ff;background:linear-gradient(135deg,#160626,#3a0f5a);box-shadow:0 0 0 1.5px #8a3aff,0 0 12px rgba(160,80,255,.5)}
+  .xr-note .xr-pill{margin-right:4px}
+  .xr-detail #dt-art{box-shadow:0 0 0 3px #8a3aff,0 0 22px rgba(170,90,255,.8)}
   /* ---------- 污染（X）稀有度：紫黑底、紫色雷霆 ---------- */
   .rbadge.X,.pill.X{background:linear-gradient(135deg,#0d0418,#3a0f5a 45%,#7a1ab0 55%,#0d0418)!important;background-size:240% 100%!important;color:#e6c8ff!important;
     animation:x-flow 2.4s linear infinite;box-shadow:0 0 0 1px #b060ff,0 0 10px rgba(176,96,255,.85)!important;text-shadow:0 0 4px #c080ff}
