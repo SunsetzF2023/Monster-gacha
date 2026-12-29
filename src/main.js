@@ -31,6 +31,7 @@ function go(pg){
   document.querySelectorAll(".nav [data-pg]").forEach(b => b.classList.toggle("on", b.dataset.pg === navPg));
   $("side").style.display = pg === "home" ? "" : "none";
   window.scrollTo(0, 0); SFX.tap(); refresh();
+  if(pg === "home" && typeof pendingLv !== "undefined" && pendingLv.length) setTimeout(playLevelUps, 450);   // 在別的頁面升級的，回主頁時補播動畫
 }
 
 document.querySelectorAll(".nav [data-pg]").forEach(b => b.addEventListener("click", () => go(b.dataset.pg)));

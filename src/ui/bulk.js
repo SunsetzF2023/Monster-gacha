@@ -2,22 +2,23 @@
    一鍵開包：把所有卡包（包括升級送的）一次開完，直接看總結
    ========================================================= */
 const BULK_SHOW = 60;   // 總結頁最多顯示幾張重點卡
-let bulkBusy = false;
+let bulkBusy = false; const BK_LV = [];
 
 async function bulkOpen(){
   if(bulkBusy) return;
   if(!totalPacks()){ toast("沒有卡包了，去市場領取吧"); go("mkt"); return; }
   bulkBusy = true; SFX.init();
 
-  /* 1. 全部開完；升級送的新卡包也會繼續開（最多 30 輪，避免無限循環） */
+  /* 1. 把現在手上的卡包全部開完 */
   const before = ownedEntries(), lv0 = S.lv, used = {}, all = [];
-  for(let round = 0; round < 30 && totalPacks() > 0; round++){
-    for(const k of ownedKeys()){
-      const n = S.packs[k]; used[k] = (used[k] || 0) + n;
-      openPacks(k, n).forEach(p => p.cards.forEach(x => all.push(x.c)));
-    }
+  /* 只開「按下去當下手上有的」卡包；升級送的卡包留在托盤裡，由玩家決定要不要再開。
+     （以前會連鎖把升級獎勵也開掉，每級送 5 包之後會一路滾下去，10 包可以開到 Lv300 以上） */
+  for(const k of ownedKeys()){
+    const n = S.packs[k]; used[k] = (used[k] || 0) + n;
+    openPacks(k, n).forEach(p => p.cards.forEach(x => all.push(x.c)));
   }
-  const lvRw = {}; pendingLv.splice(0).forEach(x => { for(const k in x.rw) lvRw[k] = (lvRw[k] || 0) + x.rw[k]; });
+  BK_LV.length = 0; const bkList = pendingLv.splice(0); BK_LV.push(...bkList);   // 一鍵開包升的級，先留著，回到主頁再播動畫
+  const lvRw = {}; bkList.forEach(x => { for(const k in x.rw) lvRw[k] = (lvRw[k] || 0) + x.rw[k]; });
   const packN = Object.values(used).reduce((a, b) => a + b, 0);
 
   /* 2. 統計 */
@@ -51,7 +52,7 @@ async function bulkOpen(){
     `<div><small>等級</small><b>${lv0 === S.lv ? "Lv " + S.lv : `Lv ${lv0} → ${S.lv}`}</b></div>`,
     `<div><small>特殊形態</small><b>${fl.reduce((a, k) => a + forms[k], 0)}</b></div>`
   ].join("");
-  $("bk-lv").innerHTML = Object.keys(lvRw).length ? `升級獎勵（已自動開啟）：${rwText(lvRw)}` : "";
+  $("bk-lv").innerHTML = Object.keys(lvRw).length ? `升級獎勵（已放進卡包托盤）：${rwText(lvRw)}` : "";
   const g = $("bk-grid"); g.innerHTML = "";
   $("bk-hl").textContent = highlight.length ? `重點卡片（SSR 以上與新收錄）· ${highlight.length} 張` : "這次沒有新收錄或 SSR 以上的卡";
   highlight.slice(0, BULK_SHOW).forEach(c => { const el = cardEl(c, { mini:1 }); if(newKeys.has(ce(c).key)) el.insertAdjacentHTML("afterbegin", '<span class="newtag">NEW</span>'); g.appendChild(el); });
@@ -61,7 +62,7 @@ async function bulkOpen(){
   bulkBusy = false; refresh();
 }
 
-function closeBulk(){ $("bulk").classList.remove("on"); refresh(); }
+function closeBulk(){ $("bulk").classList.remove("on"); refresh(); if(typeof BK_LV !== "undefined" && BK_LV.length){ pendingLv.push(...BK_LV.splice(0)); setTimeout(playLevelUps, 200); } }
 
 $("bulk-btn").addEventListener("click", bulkOpen);
 $("bk-done").addEventListener("click", closeBulk);

@@ -20,16 +20,16 @@ function setupOpen(key, title, qty, best){
   const au = $("o-aura"); au.className = "aura" + (best === 6 ? " rb" : best === 7 ? " fire" : "");
   au.style.setProperty("--ac", best >= 1 ? RCOL[ORDER[best]] + "cc" : "rgba(255,255,255,.35)");
   $("opk").className = "opk"; $("opk").style.display = ""; $("o-slots").innerHTML = ""; $("o-slots").className = "slots"; $("o-btns").innerHTML = ""; $("o-skip").style.display = "";
-  $("open").classList.add("on"); $("open").scrollTop = 0;
+  $("open").classList.toggle("fate", !!(OP && OP.fate)); $("open").classList.add("on"); $("open").scrollTop = 0;
 }
 
 async function tearOpen(){
-  if(!OP || OP.stage !== 0) return; OP.stage = 1;
-  const opk = $("opk"); $("o-hint").textContent = OP.best >= 3 ? "感覺到強大的氣息……" : OP.best >= 2 ? "有光芒在閃爍……" : "……";
-  SFX.charge(OP.best); opk.classList.add("charge"); if(OP.best >= 3) vib([30,40,30,40,60]);
-  await sleep(900);
+  if(!OP || OP.stage !== 0) return; const op = OP; op.stage = 1;
+  const opk = $("opk"); $("o-hint").textContent = op.best >= 3 ? "感覺到強大的氣息……" : op.best >= 2 ? "有光芒在閃爍……" : "……";
+  SFX.charge(op.best); opk.classList.add("charge"); if(op.best >= 3) vib([30,40,30,40,60]);
+  await sleep(900); if(OP !== op) return;                       // 中途按了返回：停止，不要再動畫面
   $("o-pack").querySelector(".pack").classList.add("torn"); SFX.tear();
-  await sleep(380); opk.classList.add("gone"); await sleep(420);
+  await sleep(380); if(OP !== op) return; opk.classList.add("gone"); await sleep(420); if(OP !== op) return;
   opk.style.display = "none"; dealCards();
 }
 
@@ -52,14 +52,16 @@ function dealCards(){
 }
 
 function renderOpenBtns(){
+  if(!OP) return;
   const b = $("o-btns"), left = [...$("o-slots").children].some(s => !s.classList.contains("flip")), more = S.packs[OP.key] || 0;
   if(OP.fate && !left){
     const c = OP.fate, m = OP.key;
-    b.innerHTML = `<div class="fatebox open-fb">${fateLine(c)}</div><button class="pbtn gold" type="button" id="o-fv">查看鑑定書</button><button class="pbtn dark" type="button" id="o-fs">分享</button><button class="obtn" type="button" id="o-fa">換個名字</button>`;
-    $("o-skip").style.display = "none";
+    b.innerHTML = `<div class="fatebox open-fb">${fateLine(c)}</div><button class="pbtn gold" type="button" id="o-fv">查看鑑定書</button><button class="pbtn dark" type="button" id="o-fs">分享</button><button class="obtn" type="button" id="o-fa">換個名字</button><button class="obtn" type="button" id="o-fx">返回</button>`;
+    $("o-skip").style.display = "none"; $("o-hint").textContent = "";
     $("o-fv").addEventListener("click", () => showDetail(c, fateOpts(c)));
     $("o-fs").addEventListener("click", () => shareFate(c));
     $("o-fa").addEventListener("click", () => { closeOpen(true); fateSheet(m, ""); });
+    $("o-fx").addEventListener("click", () => closeOpen(true));
     return;
   }
   b.innerHTML = left ? `<button class="obtn" type="button" id="o-all">全部翻開</button>`
@@ -73,16 +75,17 @@ function renderOpenBtns(){
 async function reveal(s, quick){
   if(s.classList.contains("flip") || s._busy) return; s._busy = 1;
   const e = ce(s._c); s.classList.add("flip"); SFX.flip();
-  await sleep(quick ? 120 : 220); SFX.reveal(e.r);
-  if(rIdx(e.r) >= 3) await legend(s._c); else expPop(e.r);
+  await sleep(quick ? 120 : 220); if(!OP) return; SFX.reveal(e.r);
+  const gives = !(OP && OP.fate);                                  // 轉世／前世不給經驗，所以不顯示「exp +N」
+  if(rIdx(e.r) >= 3) await legend(s._c); else if(gives) expPop(e.r);
   if(!quick) renderOpenBtns();
 }
 async function revealAll(){
   if(revealing) return; revealing = true;
-  for(const s of [...$("o-slots").children]){ if(!s.classList.contains("flip")){ await reveal(s, true); await sleep(110); } }
+  for(const s of [...$("o-slots").children]){ if(!OP) break; if(!s.classList.contains("flip")){ await reveal(s, true); await sleep(110); } }
   revealing = false; renderOpenBtns();
 }
-function closeOpen(silent){ $("open").classList.remove("on"); OP = null; refresh(); if(silent !== true) showLevelUps(); }
+function closeOpen(silent){ $("open").classList.remove("on", "fate"); OP = null; refresh(); if(silent !== true) setTimeout(playLevelUps, 120); }
 
 /* SSR / UR 全螢幕演出 */
 function legend(card){
@@ -91,7 +94,7 @@ function legend(card){
     lg.className = "legend on " + e.r; lg.style.setProperty("--lc", RCOL[e.r]);
     $("lg-card").innerHTML = ""; $("lg-card").appendChild(cardEl(card, { click:false }));
     $("lg-r").textContent = e.r;
-    { const x = $("lg-xp"); x.style.setProperty("--xc", RCOL[e.r]); x.innerHTML = `<i></i>${XP_NAME[e.r]} <b>exp +${XP[e.r]}</b>`; x.classList.remove("go"); void x.offsetWidth; x.classList.add("go"); }   // 經驗值直接顯示在降臨畫面上（原本的飄字會被這個全螢幕畫面蓋住）
+    { const x = $("lg-xp"); if(card.fate){ x.innerHTML = ""; x.classList.remove("go"); } else { x.style.setProperty("--xc", RCOL[e.r]); x.innerHTML = `<i></i>${XP_NAME[e.r]} <b>exp +${XP[e.r]}</b>`; x.classList.remove("go"); void x.offsetWidth; x.classList.add("go"); } }   // 經驗值直接顯示在降臨畫面上（原本的飄字會被這個全螢幕畫面蓋住）
     $("lg-t").textContent = { M:"神 話 降 臨", UR:"萬 中 無 一", L:"傳 說 降 臨", E:"史 詩 降 臨" }[e.r] || (e.m.k === "boss" ? "頭 目 降 臨" : "金 光 乍 現");
     lg.querySelectorAll(".pt").forEach(p => p.remove());
     const cols = { UR:["#ff6b9d","#ffe66b","#7be07b","#5cc8ff","#b07cff","#fff"], M:["#ff4a3a","#ff9a3a","#ffd060","#ff2a1a","#fff"], L:["#ff6bb0","#ffb3d6","#fff","#ff8ac4"], E:["#9a5ce6","#c8a0ff","#fff","#7a3fd6"] }[e.r] || ["#ffe08a","#fff6c8","#f1c45b","#fff"];
@@ -118,6 +121,7 @@ function showLevelUps(){
 }
 
 $("o-pack").addEventListener("click", tearOpen);
+$("o-back").addEventListener("click", () => { SFX.tap(); closeOpen(true); });
 $("o-skip").addEventListener("click", () => { if(!OP) return; if(OP.stage === 0){ OP.stage = 1; $("opk").style.display = "none"; dealCards(); } revealAll(); });
 
 /* 翻牌時飄出「普通卡 exp+1」 */

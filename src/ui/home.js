@@ -31,7 +31,7 @@ function renderHome(){
   $("pity").innerHTML = `再開 <b>${PITY - S.pity}</b> 張必出 SSR 以上`;
   const tr = $("tray"); tr.innerHTML = ""; tr.style.display = keys.length ? "" : "none";
   keys.forEach(k => {
-    const d = document.createElement("button"); d.type = "button"; d.className = "ti" + (k === S.sel ? " on" : "");
+    const d = document.createElement("button"); d.type = "button"; d.dataset.k = k; d.className = "ti" + (k === S.sel ? " on" : "");
     d.appendChild(packEl(k, 56)); d.insertAdjacentHTML("beforeend", `<span class="x">×${S.packs[k]}</span><small>${PACKS[k].n}</small>`);
     d.addEventListener("click", () => { S.sel = k; save(); SFX.tap(); renderHome(); }); tr.appendChild(d);
   });

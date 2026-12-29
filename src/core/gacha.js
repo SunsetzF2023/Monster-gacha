@@ -135,8 +135,9 @@ function openPacks(key, n){
 }
 
 const THEMES = Object.keys(PACKS).filter(k => PACKS[k].theme);
+const LV_BASE_PACKS = 5;      // 每升一級送幾個基礎包（Lv1~Lv100 剛好自給自足；之後升級需要的包數越來越多，要靠貨架、大廳、兌換補）
 function lvReward(lv){
-  const rw = { basic:1 };
+  const rw = { basic:LV_BASE_PACKS };   // 每升一級保底送的基礎包數量；想調整改上面這個數字
   if(lv % 3 === 0) rw[THEMES[Math.floor(lv / 3) % THEMES.length]] = 1;
   if(lv % 5 === 0) rw.variant = 1; if(lv % 10 === 0) rw.lucky = 1; if(lv % 20 === 0) rw.gold = 1; if(lv % 50 === 0) rw.legend = 1;
   return rw;

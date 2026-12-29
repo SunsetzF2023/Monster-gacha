@@ -397,3 +397,47 @@ body.noscroll{overflow:hidden}
 .legend .lg-xp b{color:var(--xc);font-size:17px}
 .legend .lg-xp.go{animation:lgxp .6s .9s cubic-bezier(.2,1.5,.4,1) forwards}
 @keyframes lgxp{0%{opacity:0;transform:translateY(14px) scale(.7)}100%{opacity:1;transform:none}}
+
+/* ---------- 升級動畫：寶箱打開，卡包彈出、落進托盤 ---------- */
+.lu-layer{position:fixed;inset:0;z-index:92;pointer-events:auto;overflow:hidden;animation:lufade .2s both}
+.lu-layer.out{animation:luout .36s both}
+@keyframes lufade{from{opacity:0}to{opacity:1}}
+@keyframes luout{to{opacity:0}}
+.lu-layer::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 30%,rgba(255,215,120,.22),rgba(20,10,40,.45) 70%)}
+.lu-beam{position:absolute;width:150px;height:130vh;transform:translate(-50%,-100%);transform-origin:50% 100%;background:linear-gradient(180deg,transparent,rgba(255,235,170,.55) 35%,rgba(255,255,255,.9));filter:blur(8px);opacity:0;animation:lubeam 1.1s .05s ease-out both;clip-path:polygon(38% 100%,62% 100%,100% 0,0 0)}
+@keyframes lubeam{0%{opacity:0;transform:translate(-50%,-100%) scaleY(.2)}30%{opacity:1}100%{opacity:0;transform:translate(-50%,-100%) scaleY(1)}}
+.lu-ring{position:absolute;width:20px;height:20px;border-radius:50%;border:3px solid #ffe08a;transform:translate(-50%,-50%) scale(.2);opacity:0;animation:luring .9s ease-out both;box-shadow:0 0 18px #ffd060}
+.lu-ring.r2{animation-delay:.18s;border-color:#fff}
+@keyframes luring{0%{opacity:.95;transform:translate(-50%,-50%) scale(.2)}100%{opacity:0;transform:translate(-50%,-50%) scale(14)}}
+.lu-title{position:absolute;transform:translateX(-50%);text-align:center;color:#fff;white-space:nowrap;animation:lupop .6s .1s cubic-bezier(.2,1.5,.4,1) both;pointer-events:none}
+.lu-title span{display:block;font-size:26px;font-weight:900;letter-spacing:6px;background:linear-gradient(180deg,#fff6c8,#f1c45b 55%,#b8791a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 6px rgba(0,0,0,.45))}
+.lu-title em{display:block;font-style:normal;font-size:16px;font-weight:800;margin-top:2px;color:#ffe9b0;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.lu-title em b{font-size:22px;color:#fff}
+.lu-title small{display:block;margin-top:6px;font-size:12px;font-weight:700;color:#d9ceef;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.lu-title small b{color:#ffe08a}
+@keyframes lupop{0%{opacity:0;transform:translateX(-50%) translateY(14px) scale(.7)}100%{opacity:1;transform:translateX(-50%)}}
+.lu-pack{position:absolute;width:64px;z-index:3;filter:drop-shadow(0 6px 8px rgba(0,0,0,.4));will-change:transform}
+.lu-pack.high{filter:drop-shadow(0 0 12px #ffd060) drop-shadow(0 6px 8px rgba(0,0,0,.4))}
+.lu-trail{position:absolute;left:50%;top:50%;width:90px;height:90px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(255,225,130,.55),transparent 65%);z-index:-1;animation:lutrail .8s ease-out both}
+@keyframes lutrail{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}40%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.8)}}
+.chest.lu-open{animation:luchest .7s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes luchest{0%{transform:scale(1)}30%{transform:scale(1.55) rotate(-8deg)}60%{transform:scale(1.35) rotate(6deg)}100%{transform:scale(1.2)}}
+.tray .ti.lu-new{animation:lunew .4s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes lunew{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
+.tray .ti.lu-hit{animation:luhit .6s cubic-bezier(.3,1.7,.5,1)}
+.tray .ti.lu-hit.hi{filter:drop-shadow(0 0 10px #ffd060)}
+@keyframes luhit{0%{transform:scale(1)}30%{transform:scale(1.28) translateY(-5px)}100%{transform:scale(1)}}
+.tray .ti .x.pop{animation:luxpop .55s cubic-bezier(.3,1.8,.5,1)}
+@keyframes luxpop{0%{transform:scale(1)}35%{transform:scale(1.8);color:#ffd060}100%{transform:scale(1)}}
+.lu-spark{position:fixed;width:12px;height:12px;border-radius:50%;z-index:93;transform:translate(-50%,-50%);pointer-events:none;background:radial-gradient(circle,#fff,#ffe08a 45%,transparent 70%);animation:luspark .6s ease-out both}
+@keyframes luspark{from{opacity:1;transform:translate(-50%,-50%) scale(.4)}to{opacity:0;transform:translate(-50%,-50%) scale(4.5)}}
+@media (prefers-reduced-motion:reduce){.lu-layer *{animation:none!important}}
+.lu-title::before{content:"";position:absolute;left:50%;top:-8px;bottom:-10px;width:min(86vw,320px);transform:translateX(-50%);z-index:-1;border-radius:22px;background:radial-gradient(ellipse at 50% 50%,rgba(20,10,40,.62),rgba(20,10,40,.35) 70%,transparent);filter:blur(2px)}
+.lu-total{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 212px);transform:translateX(-50%);z-index:5;font-size:15px;font-weight:900;color:#fff;background:rgba(20,12,40,.82);padding:7px 20px;border-radius:999px;box-shadow:0 0 0 1.5px rgba(255,224,138,.8),0 4px 14px rgba(0,0,0,.35);white-space:nowrap;animation:lutot .45s cubic-bezier(.2,1.6,.4,1) both;pointer-events:none}
+.lu-total b{color:#ffe08a;font-size:19px}
+@keyframes lutot{from{opacity:0;transform:translateX(-50%) translateY(16px) scale(.7)}to{opacity:1;transform:translateX(-50%)}}
+
+/* 轉世／前世開包畫面的返回按鈕（一般開包不顯示） */
+.open .obk{display:none;position:absolute;top:16px;left:16px;z-index:3;color:#f3ecff;font-weight:800;font-size:13px;padding:6px 14px;border:1.5px solid rgba(255,255,255,.32);border-radius:999px;background:rgba(255,255,255,.08)}
+.open.fate .obk{display:block}
+.open .obk:active{transform:scale(.96)}
