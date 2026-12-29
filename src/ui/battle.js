@@ -138,7 +138,7 @@ async function btFriends(b){
     d.querySelector(".av").appendChild(entryCanvas(friendAva(f)));
     const show = d.querySelector(".show"); cards.forEach(c => show.appendChild(cardEl(c, { tiny:1, ro:1, owner:`對手的防守隊` })));
     if(!cards.length) show.style.display = "none";
-    d.querySelector("button").addEventListener("click", () => btView("pre", { kind:"friend", name:f.name || defaultName(f.uid), cards, scale:1, label:"好友" }));
+    d.querySelector("button").addEventListener("click", () => btView("pre", { kind:"friend", name:f.name || defaultName(f.uid), cards, scale:1, label:"好友", fid:f.id || null }));
     box.appendChild(d);
   });
 }

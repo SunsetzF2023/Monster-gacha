@@ -109,7 +109,7 @@ async function chPoll(){
 function chVs(){
   if(!CH) return; const f = CH.f, cards = (f.showcase || []).map(unsnap).filter(Boolean).slice(0, 3);
   if(!cards.length){ toast("對方還沒有設定防守隊"); return; }
-  const name = f.name || defaultName(f.uid); closeChat(); closeSheet(); btOpen("pre", { kind:"friend", name, cards, scale:1, label:"好友" });
+  const name = f.name || defaultName(f.uid); closeChat(); closeSheet(); btOpen("pre", { kind:"friend", name, cards, scale:1, label:"好友", fid:f.id || null });
 }
 
 /* ---------- 手機鍵盤：讓聊天室高度跟著可視範圍 ---------- */
