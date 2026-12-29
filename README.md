@@ -313,3 +313,37 @@ monster-gacha/
 - 雲端存檔上限從 5 MB 提高到 20 MB（見 `supabase/save-limit.sql`）。
 
 **已知限制**：存檔大小主要取決於卡片數量（每張約 100 位元組）。玩家分很多次累積到 3 萬張卡，存檔仍會超過部分瀏覽器的上限。目前靠警告與熔煉處理；若要根治，需要縮小每張卡的存檔格式（`no`、`t` 兩個欄位可以不存），這會改動存檔格式，尚未做。
+
+---
+
+## 立繪（v28）
+
+怪物可以有 **48×48 的高細節立繪**，優先於原本程式畫的 16×16 像素圖；沒有立繪的怪物完全不受影響。
+
+- 立繪檔放 `assets/art/怪物id.png`，清單在 `assets/art/art.json`（`{ "怪物id": { "f":"檔名.png", "v":版本號 } }`）。遊戲啟動時讀取，有就用。
+- **形態自動產生**：只要一張普通形態，24 個形態（暗影、水晶、黃金、星空、烈焰……）和迷你／巨型的大小，全部由濾鏡自動套上。
+- **還原**：從 `art.json` 刪掉那一行，就回到原本的像素圖。
+
+**怎麼新增立繪**：
+1. 用 Gemini 生圖：單一角色、背景是透明或純洋紅 `#FF00FF`（白底也可以）。
+2. 網址後面加 `#dev` 開啟（只需要一次），**設定 → 立繪工具**。
+3. 搜尋怪物、選圖片，工具會自動去背、裁切、縮成 48×48，並預覽卡面與所有形態。
+4. 滿意就按「下載」，把 PNG 放進 `assets/art/`，再按「下載 art.json」替換原檔，推上去。
+
+**處理方式**：去背 → 裁切 → 縮小（Lanczos）。預設**不限色、不補描邊**，因為這兩個會弄丟小面積的重要顏色（公子的藍眼睛、月亮領主發光的青色）。需要時在面板裡可以打開。
+
+**生圖提示詞**（把 SUBJECT 換掉）：
+
+```
+Create ONE single pixel art game character sprite. This is a sprite sheet asset, NOT a card, NOT a poster, NOT a scene.
+SUBJECT: [角色描述]
+STRICT RULES - the output must contain ONLY the character:
+- NO card frame, NO border, NO label, NO text, NO numbers, NO UI, NO watermark
+- NO background scenery, NO sky, NO ground, NO shadow, NO floor
+- The background must be ONE perfectly flat solid color: pure magenta #FF00FF (or fully transparent)
+- Do NOT use magenta or pink anywhere inside the character
+STYLE: pixel art, 16-bit JRPG, chibi proportions, front view, idle pose, clean 1-pixel outline in a darker shade of the character's own colors (never pure black), flat shading with 2 tones plus 1 highlight, light from top-left, at most 20 colors, no anti-aliasing, no gradients, no blur
+COMPOSITION: character centered, filling about 85% of the canvas height, square canvas, 1024x1024 PNG, drawn on a 64x64 grid scaled up exactly 16x
+```
+
+**已知限制**：新立繪比舊怪物精細很多，兩者並排時風格不一致，要全部換掉才會統一。

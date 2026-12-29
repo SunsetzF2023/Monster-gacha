@@ -43,6 +43,7 @@ I18N.init(S.lang);
 paintTo($("chestc"), { m:{ id:"chest", t:"chest", c:["#7a4b2a","#c58b4b","#ffd54f"] }, v:VI.base });
 setInterval(() => { if(curPg === "mkt" && !$("mask").classList.contains("on")) renderMkt(); else refreshLite(); }, 1000);
 refresh();
+loadArt();   // 讀取立繪清單（assets/art/art.json）：有立繪的怪物自動換成高細節版本
 handleHash();
 Cloud.start();
 setInterval(() => { if(Cloud.loggedIn && Cloud.ready && document.visibilityState === "visible") Cloud.loadInbox().catch(() => {}); }, 90000);
