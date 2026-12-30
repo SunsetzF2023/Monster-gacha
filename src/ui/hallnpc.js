@@ -57,9 +57,9 @@ async function hnFetch(){
   HN.polling = false; hnFeed();
 }
 async function hnAiTick(force){
-  if(!Cloud.loggedIn || !HN.ok || !HN.ai) return;
-  if(!force && Date.now() - HN.tickAt < HN_TICK) return;
-  HN.tickAt = Date.now();
+  if(!Cloud.loggedIn || !HN.ok || HN.running || document.hidden) return;
+  if(!force && Date.now() - HN.tickAt < 12000) return;
+  HN.tickAt = Date.now(); HN.running = true;
   try{
     await Cloud.ensureToken();
     const r = await fetch(CLOUD_CONFIG.url.replace(/\/$/, "") + "/functions/v1/npc-chat", { method:"POST",
@@ -67,8 +67,8 @@ async function hnAiTick(force){
     if(r.status === 404){ HN.ai = false; return; }                                   // 還沒部署 Edge Function
     const j = await r.json().catch(() => null);
     if(j && j.error === "not_configured") HN.ai = false;                              // 還沒設定 AI 金鑰
-    if(j && j.ok) hnFetch();
-  }catch(e){}
+    if(j && j.ok){ HN.status = "AI 已回覆"; await hnFetch(); } else { HN.status = "AI: " + (j?.error || r.status); hnFeed(); }
+  }catch(e){ HN.status = "AI 連線失敗"; } finally { HN.running = false; }
 }
 async function hnSay(){
   const inp = $("hn-in"); if(!inp || HN.sending) return;
@@ -98,13 +98,10 @@ async function hnSync(){
 function hnAgo(t){ const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 45 ? "剛剛" : s < 3600 ? Math.round(s / 60) + " 分鐘前" : Math.round(s / 3600) + " 小時前"; }
 function hnFeed(){
   const box = $("hn-feed"); if(!box) return;
-  const now = Math.floor(Date.now() / 20000), canned = [now - 2, now - 1, now].map(hnLine), live = HN.ok && Cloud.loggedIn && HN.msgs.length;
-  /* 免費 AI 每天只有幾十句：大廳同時穿插預設台詞（每 75 秒一句，所有玩家看到的一樣），聊天室才不會冷清 */
-  const u = Math.floor(Date.now() / 75000), mix = [u - 3, u - 2, u - 1, u].map(k => Object.assign(hnLine(k * 7 + 3), { at:k * 75000 }));
-  const rows = live ? [...HN.msgs.slice(-8), ...mix].sort((a, b) => a.at - b.at).slice(-10) : canned;
+  const rows = HN.msgs.slice(-20);
   const keep = $("hn-in") ? $("hn-in").value : "";
-  box.innerHTML = `<div class="hn-hd"><b>大廳聊天</b><small>召喚師們正在聊天</small></div><div class="hn-list" id="hn-list">`
-    + rows.map(x => `<div class="hn-l${x.mine ? " me" : ""}"><b>${esc(x.name)}</b>${x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : ""}<span class="hn-t">${esc(x.body)}</span><small>${hnAgo(x.at)}</small></div>`).join("")
+  box.innerHTML = `<div class="hn-hd"><b>大廳聊天</b><small>${esc(HN.status || "AI NPC · 公開聊天會傳送至 AI 服務，請勿輸入私密資料")}</small></div><div class="hn-list" id="hn-list">`
+    + rows.map(x => `<div class="hn-l${x.mine ? " me" : ""}"><b>${esc(x.name)}${x.npc ? " · AI" : ""}</b>${x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : ""}<span class="hn-t">${esc(x.body)}</span><small>${hnAgo(x.at)}</small></div>`).join("")
     + `</div>` + (Cloud.loggedIn && HN.ok ? `<form class="hn-form" id="hn-form" autocomplete="off"><input class="io" id="hn-in" maxlength="120" placeholder="在大廳說點什麼…" enterkeyhint="send"><button class="pbtn gold" type="submit">發送</button></form>` : "");
   const l = $("hn-list"); if(l) l.scrollTop = l.scrollHeight;
   const f = $("hn-form"); if(f){ $("hn-in").value = keep; f.addEventListener("submit", ev => { ev.preventDefault(); hnSay(); }); }
@@ -146,7 +143,7 @@ function hnDetail(it, c){
   const _br = Cloud.browseListings; Cloud.browseListings = async function(){ const real = await _br.apply(this, arguments) || []; let npc = []; try{ npc = hnListings(); }catch(e){ console.error(e); } return [...real, ...npc]; };
   const _hd = hallDetail; hallDetail = function(it, c){ return it && it.npc ? hnDetail(it, c) : _hd.apply(this, arguments); };
   const _lc = listingCard; listingCard = function(it){ const w = _lc.apply(this, arguments); if(w && it.npc) w.classList.add("hn-ls"); return w; };
-  const _bw = hallBrowse; hallBrowse = function(){ const r = _bw.apply(this, arguments); const b = $("hall-body"); if(b && !$("hn-feed")){ b.insertAdjacentHTML("afterbegin", '<div class="hn-feed" id="hn-feed"></div>'); hnFeed(); hnFetch(); hnSync(); hnAiTick(); } return r; };
+  const _bw = hallBrowse; hallBrowse = function(){ const r = _bw.apply(this, arguments); const b = $("hall-body"); if(b && !$("hn-feed")){ b.insertAdjacentHTML("afterbegin", '<div class="hn-feed" id="hn-feed"></div>'); hnFeed(); hnFetch(); hnSync().then(() => hnAiTick()); } return r; };
   const open = () => $("hall") && $("hall").classList.contains("on") && $("hn-feed");
   setInterval(() => { if(!open()) return; if(HN.ok && Cloud.loggedIn){ hnFetch(); hnAiTick(); } else hnFeed(); }, HN_POLL);
   if(Cloud.diagnose){ const _dg = Cloud.diagnose; Cloud.diagnose = async function(){ const out = await _dg.apply(this, arguments);
