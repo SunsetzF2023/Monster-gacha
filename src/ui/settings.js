@@ -42,9 +42,9 @@ function showProfile(){
     ${Cloud.on ? (Cloud.loggedIn
       ? `<button class="panel" type="button" id="pf-acc" style="width:100%;display:flex;align-items:center;gap:10px;padding:12px 14px;text-align:left;margin-bottom:10px"><span style="font-size:22px">☁</span><span style="flex:1"><b>${esc(Cloud.sess.username || "")}</b><small class="muted" style="display:block">雲端存檔 · ${esc(Cloud.status || "已同步")}</small></span><span class="muted">管理 ›</span></button>`
       : `<button class="pbtn gold" type="button" id="pf-acc" style="width:100%;margin-bottom:10px">☁ 登入 / 註冊雲端帳號</button><p class="muted" style="margin-bottom:10px">註冊後可以換手機繼續玩，好友也會自動互加。</p>`) : ""}
-    <p class="muted">頭像會使用你收藏中稀有度最高的怪物。</p>
+    <p class="muted">點擊頭像或下方按鈕，自由選擇內置頭像。<button type="button" class="obtn" id="pf-avatar">更換頭像</button></p>
     <div class="acts"><button class="obtn" type="button" id="pf-set">設定</button><button class="pbtn dark" type="button" id="pf-fr">好友</button></div>`);
-  const av = entryCanvas(avatarEntry()); av.style.width = "40px"; $("pf-av").appendChild(av);
+  const av = entryCanvas(avatarEntry()); av.style.width = "40px"; $("pf-av").appendChild(av); $("pf-av").style.cursor="pointer"; $("pf-av").onclick=showAvatarLibrary; $("pf-avatar").onclick=showAvatarLibrary;
   $("pf-n").addEventListener("change", e => { const v = e.target.value.trim().slice(0, 16); if(v){ S.name = v; save(); toast("已更新暱稱"); } });
   $("pf-set").addEventListener("click", showSettings);
   const acc = $("pf-acc"); if(acc) acc.addEventListener("click", () => showAccount(Cloud.loggedIn ? "login" : "register")); $("pf-fr").addEventListener("click", showFriends);
@@ -63,3 +63,12 @@ function showSave(){
 $("sd-prof").addEventListener("click", showProfile);
 $("s-set").addEventListener("click", showSettings);
 $("s-theme").addEventListener("click", cycleTheme);
+
+function showAvatarLibrary(){
+  const owned=ownedEntries(), free=new Set(["dq-slime|base","ter-bunny|base"]);
+  const unlocked=e=>owned.has(e.key)||free.has(e.key)||S.avatarChoice===e.key;
+  openSheet(sheetHd("頭像收藏")+`<p class="muted">收藏對應生靈或形態即可解鎖，不消耗資源。</p><input class="io" id="av-q" placeholder="搜尋生靈"><select id="av-r" class="io"><option value="">全部稀有度</option>${ORDER.map(r=>`<option>${r}</option>`).join("")}</select><label><input type="checkbox" id="av-own" checked>只顯示已解鎖</label><div class="grid g3" id="av-grid"></div><div class="acts"><button class="obtn" id="av-prev">上一頁</button><span id="av-page"></span><button class="obtn" id="av-next">下一頁</button></div><button class="obtn" id="av-back">返回</button>`);
+  let page=0;
+  function draw(){const q=$("av-q").value.trim(),r=$("av-r").value, rows=ENTRIES.filter(e=>(!r||e.r===r)&&(!q||entryName(e).includes(q))&&(!$("av-own").checked||unlocked(e))); const max=Math.max(0,Math.ceil(rows.length/36)-1);page=Math.min(max,Math.max(0,page));const box=$("av-grid");box.innerHTML="";rows.slice(page*36,page*36+36).forEach(e=>{const b=document.createElement("button");b.type="button";b.className="obtn";b.style.cssText="min-width:0;padding:6px;display:flex;flex-direction:column;align-items:center;gap:4px";const ok=unlocked(e),c=entryCanvas(e,!ok);c.style.width="48px";b.appendChild(c);const label=document.createElement("small");label.textContent=entryName(e)+ (ok?(avatarEntry().key===e.key?" · 使用中":""):" · 未解鎖");b.appendChild(label);b.disabled=!ok;b.onclick=()=>{if(!unlocked(e))return;S.avatarChoice=e.key;save();refreshLite();showProfile();toast("已更換頭像");};box.appendChild(b);});$("av-page").textContent=`${page+1}/${max+1}`;$("av-prev").disabled=page===0;$("av-next").disabled=page===max;}
+  ["av-q","av-r","av-own"].forEach(id=>$(id).addEventListener(id==="av-q"?"input":"change",()=>{page=0;draw();}));$("av-prev").onclick=()=>{page--;draw();};$("av-next").onclick=()=>{page++;draw();};$("av-back").onclick=showProfile;draw();
+}

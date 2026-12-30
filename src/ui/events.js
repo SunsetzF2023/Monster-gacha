@@ -372,7 +372,7 @@ function evGuildMembers(box, me){
   }));
   $("ev-gleave").addEventListener("click", async () => {
     if(my === "leader" && me.members.length > 1){ toast("請先把戰團長轉讓給其他成員"); return; }
-    if(!confirm(me.members.length <= 1 ? "你是最後一位成員，退出後戰團會解散。確定？" : "確定退出戰團？")) return;
+    if(!confirm(my === "leader" && me.members.length <= 1 ? "你是最後一位成員，退出後戰團會解散。確定？" : "確定退出戰團？")) return;
     const r = await evRpc("mg_guild_leave"); toast(r && r.ok ? (r.dissolved ? "戰團已解散" : "已退出戰團") : "退出失敗"); EV.gtab = "home"; btView("guild");
   });
 }
@@ -413,7 +413,7 @@ async function evGuildWar(box, me){
 async function evGuildRank(box, me){
   box.innerHTML = `<p class="muted">讀取中…</p>`;
   let real = []; try{ real = (await evRpc("mg_guild_list", { p_q:"" })) || []; }catch(e){}
-  const rows = evNpcGuilds(me ? me.week : evSeason(EV_WEEK_DAYS)).map(g => ({ name:g.name, badge:g.badge, lv:g.lv, members:g.members, war:g.war }));
+  const rows = [];
   real.forEach(g => rows.push({ id:g.id, name:g.name, badge:g.badge, lv:g.lv, members:g.members, war:g.war_pts, mine:me && me.guild && me.guild.id === g.id }));
   rows.sort((a, b) => b.war - a.war);
   box.innerHTML = `<p class="muted" style="margin:4px 2px 8px">本週戰團戰積分排名</p>` + rows.slice(0, 40).map((g, i) => `<div class="ev-row${g.mine ? " me" : ""}"><span class="ev-rk">${i + 1}</span>${evBadge(g.badge)}<b>${esc(g.name)}<small> Lv ${g.lv} · ${g.members} 人</small></b><span class="ev-v">${fmt(g.war)} 分</span></div>`).join("");

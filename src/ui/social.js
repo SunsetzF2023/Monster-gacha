@@ -11,6 +11,7 @@ const p36 = s => parseInt(s, 36) >>> 0;
 const sig = parts => hstr(parts.join(".") + SALT);
 
 function avatarEntry(){
+  if(S.avatarChoice && EI[S.avatarChoice]) return EI[S.avatarChoice];
   const f = S.cards.filter(c => c.f), pool = f.length ? f : S.cards;
   if(!pool.length) return EI["ter-bunny|base"] || ENTRIES[0];
   return ce(pool.reduce((a, c) => rIdx(ce(c).r) > rIdx(ce(a).r) ? c : a));

@@ -55,7 +55,7 @@ evChaosBoardSheet = async function(wk){
   const players = npcPick("chaos:" + wk, 30, .5, 8).map(n => ({ name:n.name, title:typeof npcTitle === "function" ? npcTitle(n.b.i) : "", dmg:balChaosDmg(n.b.i, wk) })).filter(x => x.dmg > 0);
   ((r && r.players) || []).forEach(x => players.push({ name:x.name, dmg:+x.dmg, me:x.me }));
   const C = evChaosState(); if(!players.some(x => x.me) && C.dmg) players.push({ name:S.name, dmg:C.dmg, me:true });
-  const guilds = evNpcGuilds(wk).map(g => ({ name:g.name, badge:g.badge, dmg:g.chaos }));
+  const guilds = [];
   ((r && r.guilds) || []).forEach(x => guilds.push({ name:x.name, badge:x.badge, dmg:+x.dmg }));
   const draw = t => { const L = t === "p" ? players : guilds; L.sort((a, b) => b.dmg - a.dmg);
     $("ev-cl").innerHTML = L.slice(0, 40).map((x, i) => `<div class="ev-row${x.me ? " me" : ""}"><span class="ev-rk">${i + 1}</span>${t === "g" ? evBadge(x.badge) : ""}<b class="ev-nm"><b>${esc(x.name)}</b>${x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : ""}</b><span class="ev-v">${evBig(x.dmg)}</span></div>`).join(""); };
