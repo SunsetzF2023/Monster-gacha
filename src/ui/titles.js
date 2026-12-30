@@ -155,7 +155,7 @@ function ttlInfo(el, who){
     openSheet(sheetHd("稱號資料") + `<div class="ttl-big">${el.outerHTML}</div>${holder}
       <div class="ttl-kv"><b>類型</b><span>${top ? "榮耀稱號（榮耀殿堂專屬）" : "排名稱號"}</span></div>
       <div class="ttl-kv"><b>獲得條件</b><span>「積分天梯」或「最強戰力」排在${range}</span></div>
-      <div class="ttl-kv"><b>說明</b><span>${top ? "自動獲得，名次掉出範圍就會失去；不會被裝配的成就稱號取代。" : "自動獲得，跟著名次變化；裝配了成就稱號時，會改顯示裝配的那一個。"}不加戰力。</span></div>
+      <div class="ttl-kv"><b>說明</b><span>${top ? "自動獲得，名次掉出範圍就會失去；可由裝配的成就稱號取代。" : "自動獲得，跟著名次變化；裝配了成就稱號時，會改顯示裝配的那一個。"}不加戰力。</span></div>
       <div class="acts"><button class="obtn" type="button" data-x>關閉</button></div>`);
     return;
   }

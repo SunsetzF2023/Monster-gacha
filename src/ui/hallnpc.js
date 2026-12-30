@@ -100,9 +100,17 @@ function hnFeed(){
   const box = $("hn-feed"); if(!box) return;
   const rows = HN.msgs.slice(-20);
   const keep = $("hn-in") ? $("hn-in").value : "";
-  box.innerHTML = `<div class="hn-hd"><b>大廳聊天</b><small>${esc(HN.status || "AI NPC · 公開聊天會傳送至 AI 服務，請勿輸入私密資料")}</small></div><div class="hn-list" id="hn-list">`
-    + rows.map(x => `<div class="hn-l${x.mine ? " me" : ""}"><b>${esc(x.name)}${x.npc ? " · AI" : ""}</b>${x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : ""}<span class="hn-t">${esc(x.body)}</span><small>${hnAgo(x.at)}</small></div>`).join("")
+  box.innerHTML = `<div class="hn-hd"><b>大廳聊天</b><small>本大廳包含 AI 角色</small><small>${esc(HN.status || "AI NPC · 公開聊天會傳送至 AI 服務，請勿輸入私密資料")}</small></div><div class="hn-list" id="hn-list">`
+    + rows.map(x => `<div class="hn-l${x.mine ? " me" : ""}"><b>${x.npc ? `<button type="button" class="hn-prof" data-mid="${Number(x.id)}">${esc(x.name)}</button>` : esc(x.name)}</b>${x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : ""}<span class="hn-t">${esc(x.body)}</span><small>${hnAgo(x.at)}</small></div>`).join("")
     + `</div>` + (Cloud.loggedIn && HN.ok ? `<form class="hn-form" id="hn-form" autocomplete="off"><input class="io" id="hn-in" maxlength="120" placeholder="在大廳說點什麼…" enterkeyhint="send"><button class="pbtn gold" type="submit">發送</button></form>` : "");
+  box.querySelectorAll(".hn-prof").forEach(btn => btn.addEventListener("click", () => {
+    const msg = HN.msgs.find(x => Number(x.id) === Number(btn.dataset.mid) && x.npc);
+    const n = msg && npcList().find(n => n.name === msg.name);
+    if(!n){ toast("暫無角色資料"); return; }
+    const t = npcInfo(n);
+    openSheet(sheetHd(esc(t.name)) + `<p class="muted">AI 召喚師 · ${esc(t.id)}</p><p>Lv ${t.lv} · 戰力 ${t.power}</p><p>戰團：${esc(t.guild || "未加入")}</p><div>${arBadgeFor(t.i+1,t.title)}</div><div id="hn-team"></div>`);
+    $("hn-team").appendChild(btCardRow(t.cards));
+  }));
   const l = $("hn-list"); if(l) l.scrollTop = l.scrollHeight;
   const f = $("hn-form"); if(f){ $("hn-in").value = keep; f.addEventListener("submit", ev => { ev.preventDefault(); hnSay(); }); }
 }

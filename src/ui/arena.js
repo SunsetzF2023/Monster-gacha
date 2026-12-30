@@ -54,7 +54,6 @@ function arTitle(rank){ const t = AR_TITLES.find(x => rank >= x[0] && rank <= x[
 function arTitleHtml(rank){ const t = arTitle(rank); return t ? `<span class="ar-tt ${t.c}" data-rk="${rank}" role="button" tabindex="0">${t.n}</span>` : ""; }
 /* 名字旁邊只放「一個」稱號：前 30 名的榮耀稱號是自帶的；第 31 名以後，裝配的成就稱號會取代預設的排名稱號 */
 function arBadgeFor(rank, tid){
-  if(rank <= AR_TOP) return arTitleHtml(rank);
   if(tid && typeof TTL !== "undefined" && TTL[tid] && typeof ttlHtml === "function") return ttlHtml(tid);
   return arTitleHtml(rank);
 }
