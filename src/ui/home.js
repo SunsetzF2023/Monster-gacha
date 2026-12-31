@@ -28,7 +28,8 @@ export function renderHome(){
   } else {
     const fl = document.createElement("div"); fl.className = "floater";
     const tl = document.createElement("div"); tl.className = "tilt";
-    tl.appendChild(packEl(S.sel, Math.min(220, window.innerWidth * .52))); fl.appendChild(tl); st.appendChild(fl);
+    const packW = Math.round(Math.min(205, window.innerWidth * .44, Math.max(132, window.innerHeight * .21)));
+    tl.appendChild(packEl(S.sel, packW)); fl.appendChild(tl); st.appendChild(fl);
     st.insertAdjacentHTML("beforeend", `<div class="shadow"></div><div class="cnt">×${have}</div>` +
       [[18,22,0],[78,16,.8],[84,58,1.5],[14,66,2.1],[70,84,.4]].map(([l,t,dl]) => `<span class="spark" style="left:${l}%;top:${t}%;animation-delay:${dl}s">✦</span>`).join(""));
     tl.addEventListener("click", () => startOpen(S.sel, 1));

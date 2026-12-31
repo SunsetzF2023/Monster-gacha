@@ -21,80 +21,80 @@ export async function bulkOpen(){
   if(bulkBusy) return;
   if(!totalPacks()){ toast("沒有卡包了，去市場領取吧"); go("mkt"); return; }
   bulkBusy = true; SFX.init();
-
-  /* 1. 把現在手上的卡包全部開完 */
-  const before = ownedEntries(), lv0 = S.lv, used = {}, all = [];
-  /* 只開「按下去當下手上有的」卡包；升級送的卡包留在托盤裡，由玩家決定要不要再開。
-     （以前會連鎖把升級獎勵也開掉，每級送 5 包之後會一路滾下去，10 包可以開到 Lv300 以上） */
-  /* 一次最多開 OPEN_MAX 包，超過的留在背包，下次再開；每開 40 包就讓出一次畫面並更新進度，手機不會卡死 */
-  const bk0 = $("bulk"); bk0.classList.add("on"); $("bk-res").style.display = "none"; $("bk-anim").style.display = "";
-  let budget = Math.min(OPEN_MAX, totalPacks()), done = 0; const total0 = budget;
-  $("bk-count").textContent = `正在開啟 0 / ${total0} 包……`; $("bk-stack").innerHTML = "";
-  for(const k of ownedKeys()){
-    let left = Math.min(S.packs[k], budget);
-    while(left > 0){
-      const n = Math.min(40, left), res = openPacks(k, n);
-      res.forEach(p => p.cards.forEach(x => all.push(x.c)));
-      used[k] = (used[k] || 0) + res.length; left -= n; budget -= res.length; done += res.length;
-      if(!res.length) break;
-      $("bk-count").textContent = `正在開啟 ${done} / ${total0} 包……`;
-      await new Promise(r => setTimeout(r, 0));                       // 讓畫面有機會更新，不要整個凍結
+  try{
+    /* 1. 把現在手上的卡包全部開完 */
+    const before = ownedEntries(), lv0 = S.lv, used = {}, all = [];
+    const bk0 = $("bulk"); bk0.classList.add("on"); $("bk-res").style.display = "none"; $("bk-anim").style.display = "";
+    let budget = Math.min(OPEN_MAX, totalPacks()), done = 0; const total0 = budget;
+    $("bk-count").textContent = `正在開啟 0 / ${total0} 包……`; $("bk-stack").innerHTML = "";
+    for(const k of ownedKeys()){
+      let left = Math.min(S.packs[k], budget);
+      while(left > 0){
+        const n = Math.min(40, left), res = openPacks(k, n);
+        res.forEach(p => p.cards.forEach(x => all.push(x.c)));
+        used[k] = (used[k] || 0) + res.length; left -= n; budget -= res.length; done += res.length;
+        if(!res.length) break;
+        $("bk-count").textContent = `正在開啟 ${done} / ${total0} 包……`;
+        await new Promise(r => setTimeout(r, 0));
+      }
+      if(budget <= 0) break;
     }
-    if(budget <= 0) break;
+    if(!all.length){ $("bulk").classList.remove("on"); toast("沒有可開啟的卡包"); return; }
+    BK_LV.length = 0; const bkList = pendingLv.splice(0); BK_LV.push(...bkList);
+    const lvRw = {}; bkList.forEach(x => { for(const k in x.rw) lvRw[k] = (lvRw[k] || 0) + x.rw[k]; });
+    const packN = Object.values(used).reduce((a, b) => a + b, 0), leftover = totalPacks();
+
+    /* 2. 統計 */
+    const byR = rBlank(), newKeys = new Set(), forms = {};
+    all.forEach(c => { const e = ce(c); byR[e.r]++; if(!before.has(e.key)) newKeys.add(e.key); if(e.v.id !== "base") forms[e.v.label] = (forms[e.v.label] || 0) + 1; });
+    const best = all.reduce((a, c) => !a || rIdx(ce(c).r) > rIdx(ce(a).r) || (ce(c).r === ce(a).r && info(c).pw > info(a).pw) ? c : a, null);
+    const seen = new Set();
+    const highlight = all.filter(c => { const e = ce(c); if(rIdx(e.r) >= 3) return true; if(newKeys.has(e.key) && !seen.has(e.key)){ seen.add(e.key); return true; } return false; })
+      .sort((a, b) => rIdx(ce(b).r) - rIdx(ce(a).r) || info(b).pw - info(a).pw);
+
+    /* 3. 快速演出 */
+    const bk = $("bulk");
+    const stack = $("bk-stack"); stack.innerHTML = "";
+    Object.keys(used).slice(0, 6).forEach((k, i) => { const p = packEl(k, 110, "×" + used[k]); p.style.setProperty("--i", i); p.classList.add("bk-p"); stack.appendChild(p); });
+    $("bk-count").textContent = `開完了！整理結果中……`;
+    if(best) SFX.charge(rIdx(ce(best).r));
+    for(let i = 0; i < Math.min(6, Object.keys(used).length); i++){ await sleep(110); SFX.tear(); }
+    await sleep(350);
+    bk.classList.remove("on");
+
+    /* 4. 開出 SSR 以上，先播最好那張的降臨演出 */
+    if(best && rIdx(ce(best).r) >= 3){ SFX.reveal(ce(best).r); await legend(best); } else if(best) SFX.reveal(ce(best).r);
+
+    /* 5. 總結：先展示前 3 張最高戰力/稀有度焦點卡，再列出全部重點卡 */
+    bk.classList.add("on"); $("bk-anim").style.display = "none"; $("bk-res").style.display = "";
+    $("bk-title").textContent = `開了 ${packN} 包 · ${all.length} 張卡`;
+    if(leftover > 0){ const oldCap = $("bk-cap"); if(oldCap) oldCap.remove(); $("bk-title").insertAdjacentHTML("afterend", `<p class="bk-cap" id="bk-cap">一次最多開 ${OPEN_MAX} 包，背包還有 <b>${leftover}</b> 包，再按一次繼續開</p>`); } else { const o = $("bk-cap"); if(o) o.remove(); }
+    $("bk-r").innerHTML = ORDER.map(r => `<div><span class="rbadge ${r}">${r}</span><b>${byR[r]}</b></div>`).join("");
+    const fl = Object.keys(forms);
+    $("bk-meta").innerHTML = [
+      `<div><small>圖鑑新增</small><b>${newKeys.size}</b></div>`,
+      `<div><small>等級</small><b>${lv0 === S.lv ? "Lv " + S.lv : `Lv ${lv0} → ${S.lv}`}</b></div>`,
+      `<div><small>特殊形態</small><b>${fl.reduce((a, k) => a + forms[k], 0)}</b></div>`
+    ].join("");
+    $("bk-lv").innerHTML = Object.keys(lvRw).length ? `升級獎勵（已放進卡包托盤）：${rwText(lvRw)}` : "";
+    const g = $("bk-grid"); g.innerHTML = "";
+    const topSpot = highlight.slice(0, 3);
+    const oldSpot = document.getElementById("bk-spot"); if(oldSpot) oldSpot.remove();
+    if(topSpot.length > 1){
+      const spot = document.createElement("div"); spot.id = "bk-spot";
+      spot.style.cssText = "display:grid;grid-template-columns:repeat(" + topSpot.length + ",minmax(0,1fr));gap:10px;margin:10px 0 14px";
+      topSpot.forEach(c => { const el = cardEl(c, {}); if(newKeys.has(ce(c).key)) el.insertAdjacentHTML("afterbegin", '<span class="newtag">NEW</span>'); spot.appendChild(el); });
+      g.parentNode.insertBefore(spot, g);
+    }
+    $("bk-hl").textContent = highlight.length ? `重點卡片（SSR 以上與新收錄）· ${highlight.length} 張` : "這次沒有新收錄或 SSR 以上的卡";
+    highlight.slice(0, BULK_SHOW).forEach(c => { const el = cardEl(c, { mini:1 }); if(newKeys.has(ce(c).key)) el.insertAdjacentHTML("afterbegin", '<span class="newtag">NEW</span>'); g.appendChild(el); });
+    if(highlight.length > BULK_SHOW) g.insertAdjacentHTML("beforeend", `<div class="empty" style="padding:10px 0">還有 ${highlight.length - BULK_SHOW} 張，到圖鑑查看</div>`);
+    const sm = smeltable().length; $("bk-smelt").textContent = sm ? `一鍵熔煉重複（${sm}）` : "沒有重複的卡"; $("bk-smelt").disabled = !sm;
+    $("bk-res").scrollTop = 0;
+    if(saveSize() > SAVE_SOFT) setTimeout(() => saveWarn(saveSize(), null), 400);
+  } finally {
+    bulkBusy = false; refresh();
   }
-  BK_LV.length = 0; const bkList = pendingLv.splice(0); BK_LV.push(...bkList);   // 一鍵開包升的級，先留著，回到主頁再播動畫
-  const lvRw = {}; bkList.forEach(x => { for(const k in x.rw) lvRw[k] = (lvRw[k] || 0) + x.rw[k]; });
-  const packN = Object.values(used).reduce((a, b) => a + b, 0), leftover = totalPacks();
-
-  /* 2. 統計 */
-  const byR = rBlank(), newKeys = new Set(), forms = {};
-  all.forEach(c => { const e = ce(c); byR[e.r]++; if(!before.has(e.key)) newKeys.add(e.key); if(e.v.id !== "base") forms[e.v.label] = (forms[e.v.label] || 0) + 1; });
-  const best = all.reduce((a, c) => !a || rIdx(ce(c).r) > rIdx(ce(a).r) || (ce(c).r === ce(a).r && info(c).pw > info(a).pw) ? c : a, null);
-  const seen = new Set();
-  const highlight = all.filter(c => { const e = ce(c); if(rIdx(e.r) >= 3) return true; if(newKeys.has(e.key) && !seen.has(e.key)){ seen.add(e.key); return true; } return false; })
-    .sort((a, b) => rIdx(ce(b).r) - rIdx(ce(a).r) || info(b).pw - info(a).pw);
-
-  /* 3. 快速演出 */
-  const bk = $("bulk");
-  const stack = $("bk-stack"); stack.innerHTML = "";
-  Object.keys(used).slice(0, 6).forEach((k, i) => { const p = packEl(k, 110, "×" + used[k]); p.style.setProperty("--i", i); p.classList.add("bk-p"); stack.appendChild(p); });
-  $("bk-count").textContent = `開完了！整理結果中……`;
-  SFX.charge(rIdx(ce(best).r));
-  for(let i = 0; i < Math.min(6, Object.keys(used).length); i++){ await sleep(110); SFX.tear(); }
-  await sleep(350);
-  bk.classList.remove("on");
-
-  /* 4. 開出 SSR 以上，先播最好那張的降臨演出 */
-  if(rIdx(ce(best).r) >= 3){ SFX.reveal(ce(best).r); await legend(best); } else SFX.reveal(ce(best).r);
-
-  /* 5. 總結：先展示前 3 張最高戰力/稀有度焦點卡，再列出全部重點卡 */
-  bk.classList.add("on"); $("bk-anim").style.display = "none"; $("bk-res").style.display = "";
-  $("bk-title").textContent = `開了 ${packN} 包 · ${all.length} 張卡`;
-  if(leftover > 0) $("bk-title").insertAdjacentHTML("afterend", `<p class="bk-cap" id="bk-cap">一次最多開 ${OPEN_MAX} 包，背包還有 <b>${leftover}</b> 包，再按一次繼續開</p>`); else { const o = $("bk-cap"); if(o) o.remove(); }
-  $("bk-r").innerHTML = ORDER.map(r => `<div><span class="rbadge ${r}">${r}</span><b>${byR[r]}</b></div>`).join("");
-  const fl = Object.keys(forms);
-  $("bk-meta").innerHTML = [
-    `<div><small>圖鑑新增</small><b>${newKeys.size}</b></div>`,
-    `<div><small>等級</small><b>${lv0 === S.lv ? "Lv " + S.lv : `Lv ${lv0} → ${S.lv}`}</b></div>`,
-    `<div><small>特殊形態</small><b>${fl.reduce((a, k) => a + forms[k], 0)}</b></div>`
-  ].join("");
-  $("bk-lv").innerHTML = Object.keys(lvRw).length ? `升級獎勵（已放進卡包托盤）：${rwText(lvRw)}` : "";
-  const g = $("bk-grid"); g.innerHTML = "";
-  const topSpot = highlight.slice(0, 3);
-  const oldSpot = document.getElementById("bk-spot"); if(oldSpot) oldSpot.remove();
-  if(topSpot.length > 1){
-    const spot = document.createElement("div"); spot.id = "bk-spot";
-    spot.style.cssText = "display:grid;grid-template-columns:repeat(" + topSpot.length + ",minmax(0,1fr));gap:10px;margin:10px 0 14px";
-    topSpot.forEach(c => { const el = cardEl(c, {}); if(newKeys.has(ce(c).key)) el.insertAdjacentHTML("afterbegin", '<span class="newtag">NEW</span>'); spot.appendChild(el); });
-    g.parentNode.insertBefore(spot, g);
-  }
-  $("bk-hl").textContent = highlight.length ? `重點卡片（SSR 以上與新收錄）· ${highlight.length} 張` : "這次沒有新收錄或 SSR 以上的卡";
-  highlight.slice(0, BULK_SHOW).forEach(c => { const el = cardEl(c, { mini:1 }); if(newKeys.has(ce(c).key)) el.insertAdjacentHTML("afterbegin", '<span class="newtag">NEW</span>'); g.appendChild(el); });
-  if(highlight.length > BULK_SHOW) g.insertAdjacentHTML("beforeend", `<div class="empty" style="padding:10px 0">還有 ${highlight.length - BULK_SHOW} 張，到圖鑑查看</div>`);
-  const sm = smeltable().length; $("bk-smelt").textContent = sm ? `一鍵熔煉重複（${sm}）` : "沒有重複的卡"; $("bk-smelt").disabled = !sm;
-  $("bk-res").scrollTop = 0;
-  bulkBusy = false; refresh();
-  if(saveSize() > SAVE_SOFT) setTimeout(() => saveWarn(saveSize(), null), 400);   // 存檔已經很大，提醒玩家熔煉
 }
 
 export function closeBulk(){ $("bulk").classList.remove("on"); refresh(); if(typeof BK_LV !== "undefined" && BK_LV.length){ pendingLv.push(...BK_LV.splice(0)); setTimeout(playLevelUps, 200); } }

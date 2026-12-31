@@ -48,6 +48,7 @@ import "./ui/events.js";
 import "./ui/hallnpc.js";
 import "./ui/balance.js";
 import "./ui/cover.js";
+import "./ui/bulk.js";
 
 /* =========================================================
    進入點：頁面切換、畫面刷新、啟動
