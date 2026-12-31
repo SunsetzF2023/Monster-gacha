@@ -12,6 +12,7 @@ import { diagnoseSheet, showAccount } from "./account.js";
 import { entryCanvas } from "../core/pixel.js";
 import { avatarEntry, copyText, showFriends } from "./social.js";
 import { INFO } from "../core/stats.js";
+import { showFeedback, showFeedbackAdmin } from "./feedback.js";
 
 /* =========================================================
    我的 / 設定（夜間模式、音效、震動）/ 存檔管理
@@ -34,12 +35,16 @@ export function showSettings(){
     <div class="setrow"><div><b>震動</b><small>開出 SSR / UR 時震動（Android）</small></div><button type="button" class="sw${S.vib ? " on" : ""}" id="st-vib" aria-label="震動"></button></div>
     <div class="setrow"><div><b>雲端帳號</b><small>${!Cloud.on ? "尚未設定" : Cloud.loggedIn ? "已登入：" + esc(Cloud.sess.username || "") : "未登入（只存在這台裝置）"}</small></div><button type="button" class="obtn" id="st-acc">${Cloud.loggedIn ? "管理" : "登入"}</button></div>
     ${Cloud.isAdmin ? `<div class="setrow"><div><b>立繪工具</b><small>開發者專用</small></div><button type="button" class="obtn" id="st-dev">開啟</button></div>` : ""}
+    ${Cloud.isAdmin ? `<div class="setrow"><div><b>玩家反饋管理</b><small>開發者專用 · 查看並回覆玩家</small></div><button type="button" class="obtn" id="st-fba">管理</button></div>` : ""}
+    <div class="setrow"><div><b>意見反饋</b><small>回報 Bug、建議或查看回覆</small></div><button type="button" class="obtn" id="st-fb">反饋</button></div>
     <div class="setrow"><div><b>兌換碼</b><small>輸入兌換碼領取卡包</small></div><button type="button" class="obtn" id="st-cd">兌換</button></div>
     <div class="setrow"><div><b>雲端連線檢查</b><small>檢查伺服器設定是否正確</small></div><button type="button" class="obtn" id="st-dg">檢查</button></div>
     <div class="setrow"><div><b>本機存檔</b><small>匯出、匯入或清除</small></div><button type="button" class="obtn" id="st-save">管理</button></div>
     <p class="muted" style="margin-top:12px;text-align:center">萬怪之一 · v6 · 圖鑑 ${ENTRIES.length} 格</p>`);
   $("st-lang").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { S.lang = b.dataset.v; save(); I18N.setLang(S.lang); SFX.tap(); showSettings(); }));
   $("st-th").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { S.theme = b.dataset.v; save(); applyTheme(); SFX.tap(); showSettings(); }));
+  $("st-fb").addEventListener("click", showFeedback);
+  if($("st-fba")) $("st-fba").addEventListener("click", showFeedbackAdmin);
   $("st-cd").addEventListener("click", showCodes);
   if($("st-dev")) $("st-dev").addEventListener("click", adOpen);
   $("st-snd").addEventListener("click", () => { S.sound = !S.sound; save(); refreshLite(); if(S.sound){ SFX.init(); SFX.coin(); } showSettings(); });
@@ -58,10 +63,11 @@ export function showProfile(){
       ? `<button class="panel" type="button" id="pf-acc" style="width:100%;display:flex;align-items:center;gap:10px;padding:12px 14px;text-align:left;margin-bottom:10px"><span style="font-size:22px">☁</span><span style="flex:1"><b>${esc(Cloud.sess.username || "")}</b><small class="muted" style="display:block">雲端存檔 · ${esc(Cloud.status || "已同步")}</small></span><span class="muted">管理 ›</span></button>`
       : `<button class="pbtn gold" type="button" id="pf-acc" style="width:100%;margin-bottom:10px">☁ 登入 / 註冊雲端帳號</button><p class="muted" style="margin-bottom:10px">註冊後可以換手機繼續玩，好友也會自動互加。</p>`) : ""}
     <p class="muted">點擊頭像或下方按鈕，自由選擇內置頭像。<button type="button" class="obtn" id="pf-avatar">更換頭像</button></p>
-    <div class="acts"><button class="obtn" type="button" id="pf-set">設定</button><button class="pbtn dark" type="button" id="pf-fr">好友</button></div>`);
+    <div class="acts"><button class="obtn" type="button" id="pf-set">設定</button><button class="obtn" type="button" id="pf-fb">意見反饋</button><button class="pbtn dark" type="button" id="pf-fr">好友</button></div>`);
   const av = entryCanvas(avatarEntry()); av.style.width = "40px"; $("pf-av").appendChild(av); $("pf-av").style.cursor="pointer"; $("pf-av").onclick=showAvatarLibrary; $("pf-avatar").onclick=showAvatarLibrary;
   $("pf-n").addEventListener("change", e => { const v = e.target.value.trim().slice(0, 16); if(v){ S.name = v; save(); toast("已更新暱稱"); } });
   $("pf-set").addEventListener("click", showSettings);
+  $("pf-fb").addEventListener("click", showFeedback);
   const acc = $("pf-acc"); if(acc) acc.addEventListener("click", () => showAccount(Cloud.loggedIn ? "login" : "register")); $("pf-fr").addEventListener("click", showFriends);
   profileHooks.forEach(fn => { try{ fn(); }catch(e){} });
 }
