@@ -2,24 +2,26 @@ import { $, esc } from "../core/util.js";
 import { openSheet, closeSheet, sheetHd } from "./components.js";
 import { showCodes } from "./codes.js";
 import { btOpen } from "./battle.js";
+import { showStoryList } from "./story.js";
 import { SFX } from "../core/audio.js";
 
 /* =========================================================
    活動與更新公告彈窗（支援「下次登入不提醒」與版本更新日誌）
    ========================================================= */
-export const NOTICE_VER = "2026.12.31";
+export const NOTICE_VER = "2026.12.31-2";
 const NOTICE_KEY = "wanguai-notice-skip";
 
 export const CHANGELOG = [
   {
     ver: "2026.12.31",
-    title: "年末感謝與體驗全面升級",
+    title: "新劇情上線、混沌一鍵掃蕩與戰團引導",
     items: [
-      "新增「意見反饋」功能（設定／我的），可直接回報問題並查看開發者回覆",
-      "修復一鍵開包按鈕無反應與手機端主頁卡包遮擋等級條的問題",
+      "全新主線劇情「異界編年史」（5 章互動劇情）上線！首次閱讀每章皆送卡包獎勵",
+      "討伐混沌新增「⚡ 一鍵掃蕩」功能，自動用防守隊模擬剩餘次數並一次領取碎片與卡包",
+      "戰團新增三步驟新手引導與「一鍵加入推薦戰團」，世界戰團全面開放直接加入",
       "卡包稀有度徽章完整顯示，市場與機率說明支援點擊卡包查看精確機率",
-      "世界戰團開放直接點擊加入，戰團戰對手列表秒開不轉圈",
-      "新增「活動與更新公告」彈窗與更新日誌"
+      "修復一鍵開包按鈕無反應與手機端主頁卡包遮擋等級條的問題",
+      "新增「意見反饋」與「活動與更新公告」彈窗（支援本次版本不再自動提醒）"
     ]
   },
   {
@@ -35,6 +37,14 @@ export const CHANGELOG = [
 
 export const ACTIVE_EVENTS = [
   {
+    tag: "全新劇情",
+    color: "#9a5ce6",
+    title: "📖 異界編年史（5 章主線劇情開放）",
+    desc: "揭開異次元裂隙、暗影異變、混沌「X」污染與古戰團的秘密！含互動選項，每章首讀免費領基礎包、變異包、幸運包與黃金包。",
+    btn: "立即閱讀",
+    act: () => { closeSheet(); showStoryList(); }
+  },
+  {
     tag: "跨年限定",
     color: "#e0533c",
     title: "2026 年末感謝 · 9 組豪禮兌換碼",
@@ -45,8 +55,8 @@ export const ACTIVE_EVENTS = [
   {
     tag: "常駐活動",
     color: "#4a87e6",
-    title: "限時試煉 · 混沌入侵 · 戰團戰",
-    desc: "每 3 天輪換試煉規則、全服共討混沌頭目，加入戰團每日建設還能兌換傳說包！",
+    title: "討伐混沌一鍵掃蕩 · 戰團新手引導",
+    desc: "混沌入侵現已支援一鍵掃蕩！還沒入團的召喚師可前往戰團一鍵加入活躍戰團，每週免費換傳說包。",
     btn: "前往活動",
     act: () => { closeSheet(); btOpen("events"); }
   }
@@ -59,7 +69,7 @@ export function shouldAutoNotice(){
   if($("mask") && $("mask").classList.contains("on")) return false;
   if($("open") && $("open").classList.contains("on")) return false;
   if($("bulk") && $("bulk").classList.contains("on")) return false;
-  if($("cover") && $("cover").classList.contains("on")) return false;
+  if($("cover") && !$("cover").classList.contains("out")) return false;
   if(location.hash && location.hash.length > 2) return false;
   return true;
 }

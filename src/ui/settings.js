@@ -14,6 +14,7 @@ import { avatarEntry, copyText, showFriends } from "./social.js";
 import { INFO } from "../core/stats.js";
 import { showFeedback, showFeedbackAdmin } from "./feedback.js";
 import { showNotice } from "./notice.js";
+import { showStoryList } from "./story.js";
 
 /* =========================================================
    我的 / 設定（夜間模式、音效、震動）/ 存檔管理
@@ -39,6 +40,7 @@ export function showSettings(){
     ${Cloud.isAdmin ? `<div class="setrow"><div><b>玩家反饋管理</b><small>開發者專用 · 查看並回覆玩家</small></div><button type="button" class="obtn" id="st-fba">管理</button></div>` : ""}
     <div class="setrow"><div><b>意見反饋</b><small>回報 Bug、建議或查看回覆</small></div><button type="button" class="obtn" id="st-fb">反饋</button></div>
     <div class="setrow"><div><b>活動與更新公告</b><small>查看熱門活動與版本更新日誌</small></div><button type="button" class="obtn" id="st-nt">查看</button></div>
+    <div class="setrow"><div><b>異界編年史（劇情）</b><small>閱讀 5 章主線劇情領卡包</small></div><button type="button" class="obtn" id="st-story">閱讀</button></div>
     <div class="setrow"><div><b>兌換碼</b><small>輸入兌換碼領取卡包</small></div><button type="button" class="obtn" id="st-cd">兌換</button></div>
     <div class="setrow"><div><b>雲端連線檢查</b><small>檢查伺服器設定是否正確</small></div><button type="button" class="obtn" id="st-dg">檢查</button></div>
     <div class="setrow"><div><b>本機存檔</b><small>匯出、匯入或清除</small></div><button type="button" class="obtn" id="st-save">管理</button></div>
@@ -47,6 +49,7 @@ export function showSettings(){
   $("st-th").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { S.theme = b.dataset.v; save(); applyTheme(); SFX.tap(); showSettings(); }));
   $("st-fb").addEventListener("click", showFeedback);
   $("st-nt").addEventListener("click", () => showNotice(false));
+  $("st-story").addEventListener("click", showStoryList);
   if($("st-fba")) $("st-fba").addEventListener("click", showFeedbackAdmin);
   $("st-cd").addEventListener("click", showCodes);
   if($("st-dev")) $("st-dev").addEventListener("click", adOpen);

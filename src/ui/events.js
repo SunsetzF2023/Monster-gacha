@@ -5,7 +5,7 @@ import { ARX, AR_BANDS, arNames, arNpcList, arTeam } from "./arena.js";
 import { ENTRIES, M, ORDER, ce, rIdx } from "../core/catalog.js";
 import { addPacksTo, cardFrom, onOpenPacks, rwText } from "../core/gacha.js";
 import { TITLES, TTL, npcTitle, snapTitle, ttlAfterBattle, ttlCheckNew, ttlHtml } from "./titles.js";
-import { btStyle } from "../core/battle-engine.js";
+import { btSimulate, btStyle } from "../core/battle-engine.js";
 import { TRAITS } from "../data/flavor.js";
 import { info } from "../core/stats.js";
 import { BT, btBody, btCardRow, btClose, btEnsureTeam, btHooks, btOpen, btTitles, btView, btViews, teamCards, teamPower } from "./battle.js";
@@ -19,6 +19,7 @@ import { showAccount } from "./account.js";
 import { PACKS } from "../data/registry.js";
 import { showDetail } from "./detail.js";
 import { trophies } from "./trophies.js";
+import { showStoryList, storyUnreadCount } from "./story.js";
 
 /* =========================================================
    活動與戰團（v33）
@@ -244,20 +245,48 @@ export function evChaosState(){ const E = evS(), wk = evSeason(EV_WEEK_DAYS); if
 /* 人機戰團與散人一起出手：全服總傷害隨時間成長 */
 export function evChaosNpcTotal(wk){ if(evBal.chaosNpcTotal) return evBal.chaosNpcTotal(wk); const p = Math.min(1, (evNow() - wk * 864e5 * EV_WEEK_DAYS) / (864e5 * EV_WEEK_DAYS)); return Math.floor(EV_CHAOS_HP * .78 * Math.pow(p, .85)); }
 export async function evChaosView(b){
-  const C = evChaosState(), wk = C.week, boss = evChaosBoss(wk);
+  const C = evChaosState(), wk = C.week, boss = evChaosBoss(wk), leftHits = Math.max(0, EV_CHAOS_DAY - C.dayHits);
   b.innerHTML = `<div class="panel ev-hero chaos"><div class="ev-kick">混沌入侵 · 本週剩 ${evLeft(EV_WEEK_DAYS)}</div><h3>${esc(boss.name)}</h3>
       <p>召喚師召喚了太多異次元生靈，多元宇宙互相碰撞崩毀，裂縫中湧出被<b class="xr-word">污染（X）</b>的混沌生靈。所有召喚師與戰團一起討伐它！</p>
       <div class="ev-hp"><i id="ev-chp" style="width:100%"></i><span id="ev-chpt">讀取中…</span></div>
-      <div class="ev-chips"><span>我本週傷害：<b id="ev-cmy">${evBig(C.dmg)}</b></span><span>今天剩餘：<b>${EV_CHAOS_DAY - C.dayHits}</b> / ${EV_CHAOS_DAY} 次（免費）</span></div></div>
+      <div class="ev-chips"><span>我本週傷害：<b id="ev-cmy">${evBig(C.dmg)}</b></span><span>今天剩餘：<b>${leftHits}</b> / ${EV_CHAOS_DAY} 次（免費）</span></div></div>
     <div class="panel"><div class="goal">混沌生靈<span class="xr-pill">X 污染</span></div><div id="ev-cb"></div>
-      <p class="muted">每天 ${EV_CHAOS_DAY} 次免費討伐；不論勝負，依造成的傷害給碎片和卡包。點卡片可以查看混沌生靈的資料。污染（X）是被多元宇宙侵蝕的生靈，玩家無法收服。</p>
-      <div class="acts"><button class="obtn" type="button" id="ev-cbd">傷害排行</button><button class="pbtn gold xr-btn" type="button" id="ev-cgo">討伐</button></div></div>`;
+      <p class="muted">每天 ${EV_CHAOS_DAY} 次免費討伐；不論勝負，依造成的傷害給碎片和卡包。不想慢慢看動畫可直接「一鍵掃蕩」，系統會用你的防守隊模擬剩餘次數並直接發獎。</p>
+      <div class="acts"><button class="obtn" type="button" id="ev-cbd">傷害排行</button><button class="obtn" type="button" id="ev-csweep" ${leftHits <= 0 ? "disabled" : ""}>⚡ 一鍵掃蕩（${leftHits}）</button><button class="pbtn gold xr-btn" type="button" id="ev-cgo" ${leftHits <= 0 ? "disabled" : ""}>討伐</button></div></div>`;
   $("ev-cb").appendChild(btCardRow(boss.cards, { owner:"混沌生靈 · 污染（X）" }));
   $("ev-cbd").addEventListener("click", () => evChaosBoardSheet(wk));
   $("ev-cgo").addEventListener("click", () => {
     if(!btEnsureTeam().length){ toast("你還沒有防守隊"); return; }
     if(C.dayHits >= EV_CHAOS_DAY){ toast("今天的討伐次數用完了，明天再來"); return; }
     btView("pre", { kind:"chaos", name:boss.name, cards:boss.cards, scale:boss.scale, label:"混沌入侵", from:"chaos" });
+  });
+  $("ev-csweep").addEventListener("click", () => {
+    const mine = btEnsureTeam();
+    if(!mine.length){ toast("你還沒有防守隊，先去開包並配將吧"); return; }
+    const rem = EV_CHAOS_DAY - C.dayHits;
+    if(rem <= 0){ toast("今天的討伐次數用完了，明天再來"); return; }
+    const E = evS(), totRw = {};
+    let totDmg = 0, totDust = 0;
+    for(let i = 0; i < rem; i++){
+      const sim = btSimulate(mine, boss.cards, hnum("chaos-sweep:" + wk + ":" + today() + ":" + C.dayHits + ":" + i), { scaleB:boss.scale });
+      const bMax = sim.init.filter(u => u.side === "B").reduce((a, u) => a + u.max, 0);
+      const dmg = Math.round(bMax * (1 - sim.left.B) * 10);
+      C.dmg += dmg; C.dayHits++; E.stat.chaosDmg = (E.stat.chaosDmg || 0) + dmg; E.gcoin += 5;
+      const dust = Math.min(300, Math.round(dmg / 60));
+      const rw = dmg >= 12000 ? { gold:1, basic:2 } : dmg >= 6000 ? { lucky:1, basic:1 } : { basic:1 };
+      S.dust += dust; addPacksTo(rw);
+      totDmg += dmg; totDust += dust;
+      for(const k in rw) totRw[k] = (totRw[k] || 0) + rw[k];
+      evRpc("mg_chaos_hit", { p_dmg:dmg }).catch(() => {});
+    }
+    save(); refresh(); SFX.coin();
+    openSheet(sheetHd("混沌一鍵掃蕩完成 ⚡", false) + `
+      <p style="text-align:center;font-size:15px;margin:6px 0">完成 <b>${rem}</b> 次討伐 · 共造成 <b style="color:var(--gold)">${fmt(totDmg)}</b> 點混沌傷害</p>
+      <p class="muted" style="text-align:center">獲得 <b>+${fmt(totDust)}</b> 碎片、戰團幣 <b>+${rem * 5}</b> 與以下卡包：</p>
+      <div class="rwds" id="ev-swrw"></div>
+      <div class="acts"><button class="pbtn gold" type="button" data-x>收下獎勵</button></div>`);
+    rewardRow($("ev-swrw"), totRw, 60);
+    btView("chaos");
   });
   let real = 0; try{ const r = await evRpc("mg_chaos_board", { p_week:wk }); if(r) real = +r.total || 0; }catch(e){}
   const total = Math.min(EV_CHAOS_HP, evChaosNpcTotal(wk) + Math.max(real, C.dmg)), left = EV_CHAOS_HP - total;
@@ -464,12 +493,40 @@ export async function evGuildRank(box, me){
   box.innerHTML = `<p class="muted" style="margin:4px 2px 8px">本週戰團戰積分排名</p>` + rows.slice(0, 40).map((g, i) => `<div class="ev-row${g.mine ? " me" : ""}"><span class="ev-rk">${i + 1}</span>${evBadge(g.badge)}<b>${esc(g.name)}<small> Lv ${g.lv} · ${g.members} 人</small></b><span class="ev-v">${fmt(g.war)} 分</span></div>`).join("");
 }
 export async function evGuildJoinView(b){
-  b.innerHTML = `<div class="panel ev-hero guild"><div class="ev-kick">戰團</div><h3>加入或建立戰團</h3><p>和其他召喚師一起建設戰團、完成每週任務、討伐混沌、在戰團戰中一較高下。</p></div>
+  b.innerHTML = `<div class="panel ev-hero guild"><div class="ev-kick">戰團 · 新手引導</div><h3>加入或建立戰團</h3>
+      <p>還沒加入戰團？三步帶你輕鬆上手，每週免費白嫖黃金包與傳說包！</p>
+      <div style="text-align:left;font-size:12.5px;line-height:1.65;margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.22)">
+        <div><b>① 免費加入戰團</b>：點下方任意戰團的「加入」，或按一鍵推薦入團（也可花 20 基礎包自建）。</div>
+        <div><b>② 每日建設 & 戰團戰</b>：進團後每天點 2 下建設 + 打戰團戰，輕鬆賺戰團幣與全團週任務獎勵。</div>
+        <div><b>③ 戰團商店換豪禮</b>：用戰團幣每週免費兌換幸運包、黃金包、超稀有包與傳說包！</div>
+      </div>
+      <div class="acts" style="margin-top:10px"><button class="pbtn gold" type="button" id="ev-gquick">⚡ 一鍵加入推薦戰團</button></div>
+    </div>
     <div class="panel"><div class="goal">建立戰團<span>消耗 20 個基礎包</span></div><input class="io" id="ev-gn" maxlength="12" placeholder="戰團名稱（2~12 字）"><div class="ev-badges" id="ev-gbs"></div>
       <div class="acts"><button class="pbtn gold" type="button" id="ev-gc">建立</button></div></div>
     <div class="panel"><div class="goal">搜尋戰團</div><input class="io" id="ev-gq" placeholder="輸入戰團名稱，留空列出全部"><div id="ev-gl"><p class="muted">讀取中…</p></div></div>`;
-  let badge = "g1"; const B = $("ev-gbs");
+  let badge = "g1", curList = []; const B = $("ev-gbs");
   EV_BADGES.forEach(x => { const bt = document.createElement("button"); bt.type = "button"; bt.className = "ev-bpick" + (x[0] === badge ? " on" : ""); bt.innerHTML = evBadge(x[0]); bt.addEventListener("click", () => { badge = x[0]; B.querySelectorAll(".ev-bpick").forEach(y => y.classList.toggle("on", y === bt)); }); B.appendChild(bt); });
+  const joinGuild = async g => {
+    if(g.world){
+      let r = await evRpc("mg_guild_create", { p_name:g.name, p_badge:g.badge });
+      if(r && r.error === "name_taken"){
+        const found = ((await evRpc("mg_guild_list", { p_q:g.name })) || []).find(x => x.name === g.name);
+        if(found) r = await evRpc("mg_guild_join", { p_gid:found.id });
+      }
+      if(r && r.ok){ SFX.coin(); toast(`歡迎加入「${g.name}」！去「建設」領今天的戰團幣吧`); btView("guild"); }
+      else toast({ full:"戰團已滿", in_guild:"你已經在戰團裡了" }[r && r.error] || "加入失敗");
+      return;
+    }
+    const r = await evRpc("mg_guild_join", { p_gid:g.id });
+    if(r && r.ok){ SFX.coin(); toast(`歡迎加入「${g.name}」！去「建設」領今天的戰團幣吧`); btView("guild"); }
+    else toast({ full:"戰團已滿", in_guild:"你已經在戰團裡了" }[r && r.error] || "加入失敗");
+  };
+  $("ev-gquick").addEventListener("click", async () => {
+    const pick = curList.find(g => g.members < g.cap);
+    if(!pick){ toast("正在載入推薦戰團，請稍候再按一次"); return; }
+    await joinGuild(pick);
+  });
   $("ev-gc").addEventListener("click", async () => {
     const n = $("ev-gn").value.trim(); if(n.length < 2){ toast("名稱至少 2 個字"); return; } if((S.packs.basic || 0) < 20){ toast("基礎包不夠（需要 20 個）"); return; }
     const r = await evRpc("mg_guild_create", { p_name:n, p_badge:badge });
@@ -485,24 +542,11 @@ export async function evGuildJoinView(b){
       .filter(g => !seen.has(g.name) && (!q || g.name.includes(q)))
       .map(g => ({ ...g, cap:30, members:Math.min(28, Math.max(8, g.members)), notice:"歡迎活躍召喚師加入或切磋", world:true }));
     const list = [...real, ...world];
+    curList = list;
     const L = $("ev-gl"); if(!L) return;
     L.innerHTML = list.length ? "" : `<p class="muted" style="padding:10px 0">還沒有符合的戰團，自己建立一個吧！</p>`;
     list.forEach(g => { const d = document.createElement("div"); d.className = "ev-row"; d.innerHTML = `${evBadge(g.badge)}<b>${esc(g.name)}<small> Lv ${g.lv} · ${g.members} / ${g.cap} 人${g.notice ? " · " + esc(g.notice.slice(0, 20)) : ""}</small></b><button class="pbtn gold" type="button" ${g.members >= g.cap ? "disabled" : ""}>${g.members >= g.cap ? "已滿" : "加入"}</button>`;
-      d.querySelector("button").addEventListener("click", async () => {
-        if(g.world){
-          let r = await evRpc("mg_guild_create", { p_name:g.name, p_badge:g.badge });
-          if(r && r.error === "name_taken"){
-            const found = ((await evRpc("mg_guild_list", { p_q:g.name })) || []).find(x => x.name === g.name);
-            if(found) r = await evRpc("mg_guild_join", { p_gid:found.id });
-          }
-          if(r && r.ok){ SFX.coin(); toast(`已加入「${g.name}」！`); btView("guild"); }
-          else toast({ full:"戰團已滿", in_guild:"你已經在戰團裡了" }[r && r.error] || "加入失敗");
-          return;
-        }
-        const r = await evRpc("mg_guild_join", { p_gid:g.id });
-        if(r && r.ok){ SFX.coin(); toast(`已加入「${g.name}」`); btView("guild"); }
-        else toast({ full:"戰團已滿", in_guild:"你已經在戰團裡了" }[r && r.error] || "加入失敗");
-      });
+      d.querySelector("button").addEventListener("click", () => joinGuild(g));
       L.appendChild(d); });
   };
   let tm = null; $("ev-gq").addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(load, 400); });
@@ -521,13 +565,15 @@ export async function evGwarHit(target, win){
    活動大廳
    ========================================================= */
 export function evHub(b){
-  const T = evTrial(), C = evChaosState(), R = evRace();
+  const T = evTrial(), C = evChaosState(), R = evRace(), unread = storyUnreadCount();
   b.innerHTML = `<div class="ev-lore"><b>多元宇宙告急</b><p>召喚師們召喚了太多異次元生靈，世界之間開始互相碰撞崩毀。限時試煉、混沌討伐、開包爭鋒，證明你是最強的召喚師！所有活動都不消耗卡包。</p></div>
+    <button class="ev-card race" type="button" id="ev-story"><div><small>新劇情 · 異界編年史</small><b>📖 主線劇情（5 章）</b><p>探索裂隙起源、混沌之潮與戰團秘辛，首讀送卡包</p></div><em>${unread ? `未讀 ${unread} 章` : "重溫劇情"}</em></button>
     <button class="ev-card trial" type="button" data-v="trial"><div><small>限時試煉 · 剩 ${evLeft(EV_TRIAL_DAYS)}</small><b>${esc(T.rule.n)}</b><p>${esc(T.rule.d)}</p></div><em>已勝 ${T.st.wins} 位</em></button>
-    <button class="ev-card chaos" type="button" data-v="chaos"><div><small>混沌入侵 · 剩 ${evLeft(EV_WEEK_DAYS)}</small><b>${esc(evChaosBoss(C.week).name)}</b><p>全服討伐<span class="xr-word">污染（X）</span>生靈</p></div><em>今天 ${EV_CHAOS_DAY - C.dayHits} 次</em></button>
+    <button class="ev-card chaos" type="button" data-v="chaos"><div><small>混沌入侵 · 剩 ${evLeft(EV_WEEK_DAYS)}</small><b>${esc(evChaosBoss(C.week).name)}</b><p>全服討伐<span class="xr-word">污染（X）</span>生靈 · 支援一鍵掃蕩</p></div><em>今天 ${EV_CHAOS_DAY - C.dayHits} 次</em></button>
     <button class="ev-card race" type="button" data-v="race"><div><small>開包爭鋒 · 剩 ${evLeft(EV_WEEK_DAYS)}</small><b>誰是開包之王</b><p>開越多包排名越前，每日階段獎勵</p></div><em>今天 ${fmt(R.dayOpens)} 包</em></button>
-    <button class="ev-card guild" type="button" data-v="guild"><div><small>戰團</small><b>召喚師戰團</b><p>建設、任務、商店、戰團戰</p></div><em>›</em></button>`;
-  b.querySelectorAll(".ev-card").forEach(x => x.addEventListener("click", () => btView(x.dataset.v)));
+    <button class="ev-card guild" type="button" data-v="guild"><div><small>戰團 · 新手引導</small><b>召喚師戰團</b><p>一鍵加入活躍戰團 · 每日建設換黃金／傳說包</p></div><em>›</em></button>`;
+  $("ev-story").addEventListener("click", () => { SFX.tap(); showStoryList(); });
+  b.querySelectorAll(".ev-card[data-v]").forEach(x => x.addEventListener("click", () => btView(x.dataset.v)));
 }
 export async function evBoardSheet(title, rowsP, val){
   openSheet(sheetHd(esc(title)) + `<div id="ev-bl"><p class="muted">讀取中…</p></div>`);

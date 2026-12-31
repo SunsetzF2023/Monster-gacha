@@ -1,4 +1,5 @@
 import { SFX } from "../core/audio.js";
+import { maybeAutoNotice } from "./notice.js";
 
 /* =========================================================
    封面（v33）：每次打開遊戲先看到封面與世界觀，點「開始召喚」進入
@@ -18,7 +19,7 @@ import { SFX } from "../core/audio.js";
     if(el.classList.contains("out")) return;
     try{ sessionStorage.setItem("mg-cover", "1"); }catch(e){}
     try{ SFX.init(); SFX.coin(); }catch(e){}
-    el.classList.add("out"); document.body.classList.remove("noscroll"); setTimeout(() => el.remove(), 600);
+    el.classList.add("out"); document.body.classList.remove("noscroll"); setTimeout(() => { el.remove(); maybeAutoNotice(); }, 600);
   };
   el.addEventListener("click", enter);
   document.addEventListener("keydown", function k(ev){ if(ev.key === "Enter" || ev.key === " "){ document.removeEventListener("keydown", k); enter(); } });
