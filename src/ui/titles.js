@@ -37,9 +37,20 @@ export const TITLES = [
   ["myth",    "神話之主",   4, "擁有 5 種不同的神話（M）卡",     () => [ttlRar("M", true), 5]],
   ["ladder1", "天梯新星",   2, "天梯積分達到 500",               () => [ttlPts(), 500]],
   ["ladder2", "天梯強者",   3, "天梯積分達到 1,500",             () => [ttlPts(), 1500]],
-  ["social",  "交際達人",   1, "擁有 5 位好友",                  () => [ttlFriends(), 5]]
+  ["social",  "交際達人",   1, "擁有 5 位好友",                  () => [ttlFriends(), 5]],
+  ["ar_silver",   "白銀召喚師", 1, "天梯排名進入前 600 名",        () => [arRankProg(600), 1]],
+  ["ar_gold",     "黃金召喚師", 2, "天梯排名進入前 300 名",        () => [arRankProg(300), 1]],
+  ["ar_diamond",  "鑽石召喚師", 2, "天梯排名進入前 100 名",        () => [arRankProg(100), 1]],
+  ["ar_hall",     "殿堂召喚師", 3, "天梯排名進入前 30 名",         () => [arRankProg(30), 1]],
+  ["ar_peak",     "巔峰召喚師", 3, "天梯排名進入前 25 名",         () => [arRankProg(25), 1]],
+  ["ar_supreme",  "至尊召喚師", 3, "天梯排名進入前 20 名",         () => [arRankProg(20), 1]],
+  ["ar_master",   "主宰召喚師", 4, "天梯排名進入前 10 名",         () => [arRankProg(10), 1]],
+  ["ar_wuji",     "無極召喚師", 4, "天梯排名進入前 4 名",          () => [arRankProg(4), 1]],
+  ["ar_taichu",   "太初召喚師", 4, "天梯排名進入前 3 名",          () => [arRankProg(3), 1]],
+  ["ar_hongmeng", "鴻蒙召喚師", 4, "天梯排名進入前 2 名",          () => [arRankProg(2), 1]],
+  ["ar_chaos",    "混沌召喚師", 4, "天梯排名登上第 1 名",          () => [arRankProg(1), 1]]
 ];
-export const TTL = Object.fromEntries(TITLES.map(t => [t[0], { id:t[0], n:t[1], tier:t[2], d:t[3], p:t[4] }]));
+export const TTL = Object.fromEntries(TITLES.map(t => [t[0], { id:t[0], n:t[1], tier:t.tier || t[2], d:t[3], p:t[4] }]));
 
 /* ---------- 進度來源 ---------- */
 export function ttlStat(k){ return (S.ttlStat && S.ttlStat[k]) || 0; }
@@ -48,6 +59,8 @@ export function ttlLoss(){ return (S.battle && S.battle.l) || 0; }
 export function ttlDex(){ try{ return ownedEntries().size; }catch(e){ return 0; } }
 export function ttlRar(r, distinct){ try{ const a = S.cards.filter(c => ce(c).r === r); return distinct ? new Set(a.map(c => c.m)).size : a.length; }catch(e){ return 0; } }
 export function ttlPts(){ try{ return typeof arMyPts === "function" ? arMyPts() : 0; }catch(e){ return 0; } }
+export function arRankProg(maxRank){ const b = S.arBestRank || 99999; return b <= maxRank ? 1 : 0; }
+export function recordArRank(rank){ if(!rank || rank < 1) return; if(!S.arBestRank || rank < S.arBestRank){ S.arBestRank = rank; save(); } }
 export function ttlFriends(){ return ((typeof Cloud !== "undefined" && Cloud.friends) ? Cloud.friends.length : 0) + (S.friends || []).length; }
 export function ttlProgress(id){ try{ const [a, b] = TTL[id].p(); return [Math.max(0, a || 0), b]; }catch(e){ return [0, 1]; } }
 export const ttlUnlocked = id => { const [a, b] = ttlProgress(id); return a >= b; };
@@ -88,7 +101,7 @@ export function ttlCheckNew(){
 export function showTitles(){
   const cur = myTitle(), list = [...TITLES].sort((a, b) => ttlUnlocked(b[0]) - ttlUnlocked(a[0]) || b[2] - a[2]);
   const got = TITLES.filter(t => ttlUnlocked(t[0])).length;
-  openSheet(sheetHd("稱號") + `<p class="muted">已解鎖 <b>${got}</b> / ${TITLES.length}。裝配的稱號會顯示在天梯、好友列表、聊天室和戰前畫面，不加戰力。排名稱號（混沌、鴻蒙……）依天梯排名自動獲得。</p>
+  openSheet(sheetHd("稱號") + `<p class="muted">已解鎖 <b>${got}</b> / ${TITLES.length}。裝配的稱號（含天梯段位稱號與成就稱號）會顯示在天梯、好友列表、聊天室、戰團和「我的」頁面，不加戰力。</p>
     <div class="ttl-cur">目前裝配：${cur ? ttlHtml(cur) : '<span class="muted">（未裝配）</span>'}${cur ? '<button class="obtn" type="button" id="ttl-off">卸下</button>' : ""}</div>
     <div id="ttl-list"></div>`);
   const L = $("ttl-list");

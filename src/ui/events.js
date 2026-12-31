@@ -422,7 +422,7 @@ export function evGuildShop(box){
     $("ev-shop").appendChild(el); });
 }
 export async function evGuildWar(box, me){
-  box.innerHTML = `<p class="muted" style="margin:4px 2px 8px">挑戰其他戰團的成員（包括人機戰團）：勝 +10、敗 +2 戰團戰積分。每天 ${EV_GWAR_DAY} 次，同一位對手每天一次。本週戰團排名依戰團戰積分。</p><p class="muted">今天剩餘 <b>${Math.max(0, EV_GWAR_DAY - (me.my.war_hits || 0))}</b> 次</p><div id="ev-gw"><p class="muted">尋找對手…</p></div>`;
+  box.innerHTML = `<p class="muted" style="margin:4px 2px 8px">挑戰其他戰團的守護者：勝 +10、敗 +2 戰團戰積分。每天 ${EV_GWAR_DAY} 次，同一位對手每天一次。本週戰團排名依戰團戰積分。</p><p class="muted">今天剩餘 <b>${Math.max(0, EV_GWAR_DAY - (me.my.war_hits || 0))}</b> 次</p><div id="ev-gw"><p class="muted">尋找對手…</p></div>`;
   let list = []; try{ list = (await evRpc("mg_gwar_targets")) || []; }catch(e){}
   const L = $("ev-gw"); if(!L) return; L.innerHTML = "";
   const E = evS(); E.gwarHit = E.gwarHit && E.gwarHit.day === today() ? E.gwarHit : { day:today(), ids:[] };
@@ -441,7 +441,10 @@ export async function evGuildRank(box, me){
   box.innerHTML = `<p class="muted">讀取中…</p>`;
   let real = []; try{ real = (await evRpc("mg_guild_list", { p_q:"" })) || []; }catch(e){}
   const rows = [];
-  real.forEach(g => rows.push({ id:g.id, name:g.name, badge:g.badge, lv:g.lv, members:g.members, war:g.war_pts, mine:me && me.guild && me.guild.id === g.id }));
+  real.filter(g => g.members > 0 || (me && me.guild && me.guild.id === g.id))
+    .forEach(g => rows.push({ id:g.id, name:g.name, badge:g.badge, lv:g.lv, members:Math.max(1, g.members), war:g.war_pts, mine:me && me.guild && me.guild.id === g.id }));
+  const seen = new Set(rows.map(r => r.name));
+  evNpcGuilds(evSeason(EV_WEEK_DAYS)).forEach(g => { if(!seen.has(g.name)) rows.push(g); });
   rows.sort((a, b) => b.war - a.war);
   box.innerHTML = `<p class="muted" style="margin:4px 2px 8px">本週戰團戰積分排名</p>` + rows.slice(0, 40).map((g, i) => `<div class="ev-row${g.mine ? " me" : ""}"><span class="ev-rk">${i + 1}</span>${evBadge(g.badge)}<b>${esc(g.name)}<small> Lv ${g.lv} · ${g.members} 人</small></b><span class="ev-v">${fmt(g.war)} 分</span></div>`).join("");
 }
@@ -458,12 +461,26 @@ export async function evGuildJoinView(b){
     if(r && r.ok){ S.packs.basic -= 20; save(); refresh(); SFX.coin(); toast(`戰團「${n}」建立成功！`); btView("guild"); }
     else toast({ name_taken:"這個名稱已經有人用了", in_guild:"你已經在戰團裡了", bad_name:"名稱要 2~12 字" }[r && r.error] || "建立失敗");
   });
-  const load = async () => { let list = []; try{ list = (await evRpc("mg_guild_list", { p_q:$("ev-gq").value.trim() })) || []; }catch(e){}
+  const load = async () => {
+    const q = $("ev-gq").value.trim();
+    let real = []; try{ real = (await evRpc("mg_guild_list", { p_q:q })) || []; }catch(e){}
+    real = real.filter(g => g.members > 0);
+    const seen = new Set(real.map(g => g.name));
+    const world = evNpcGuilds(evSeason(EV_WEEK_DAYS))
+      .filter(g => !seen.has(g.name) && (!q || g.name.includes(q)))
+      .map(g => ({ ...g, cap:30, members:Math.min(28, Math.max(8, g.members)), notice:"歡迎活躍召喚師加入或切磋", world:true }));
+    const list = [...real, ...world];
     const L = $("ev-gl"); if(!L) return;
     L.innerHTML = list.length ? "" : `<p class="muted" style="padding:10px 0">還沒有符合的戰團，自己建立一個吧！</p>`;
     list.forEach(g => { const d = document.createElement("div"); d.className = "ev-row"; d.innerHTML = `${evBadge(g.badge)}<b>${esc(g.name)}<small> Lv ${g.lv} · ${g.members} / ${g.cap} 人${g.notice ? " · " + esc(g.notice.slice(0, 20)) : ""}</small></b><button class="pbtn gold" type="button" ${g.members >= g.cap ? "disabled" : ""}>${g.members >= g.cap ? "已滿" : "加入"}</button>`;
-      d.querySelector("button").addEventListener("click", async () => { const r = await evRpc("mg_guild_join", { p_gid:g.id }); if(r && r.ok){ SFX.coin(); toast(`已加入「${g.name}」`); btView("guild"); } else toast({ full:"戰團已滿", in_guild:"你已經在戰團裡了" }[r && r.error] || "加入失敗"); });
-      L.appendChild(d); }); };
+      d.querySelector("button").addEventListener("click", async () => {
+        if(g.world){ toast(`「${g.name}」目前採菁英邀請制，請加入其他開放戰團或自建戰團！`); return; }
+        const r = await evRpc("mg_guild_join", { p_gid:g.id });
+        if(r && r.ok){ SFX.coin(); toast(`已加入「${g.name}」`); btView("guild"); }
+        else toast({ full:"戰團已滿", in_guild:"你已經在戰團裡了" }[r && r.error] || "加入失敗");
+      });
+      L.appendChild(d); });
+  };
   let tm = null; $("ev-gq").addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(load, 400); });
   load();
 }

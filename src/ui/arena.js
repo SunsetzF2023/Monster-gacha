@@ -4,7 +4,7 @@ import { avatarEntry, unsnap } from "./social.js";
 import { info } from "../core/stats.js";
 import { BT, btBody, btEnsureTeam, btHooks, btTitles, btView, btViews, teamCards } from "./battle.js";
 import { cardEl, openSheet, sheetHd } from "./components.js";
-import { TTL, myTitle, npcTitle, showTitles, ttlHtml } from "./titles.js";
+import { TTL, myTitle, npcTitle, recordArRank, showTitles, ttlHtml } from "./titles.js";
 import { $, hnum, rng, toast } from "../core/util.js";
 import { cardFrom } from "../core/gacha.js";
 import { S, save } from "../core/state.js";
@@ -210,7 +210,7 @@ export function arLoad(force){
         arLocal().pts = ARX.me.points || 0;
       }catch(e){
         if(arNoSql(e)){ ARX.cloudOk = false; ARX.me = null; ARX.err = "天梯的伺服器功能還沒啟用（需要管理員到 Supabase 執行 supabase/arena.sql），目前積分只記在這台裝置。"; }
-        else ARX.err = "連線失敗，暫時只顯示人機召喚師：" + e.message;
+        else ARX.err = "連線失敗，暫時只顯示離線召喚師名單：" + e.message;
       }
     } else ARX.me = null;
     ARX.at = Date.now(); ARX.dirty = false;
@@ -250,12 +250,10 @@ export function arCandidates(all, me){
 /* ---------- 畫面 ---------- */
 export function arBoard(b){
   const run = BT.run, alive = () => BT.view === "board" && BT.run === run && $("ar-body");
-  b.innerHTML = `<div class="ar-head"><div class="seg ar-seg" id="ar-seg"><button type="button" data-t="arena">積分天梯</button><button type="button" data-t="power">最強戰力</button></div><button class="obtn" type="button" id="ar-rule">規則</button></div>
+  ARX.tab = "arena";
+  b.innerHTML = `<div class="ar-head"><div class="seg ar-seg" id="ar-seg"><button type="button" data-t="arena" class="on">積分天梯</button></div><button class="obtn" type="button" id="ar-rule">規則</button></div>
     <div class="panel ar-me" id="ar-me"><p class="muted" style="padding:6px 0">載入中…</p></div><div id="ar-note"></div><div id="ar-body"></div>`;
-  const tabs = () => $("ar-seg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.t === ARX.tab));
-  $("ar-seg").querySelectorAll("button").forEach(x => x.addEventListener("click", () => { ARX.tab = x.dataset.t; tabs(); try{ SFX.tap(); }catch(e){} draw(); }));
   $("ar-rule").addEventListener("click", arRules);
-  tabs();
   const draw = async () => {
     if(!alive()) return;
     try{ await arDraw(alive); }
@@ -265,9 +263,8 @@ export function arBoard(b){
 }
 export async function arDraw(alive){
   const { all, me } = arLadder(), noTeam = !me.cards.length;
-  $("ar-note").innerHTML = (ARX.err ? `<p class="muted ar-note">${arEsc(ARX.err)}</p>` : (!Cloud.loggedIn && Cloud.on ? `<p class="muted ar-note">目前沒登入：積分只記在這台裝置。登入雲端帳號後，積分由伺服器結算，真人玩家也看得到你。</p>` : ""))
+  $("ar-note").innerHTML = (ARX.err ? `<p class="muted ar-note">${arEsc(ARX.err)}</p>` : (!Cloud.loggedIn && Cloud.on ? `<p class="muted ar-note">目前沒登入：積分只記在這台裝置。登入雲端帳號後，積分由伺服器結算，其他玩家也看得到你。</p>` : ""))
     + (noTeam ? `<p class="muted ar-note ar-warn">你還沒有卡片／防守隊，可以先觀摩；開幾包並配將之後就能挑戰。</p>` : "");
-  if(ARX.tab === "power"){ await arDrawPower(all, me, alive); return; }
   arMeCard(me.rank, me, "天梯排名");
   const box = $("ar-body"); box.innerHTML = "";
   box.insertAdjacentHTML("beforeend", `<div class="ar-h"><div><b>可挑戰的對手</b><small>排名附近 · 打完自動換一批</small></div><button class="obtn" type="button" id="ar-re">換一批</button></div>`);
@@ -289,19 +286,11 @@ export function arPut(box, r, o){
   catch(err){ console.error("[天梯] 列", err); if(!ARX.bug){ ARX.bug = err; box.insertAdjacentHTML("beforeend", arBugBox("第 " + o.rank + " 名", err)); } }
 }
 export function arMeCard(rank, me, label, extra){
+  try{ if(typeof recordArRank === "function") recordArRank(rank); }catch(e){}
   const local = !(arUseCloud() && ARX.me), n = local ? arLocal().n : (ARX.me.today || 0);
   $("ar-me").innerHTML = `<div class="ar-rk"><small>${label}</small><b>第 ${arFmt(rank)} 名</b></div><div class="grow"><b>${arEsc(me.name)}</b>${arBadgeFor(rank, arTitleIdOf(me))}${typeof showTitles === "function" ? '<button class="ar-ttl-btn" type="button" id="ar-ttl">稱號 ›</button>' : ""}
-    <small class="muted">積分 <b>${arFmt(me.points)}</b> · 戰力 <b>${arFmt(me.power)}</b> · 今天計分 ${n} / ${AR_DAY}${local ? " · 本機" : ""}</small>${extra || ""}</div>`;
+    <small class="muted">積分 <b>${arFmt(me.points)}</b> · 費用 <b>${arFmt(me.cards ? me.cards.reduce((s, c) => s + (info(c).hs ? info(c).hs.cost : 1), 0) : 0)}/15</b> · 今天計分 ${n} / ${AR_DAY}${local ? " · 本機" : ""}</small>${extra || ""}</div>`;
   const tb = $("ar-ttl"); if(tb) tb.addEventListener("click", () => showTitles());
-}
-export async function arDrawPower(all, me, alive){
-  const box = $("ar-body"); box.innerHTML = `<p class="muted" style="text-align:center;padding:24px 0">計算戰力中…</p>`;
-  for(let i = 0; i < ARX.npcs.length; i += 150){ ARX.npcs.slice(i, i + 150).forEach(n => arTeam(n)); await new Promise(r => setTimeout(r, 0)); if(!alive() || ARX.tab !== "power") return; }
-  const list = [...all].sort((a, b) => arPow(b) - arPow(a) || b.points - a.points || (a.me ? 1 : 0) - (b.me ? 1 : 0));
-  const myIdx = list.findIndex(r => r.me) + 1;
-  arMeCard(myIdx, me, "戰力排名", `<small class="muted">天梯排名第 ${arFmt(me.rank)} 名</small>`);
-  box.innerHTML = `<div class="ar-h ar-hall"><div><b>最強戰力 · 前 ${AR_TOP} 名</b><small>依防守隊總戰力排名，只能觀摩</small></div></div>`;
-  list.slice(0, AR_TOP).forEach((r, i) => arPut(box, r, { rank:i + 1, mode:"view", powFirst:true }));
 }
 export function arRow(r, o){
   const d = document.createElement("div"), tr = o.titleRank || o.rank;
@@ -340,9 +329,9 @@ export function arRules(){
     <p><b>落敗扣分</b>：依表現扣 10~30 分，把對手打得越殘，扣得越少。</p>
     <p><b>對手強弱</b>：對手戰力比你高 20% 以上，勝利 ×1.3、落敗扣得少；戰力不到你 60% 的對手不會出現在挑戰名單（避免刷分）。</p>
     <p><b>防刷分</b>：最近 5 場打過的對手不會再出現；兩場至少隔 3 秒；每天最多計 ${AR_DAY} 場（之後照樣可以打，只是不計分）。</p>
-    <p><b>榮耀殿堂</b>：「積分天梯」和「最強戰力」各自的前 ${AR_TOP} 名只能觀摩，不能直接挑戰，並有專屬稱號（自帶，不會被裝配的稱號取代）。第 31 名以後顯示預設的排名稱號；裝配了成就稱號，就改顯示你裝配的那一個。</p>
+    <p><b>榮耀殿堂</b>：積分天梯前 ${AR_TOP} 名只能觀摩，不能直接挑戰。達成過對應排名後，即可在「稱號」中解鎖並裝配專屬段位稱號（全遊戲通用，會顯示在聊天室、好友、戰團與名片上）。</p>
     <div class="ar-tlist">${AR_TITLES.map(t => `<div><span class="ar-tt ${t[3]}">${t[2]}</span><small>${t[0] === t[1] ? `第 ${t[0]} 名` : t[1] > 99999 ? `第 ${t[0]} 名以後` : `第 ${t[0]}~${t[1]} 名`}</small></div>`).join("")}</div>
-    <p class="muted">人機召喚師每 6~72 小時會各自重新組隊，積分也會小幅浮動。登入雲端帳號時，積分由伺服器結算。</p></div>`);
+    <p class="muted">各地召喚師每 6~72 小時會調整出戰陣容，積分也會動態浮動。登入雲端帳號時，積分由伺服器結算。</p></div>`);
 }
 
 /* ---------- 戰前畫面：顯示這場的計分 ---------- */
