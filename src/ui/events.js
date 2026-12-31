@@ -33,7 +33,7 @@ import { showStoryList, storyUnreadCount } from "./story.js";
    ・需要 supabase/events.sql；沒登入或還沒執行時，試煉、混沌、爭鋒照樣能玩（只記在這台裝置），戰團需要登入
    ・不修改原檔：用包裝的方式接上 btView、btReward、teamCards、openPacks、cardEl
    ========================================================= */
-export const EV_TRIAL_DAYS = 3, EV_WEEK_DAYS = 7, EV_CHAOS_DAY = 5, EV_GWAR_DAY = 5;   // v34：所有活動都不消耗卡包
+export const EV_TRIAL_DAYS = 3, EV_WEEK_DAYS = 7, EV_CHAOS_DAY = 5, EV_GWAR_DAY = 5, EV_RACE_DAY_CAP = 5000;   // v34：所有活動都不消耗卡包
 export const EV_RACE_MS = [[300, { lucky:1 }], [600, { gold:1 }], [1000, { gold:2 }], [1500, { legend:1 }], [2000, { legend:1, gold:2 }]];
 export const EV_ROLE = { leader:"戰團長", elite:"戰團尖兵", member:"戰團士卒" };
 export const EV_BADGES = [["g1","#e0533c","⚔"],["g2","#4a87e6","🛡"],["g3","#2f9a5e","🌿"],["g4","#9a5ce6","🔮"],["g5","#e0a630","👑"],["g6","#ff6b9d","🌸"],["g7","#3ec6d6","❄"],["g8","#f07a2a","🔥"],["g9","#5a5a7a","🌙"],["g10","#8a4ae0","⚡"],["g11","#c0392b","🐉"],["g12","#16a085","🌀"]];
@@ -449,14 +449,34 @@ export async function evChaosBoardSheet(wk){
 export function evRace(){ const E = evS(), wk = evSeason(EV_WEEK_DAYS); if(!E.race || E.race.week !== wk){ const old = E.race; E.race = { week:wk, opens:0, day:today(), dayOpens:0, claimed:[] }; if(old && old.opens) (E.raceHist = E.raceHist || {})[old.week] = old.opens; } if(E.race.day !== today()){ E.race.day = today(); E.race.dayOpens = 0; E.race.claimed = []; } return E.race; }
 export let EV_RACE_Q = 0, EV_RACE_T = null;
 export function evRaceCount(n){
-  if(!n) return; const R = evRace(); R.opens += n; R.dayOpens += n; E_best(R.opens);
-  if(Cloud.loggedIn && EV.ok){ EV_RACE_Q += n; if(!EV_RACE_T) EV_RACE_T = setTimeout(evRaceFlush, 4000); }
+  if(!n) return; const R = evRace();
+  const prevCapped = Math.min(EV_RACE_DAY_CAP, R.dayOpens || 0);
+  R.dayOpens += n;
+  const nextCapped = Math.min(EV_RACE_DAY_CAP, R.dayOpens);
+  const delta = Math.max(0, nextCapped - prevCapped);
+  if(delta > 0){
+    R.opens += delta; E_best(R.opens);
+    if(Cloud.loggedIn && EV.ok){ EV_RACE_Q += delta; if(!EV_RACE_T) EV_RACE_T = setTimeout(evRaceFlush, 4000); }
+  }
 }
 export function E_best(n){ const E = evS(); E.stat.raceBest = Math.max(E.stat.raceBest || 0, n); }
 export async function evRaceFlush(){
-  EV_RACE_T = null; if(!EV_RACE_Q) return; const n = Math.min(1000, EV_RACE_Q); EV_RACE_Q -= n;
-  try{ const r = await evRpc("mg_race_add", { p_n:n }); if(!r || !r.ok){ if(r && r.error === "too_fast") EV_RACE_Q += n; } }catch(e){ EV_RACE_Q += n; }
+  if(EV_RACE_T){ clearTimeout(EV_RACE_T); EV_RACE_T = null; }
+  if(!EV_RACE_Q || !Cloud.loggedIn || !EV.ok) return;
+  const n = Math.min(1000, EV_RACE_Q); EV_RACE_Q -= n;
+  try{
+    const r = await evRpc("mg_race_add", { p_n:n });
+    if(r && r.ok){
+      const R = evRace();
+      if(r.opens !== undefined) R.opens = Math.max(R.opens, +r.opens || 0);
+      if(r.today !== undefined) R.dayOpens = Math.max(R.dayOpens, +r.today || 0);
+    } else if(r && r.error === "too_fast"){ EV_RACE_Q += n; }
+  }catch(e){ EV_RACE_Q += n; }
   if(EV_RACE_Q && !EV_RACE_T) EV_RACE_T = setTimeout(evRaceFlush, 4000);
+}
+if(!import.meta.env.VITEST && typeof window !== "undefined"){
+  window.addEventListener("pagehide", () => { if(EV_RACE_Q > 0) evRaceFlush(); });
+  document.addEventListener("visibilitychange", () => { if(document.visibilityState === "hidden" && EV_RACE_Q > 0) evRaceFlush(); });
 }
 export function evRaceNpcs(wk){
   if(evBal.raceNpcs) return evBal.raceNpcs(wk);
@@ -485,17 +505,26 @@ export async function evRaceSettle(){
 }
 export function evRaceView(b){
   const R = evRace(), done = EV_RACE_MS.filter(m => R.claimed.includes(m[0]));
-  b.innerHTML = `<div class="panel ev-hero race"><div class="ev-kick">開包爭鋒 · 本週剩 ${evLeft(EV_WEEK_DAYS)}</div><h3>誰是開包之王</h3><p>本週開越多卡包，排名越前面；每天開到指定數量還有階段獎勵。開包就是你的體力，全力衝刺吧！</p>
-      <div class="ev-chips"><span>本週：<b>${fmt(R.opens)}</b> 包</span><span>今天：<b>${fmt(R.dayOpens)}</b> 包</span></div></div>
+  const claimable = EV_RACE_MS.filter(([n]) => R.dayOpens >= n && !R.claimed.includes(n));
+  const capped = Math.min(EV_RACE_DAY_CAP, R.dayOpens);
+  b.innerHTML = `<div class="panel ev-hero race"><div class="ev-kick">開包爭鋒 · 本週剩 ${evLeft(EV_WEEK_DAYS)}</div><h3>誰是開包之王</h3><p>本週開越多卡包，排名越前面；每天開到指定數量還有階段獎勵（每日計入本週排行上限 ${fmt(EV_RACE_DAY_CAP)} 包，跨日重置）。</p>
+      <div class="ev-chips"><span>本週計分：<b>${fmt(R.opens)}</b> 包</span><span>今日計分：<b>${fmt(capped)}</b> / ${fmt(EV_RACE_DAY_CAP)} 包</span></div></div>
     <div class="panel"><div class="goal">今日階段獎勵<span>${done.length} / ${EV_RACE_MS.length}</span></div><div class="ev-ms" id="ev-ms"></div>
-      <div class="ev-bar"><i style="width:${Math.min(100, R.dayOpens / 2000 * 100)}%"></i></div></div>
-    <div class="acts"><button class="obtn" type="button" id="ev-rb">本週排行</button><button class="pbtn gold" type="button" id="ev-ropen">去開包</button></div>
+      <div class="ev-bar"><i style="width:${Math.min(100, R.dayOpens / 2000 * 100)}%"></i></div>
+      ${R.dayOpens >= EV_RACE_DAY_CAP ? `<p class="muted" style="margin:6px 0 0;font-size:11.5px;text-align:center">今日已達 ${fmt(EV_RACE_DAY_CAP)} 包計分上限，明天 00:00 重置後可繼續衝榜！</p>` : ""}</div>
+    <div class="acts">${claimable.length > 1 ? `<button class="pbtn gold" type="button" id="ev-rall">⚡ 一鍵領取（${claimable.length}）</button>` : ""}<button class="obtn" type="button" id="ev-rb">本週排行</button><button class="pbtn gold" type="button" id="ev-ropen">去開包</button></div>
     <p class="muted" style="text-align:center;margin-top:8px">每週結束依排名發獎：第 1 名「開包之王」稱號進度、傳說包 ×2</p>`;
   EV_RACE_MS.forEach(([n, rw]) => {
     const got = R.claimed.includes(n), can = R.dayOpens >= n && !got, el = document.createElement("button"); el.type = "button";
     el.className = "ev-m" + (got ? " got" : can ? " can" : ""); el.innerHTML = `<b>${n}</b><small>${rwText(rw)}</small><em>${got ? "已領取" : can ? "領取" : "未達成"}</em>`;
     el.addEventListener("click", () => { if(!can) return; R.claimed.push(n); addPacksTo(rw); save(); SFX.coin(); toast("獲得 " + rwText(rw)); refresh(); btView("race"); });
     $("ev-ms").appendChild(el);
+  });
+  const rall = $("ev-rall");
+  if(rall) rall.addEventListener("click", () => {
+    const tot = {};
+    claimable.forEach(([n, rw]) => { R.claimed.push(n); for(const k in rw) tot[k] = (tot[k] || 0) + rw[k]; });
+    addPacksTo(tot); save(); SFX.coin(); toast("一鍵領取：" + rwText(tot)); refresh(); btView("race");
   });
   $("ev-rb").addEventListener("click", () => evBoardSheet("開包爭鋒 · 本週排行", evRaceBoard(R.week), x => `${fmt(x.opens)} 包`));
   $("ev-ropen").addEventListener("click", () => { btClose(); go("home"); });

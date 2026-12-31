@@ -43,8 +43,17 @@ export function renderDex(){
       return mine ? cardEl(bestOf(mine), { count:mine.length, heart:1 }) : cardEl(ghostCard(e), { sil:1, onClick:() => speciesSheet(e.m) }); });
   } else {
     const list = S.cards.filter(c => ok(ce(c)) && (dView !== "fav" || c.f));
-    const cmp = { new:(a, b) => b.u - a.u, rar:(a, b) => rIdx(ce(b).r) - rIdx(ce(a).r) || info(b).pw - info(a).pw, pow:(a, b) => info(b).pw - info(a).pw, no:(a, b) => ce(a).idx - ce(b).idx || b.u - a.u }[dSort];
-    list.sort(cmp); items = list.map(c => () => cardEl(c, { heart:1 }));
+    if(dSort === "pow" || dSort === "rar"){
+      const pw = new Map(list.map(c => [c.u, info(c).pw]));
+      const cmp = dSort === "rar"
+        ? (a, b) => rIdx(ce(b).r) - rIdx(ce(a).r) || pw.get(b.u) - pw.get(a.u)
+        : (a, b) => pw.get(b.u) - pw.get(a.u);
+      list.sort(cmp);
+    } else {
+      const cmp = { new:(a, b) => b.u - a.u, no:(a, b) => ce(a).idx - ce(b).idx || b.u - a.u }[dSort];
+      list.sort(cmp);
+    }
+    items = list.map(c => () => cardEl(c, { heart:1 }));
   }
   if(!items.length) grid.innerHTML = `<div class="empty">${dQ ? "找不到符合的怪物" : dView === "fav" ? "還沒有收藏的卡，點卡片上的 ♡" : "這裡還沒有卡，去開包吧"}</div>`;
   items.slice(0, dLimit).forEach(f => grid.appendChild(f()));
