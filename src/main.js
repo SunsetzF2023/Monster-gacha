@@ -49,6 +49,7 @@ import "./ui/hallnpc.js";
 import "./ui/balance.js";
 import "./ui/cover.js";
 import "./ui/bulk.js";
+import { maybeAutoNotice } from "./ui/notice.js";
 
 /* =========================================================
    進入點：頁面切換、畫面刷新、啟動
@@ -106,6 +107,7 @@ if(!import.meta.env.VITEST) setTimeout(() => {
   loadArt();
   handleHash();
   Cloud.start();
+  setTimeout(maybeAutoNotice, 700);
   setInterval(() => { if(Cloud.loggedIn && Cloud.ready && document.visibilityState === "visible") Cloud.loadInbox().catch(() => {}); }, 90000);
   document.addEventListener("visibilitychange", () => {
     if(!Cloud.loggedIn || !Cloud.ready) return;
