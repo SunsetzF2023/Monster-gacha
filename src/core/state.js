@@ -26,7 +26,7 @@ export function fresh(){
     packs:{ basic:10, critter:1, terraria:1, lucky:1, variant:1 }, cards:[], mk:{ stock:3, t:Date.now() }, shelf:null, daily:null,
     friends:[], notes:{}, redeemed:[], sent:0, shared:0, claimedG:[], claimedS:[], fate:[],
     pendSell:[], xp:0, lvGift:0, tot:{}, maxPity:0, team:[], tower:0, battle:{ w:0, l:0, streak:0, best:0, hist:[] },
-    sound:true, vib:true, theme:"auto", lang:I18N.detect(), sel:"basic" };
+    sound:true, vib:true, theme:"auto", lang:I18N.detect(), sel:"basic", autoSmelt:true, autoSmeltCap:"E" };
 }
 export function legacyCard(c, i){
   const id = LEGACY_IDS[c.id]; if(!id || !MI[id]) return null;

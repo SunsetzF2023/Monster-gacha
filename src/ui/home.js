@@ -5,6 +5,7 @@ import { LV_CAP, OPEN_MAX, PITY, PITY_L, PITY_L_SOFT, PITY_SOFT, PITY_SR, XP, ba
 import { go } from "../main.js";
 import { openSheet, packEl, packRangeText, rewardRow, sheetHd, showPackInfo } from "./components.js";
 import { startOpen } from "./opening.js";
+import { showFurnace } from "./dex.js";
 import { SFX } from "../core/audio.js";
 import { ENTRIES, M, ORDER, RNAME, rBlank } from "../core/catalog.js";
 
@@ -41,7 +42,10 @@ export function renderHome(){
   const tp = totalPacks(); $("bulk-btn").hidden = tp < 2; $("bulk-n").textContent = tp > OPEN_MAX ? `開 ${OPEN_MAX} 包（共 ${fmt(tp)}）` : `全部 ${tp} 包`;
   const p5 = Math.min(PITY, S.pity || 0), pL = Math.min(PITY_L, S.pityL || 0);
   const softTag = p5 >= PITY_SOFT - 1 ? ' <span style="color:#ff8a6a">🔥軟保底UP中</span>' : "";
-  $("pity").innerHTML = `5★保底(SSR+) <b>${p5}/${PITY}</b>${softTag} · 傳說保底(L+) <b>${pL}/${PITY_L}</b>`;
+  const capTxt = S.autoSmeltCap === "M" ? "全" : (S.autoSmeltCap || "E") + "↓";
+  const meltBtn = `<button type="button" id="h-melt" style="margin-left:6px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:800;border:1px solid ${S.autoSmelt ? "rgba(255,155,60,.55)" : "var(--line)"};background:${S.autoSmelt ? "rgba(255,120,40,.16)" : "transparent"};color:${S.autoSmelt ? "#ffb347" : "var(--sub)"}">${S.autoSmelt ? `🔥 自動熔煉:${capTxt}` : "自動熔煉:關"}</button>`;
+  $("pity").innerHTML = `5★保底(SSR+) <b>${p5}/${PITY}</b>${softTag} · 傳說保底(L+) <b>${pL}/${PITY_L}</b>${meltBtn}`;
+  const hm = $("h-melt"); if(hm) hm.addEventListener("click", () => { SFX.tap(); showFurnace(); });
   const tr = $("tray"); tr.innerHTML = ""; tr.style.display = keys.length ? "" : "none";
   keys.forEach(k => {
     const d = document.createElement("button"); d.type = "button"; d.dataset.k = k; d.className = "ti" + (k === S.sel ? " on" : "");

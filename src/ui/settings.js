@@ -15,6 +15,7 @@ import { INFO } from "../core/stats.js";
 import { showFeedback, showFeedbackAdmin } from "./feedback.js";
 import { showNotice } from "./notice.js";
 import { showStoryList } from "./story.js";
+import { autoSmeltNow, showFurnace } from "./dex.js";
 
 /* =========================================================
    我的 / 設定（夜間模式、音效、震動）/ 存檔管理
@@ -35,6 +36,7 @@ export function showSettings(){
     <div class="setrow"><div><b>外觀</b><small>夜間模式</small></div><div class="seg" id="st-th">${Object.keys(THEME_TXT).map(k => `<button type="button" data-v="${k}" class="${S.theme === k ? "on" : ""}">${THEME_TXT[k]}</button>`).join("")}</div></div>
     <div class="setrow"><div><b>音效</b><small>開包、翻牌與稀有度音效</small></div><button type="button" class="sw${S.sound ? " on" : ""}" id="st-snd" aria-label="音效"></button></div>
     <div class="setrow"><div><b>震動</b><small>開出 SSR / UR 時震動（Android）</small></div><button type="button" class="sw${S.vib ? " on" : ""}" id="st-vib" aria-label="震動"></button></div>
+    <div class="setrow"><div><b>開包自動熔煉</b><small>自動熔掉重複卡換碎片（目前：${S.autoSmeltCap === "M" ? "全部稀有度" : (S.autoSmeltCap || "E") + " 及以下"}）· <button type="button" class="ev-link" id="st-fz" style="padding:0">調整範圍</button></small></div><button type="button" class="sw${S.autoSmelt ? " on" : ""}" id="st-melt" aria-label="自動熔煉"></button></div>
     <div class="setrow"><div><b>雲端帳號</b><small>${!Cloud.on ? "尚未設定" : Cloud.loggedIn ? "已登入：" + esc(Cloud.sess.username || "") : "未登入（只存在這台裝置）"}</small></div><button type="button" class="obtn" id="st-acc">${Cloud.loggedIn ? "管理" : "登入"}</button></div>
     ${Cloud.isAdmin ? `<div class="setrow"><div><b>立繪工具</b><small>開發者專用</small></div><button type="button" class="obtn" id="st-dev">開啟</button></div>` : ""}
     ${Cloud.isAdmin ? `<div class="setrow"><div><b>玩家反饋管理</b><small>開發者專用 · 查看並回覆玩家</small></div><button type="button" class="obtn" id="st-fba">管理</button></div>` : ""}
@@ -55,6 +57,12 @@ export function showSettings(){
   if($("st-dev")) $("st-dev").addEventListener("click", adOpen);
   $("st-snd").addEventListener("click", () => { S.sound = !S.sound; save(); refreshLite(); if(S.sound){ SFX.init(); SFX.coin(); } showSettings(); });
   $("st-vib").addEventListener("click", () => { S.vib = !S.vib; save(); vib(40); showSettings(); });
+  $("st-fz").addEventListener("click", showFurnace);
+  $("st-melt").addEventListener("click", () => {
+    S.autoSmelt = !S.autoSmelt; save(); SFX.tap();
+    if(S.autoSmelt){ const r = autoSmeltNow(); if(r.n) toast(`已開啟自動熔煉，立刻熔煉 ${r.n} 張（+${r.dust} 碎片）`); }
+    refresh(); showSettings();
+  });
   $("st-save").addEventListener("click", showSave);
   $("st-acc").addEventListener("click", () => showAccount());
   $("st-dg").addEventListener("click", diagnoseSheet);

@@ -1,5 +1,5 @@
 import { ownedKeys, totalPacks } from "./home.js";
-import { $, sleep, toast } from "../core/util.js";
+import { $, fmt, sleep, toast } from "../core/util.js";
 import { go, refresh } from "../main.js";
 import { SFX } from "../core/audio.js";
 import { ORDER, ce, ownedEntries, rBlank, rIdx } from "../core/catalog.js";
@@ -8,7 +8,7 @@ import { OPEN_MAX, openPacks, pendingLv, rwText } from "../core/gacha.js";
 import { info } from "../core/stats.js";
 import { cardEl, packEl } from "./components.js";
 import { legend } from "./opening.js";
-import { showFurnace, smeltable } from "./dex.js";
+import { autoSmeltNow, showFurnace, smeltable } from "./dex.js";
 import { playLevelUps } from "./lvup.js";
 
 /* =========================================================
@@ -44,13 +44,14 @@ export async function bulkOpen(){
     const lvRw = {}; bkList.forEach(x => { for(const k in x.rw) lvRw[k] = (lvRw[k] || 0) + x.rw[k]; });
     const packN = Object.values(used).reduce((a, b) => a + b, 0), leftover = totalPacks();
 
-    /* 2. 統計 */
+    /* 2. 統計 + 自動熔煉多餘重複卡 */
     const byR = rBlank(), newKeys = new Set(), forms = {};
     all.forEach(c => { const e = ce(c); byR[e.r]++; if(!before.has(e.key)) newKeys.add(e.key); if(e.v.id !== "base") forms[e.v.label] = (forms[e.v.label] || 0) + 1; });
     const best = all.reduce((a, c) => !a || rIdx(ce(c).r) > rIdx(ce(a).r) || (ce(c).r === ce(a).r && info(c).pw > info(a).pw) ? c : a, null);
     const seen = new Set();
     const highlight = all.filter(c => { const e = ce(c); if(rIdx(e.r) >= 3) return true; if(newKeys.has(e.key) && !seen.has(e.key)){ seen.add(e.key); return true; } return false; })
       .sort((a, b) => rIdx(ce(b).r) - rIdx(ce(a).r) || info(b).pw - info(a).pw);
+    const autoMelt = autoSmeltNow();
 
     /* 3. 快速演出 */
     const bk = $("bulk");
@@ -76,7 +77,10 @@ export async function bulkOpen(){
       `<div><small>等級</small><b>${lv0 === S.lv ? "Lv " + S.lv : `Lv ${lv0} → ${S.lv}`}</b></div>`,
       `<div><small>特殊形態</small><b>${fl.reduce((a, k) => a + forms[k], 0)}</b></div>`
     ].join("");
-    $("bk-lv").innerHTML = Object.keys(lvRw).length ? `升級獎勵（已放進卡包托盤）：${rwText(lvRw)}` : "";
+    const lvParts = [];
+    if(Object.keys(lvRw).length) lvParts.push(`升級獎勵（已放進卡包托盤）：${rwText(lvRw)}`);
+    if(autoMelt.n) lvParts.push(`🔥 自動熔煉 ${fmt(autoMelt.n)} 張重複卡，獲得 +${fmt(autoMelt.dust)} 碎片`);
+    $("bk-lv").innerHTML = lvParts.join("<br>");
     const g = $("bk-grid"); g.innerHTML = "";
     const topSpot = highlight.length > 1 ? highlight.slice(0, 3) : [];
     const oldSpot = document.getElementById("bk-spot"); if(oldSpot) oldSpot.remove();
@@ -90,7 +94,7 @@ export async function bulkOpen(){
     const restStart = topSpot.length;
     highlight.slice(restStart, BULK_SHOW).forEach(c => { const el = cardEl(c, { mini:1 }); if(newKeys.has(ce(c).key)) el.insertAdjacentHTML("afterbegin", '<span class="newtag">NEW</span>'); g.appendChild(el); });
     if(highlight.length > BULK_SHOW) g.insertAdjacentHTML("beforeend", `<div class="empty" style="padding:10px 0">還有 ${highlight.length - BULK_SHOW} 張，到圖鑑查看</div>`);
-    const sm = smeltable().length; $("bk-smelt").textContent = sm ? `一鍵熔煉重複（${sm}）` : "沒有重複的卡"; $("bk-smelt").disabled = !sm;
+    const sm = smeltable().length; $("bk-smelt").textContent = sm ? `熔爐（剩 ${sm} 張可熔）` : (autoMelt.n ? "已自動熔煉 · 熔爐設定" : "熔爐設定"); $("bk-smelt").disabled = false;
     $("bk-res").scrollTop = 0;
     if(saveSize() > SAVE_SOFT) setTimeout(() => saveWarn(saveSize(), null), 400);
   } finally {

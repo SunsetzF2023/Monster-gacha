@@ -66,14 +66,60 @@ export function speciesSheet(m){
   $("sp-c").addEventListener("click", () => { if(!done || claimed) return; S.claimedS.push(m.id); addPacksTo(SP_REWARD); save(); SFX.coin(); toast("獲得 " + rwText(SP_REWARD)); refresh(); speciesSheet(m); });
 }
 
-/* 熔爐：每個圖鑑格保留戰力最高的一張，其餘（未收藏）熔成碎片 */
-export function smeltable(){ const keep = new Map(); S.cards.forEach(c => { const k = c.m + "|" + c.v, b = keep.get(k); if(!b || info(c).pw > info(b).pw) keep.set(k, c); }); return S.cards.filter(c => !c.f && keep.get(c.m + "|" + c.v) !== c); }
+/* 熔爐：每個圖鑑格保留戰力最高的一張，已收藏或出戰隊伍卡絕不熔煉 */
+export const AUTO_SMELT_CAPS = [["SR", "SR 及以下"], ["E", "E 及以下"], ["M", "全部稀有度"]];
+export function smeltable(maxRar){
+  const keep = new Map();
+  S.cards.forEach(c => { const k = c.m + "|" + c.v, b = keep.get(k); if(!b || info(c).pw > info(b).pw) keep.set(k, c); });
+  const locked = new Set([...(S.team || []), ...((S.ev && S.ev.trial && S.ev.trial.team) || [])]);
+  const capIdx = maxRar ? rIdx(maxRar) : 99;
+  return S.cards.filter(c => !c.f && !locked.has(c.u) && keep.get(c.m + "|" + c.v) !== c && rIdx(ce(c).r) <= capIdx);
+}
+export function autoSmeltNow(){
+  if(!S.autoSmelt) return { n:0, dust:0 };
+  const list = smeltable(S.autoSmeltCap || "E");
+  if(!list.length) return { n:0, dust:0 };
+  const r = smeltCards(list);
+  return { n:r.n, dust:r.dust };
+}
 export function showFurnace(){
   const list = smeltable(), dust = list.reduce((a, c) => a + DUST[ce(c).r], 0), by = {}; list.forEach(c => { const r = ce(c).r; by[r] = (by[r] || 0) + 1; });
-  openSheet(sheetHd("熔爐") + `<p class="muted" style="margin:6px 0 14px">每個圖鑑格保留戰力最高的一張，已收藏的卡不會被熔煉。碎片可以在市場兌換卡包。</p>
-    <div class="panel"><div class="goal">可熔煉<span>${list.length} 張</span></div><p class="muted" style="margin:6px 0">${ORDER.filter(r => by[r]).map(r => r + " ×" + by[r]).join(" · ") || "沒有重複的卡"}</p>
+  const cap = S.autoSmeltCap || "E";
+  openSheet(sheetHd("熔爐") + `
+    <div class="panel" style="margin-bottom:10px">
+      <div class="setrow" style="padding:2px 0 8px;border-bottom:1px solid var(--line)">
+        <div><b>開包自動熔煉重複卡</b><small>抽完自動把多餘重複卡轉成流星碎片，免手動清理</small></div>
+        <button type="button" class="sw${S.autoSmelt ? " on" : ""}" id="fz-auto" aria-label="自動熔煉"></button>
+      </div>
+      <div style="margin-top:8px">
+        <small class="muted" style="display:block;margin-bottom:6px">自動熔煉範圍（預設保留 L / UR / M 重複卡方便送好友或交易）</small>
+        <div class="seg" id="fz-cap">${AUTO_SMELT_CAPS.map(([k, n]) => `<button type="button" data-v="${k}" class="${cap === k ? "on" : ""}">${n}</button>`).join("")}</div>
+      </div>
+    </div>
+    <p class="muted" style="margin:6px 0 12px">每個圖鑑格一律保留戰力最高的一張，已收藏與出戰隊伍卡絕不會被熔煉。碎片可在市場兌換卡包。</p>
+    <div class="panel"><div class="goal">目前可手動熔煉<span>${list.length} 張</span></div><p class="muted" style="margin:6px 0">${ORDER.filter(r => by[r]).map(r => r + " ×" + by[r]).join(" · ") || "沒有重複的卡"}</p>
     <div class="goal" style="margin-top:8px">可獲得碎片<span style="color:var(--gold);font-size:16px">+${dust}</span></div></div>
     <div class="acts"><button class="pbtn gold" type="button" id="fz" ${list.length ? "" : "disabled"}>一鍵熔煉</button></div>`);
+  $("fz-auto").addEventListener("click", () => {
+    S.autoSmelt = !S.autoSmelt; save(); SFX.tap();
+    if(S.autoSmelt){
+      const r = autoSmeltNow();
+      refresh();
+      toast(r.n ? `已開啟自動熔煉，並立刻熔煉 ${r.n} 張（+${r.dust} 碎片）` : "已開啟開包自動熔煉");
+    } else {
+      refresh();
+      toast("已關閉自動熔煉");
+    }
+    showFurnace();
+  });
+  $("fz-cap").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    S.autoSmeltCap = b.dataset.v; save(); SFX.tap();
+    if(S.autoSmelt){
+      const r = autoSmeltNow();
+      if(r.n){ refresh(); toast(`範圍已更新，自動熔煉 ${r.n} 張（+${r.dust} 碎片）`); }
+    }
+    refresh(); showFurnace();
+  }));
   $("fz").addEventListener("click", () => { const r = smeltCards(list); closeSheet(); if(!r.n){ toast("沒有可以熔煉的卡"); return; } SFX.melt(); refresh(); toast(`熔煉 ${r.n} 張，+${r.dust} 碎片`); });
 }
 

@@ -10,6 +10,7 @@ import { cardEl, openSheet, packEl, rewardRow, sheetHd } from "./components.js";
 import { showDetail } from "./detail.js";
 import { fateLine, fateOpts, fateSheet, shareFate } from "./fate.js";
 import { playLevelUps } from "./lvup.js";
+import { autoSmeltNow } from "./dex.js";
 
 /* =========================================================
    開包演出：蓄力 → 撕開 → 發牌 → 翻牌 → 傳說降臨 → 升級
@@ -262,9 +263,11 @@ export function dealCards(){
       picks = picks.concat(extra.slice(0, 12 - picks.length));
     }
     const shown = picks.slice(0, DEAL_SUMMARY_SHOW);
+    const ar = OP.autoSmelted ? { n:0, dust:0 } : autoSmeltNow();
+    OP.autoSmelted = true;
     const sum = document.createElement("div"); sum.id = "o-sum"; sum.className = "o-sum";
     sum.innerHTML = `<div class="o-sum-r">${ORDER.map(r => `<div><span class="rbadge ${r}">${r}</span><b>${fmt(byR[r])}</b></div>`).join("")}</div>
-      <p class="o-sum-note">共獲得 <b>${fmt(n)}</b> 張卡${newCnt ? ` · 新增圖鑑 <b>${fmt(newCnt)}</b> 種` : ""}（展示前 ${shown.length} 張重點卡，其餘已全部收入收藏）</p>`;
+      <p class="o-sum-note">共獲得 <b>${fmt(n)}</b> 張卡${newCnt ? ` · 新增圖鑑 <b>${fmt(newCnt)}</b> 種` : ""}（展示前 ${shown.length} 張重點卡，其餘已收入收藏）${ar.n ? `<br>🔥 自動熔煉 <b>${fmt(ar.n)}</b> 張重複卡，獲得 <b>+${fmt(ar.dust)}</b> 碎片` : ""}</p>`;
     box.parentNode.insertBefore(sum, box);
     box.className = "slots c3";
     $("o-hint").textContent = "點擊卡片查看詳情";
@@ -344,7 +347,17 @@ export function skipOpen(){
   SFX.reveal(ORDER[OP.best] || "N");
   renderOpenBtns();
 }
-export function closeOpen(silent){ clearRitual(); const oldSum = $("o-sum"); if(oldSum) oldSum.remove(); $("open").classList.remove("on", "fate"); OP = null; revealing = false; refresh(); if(silent !== true) setTimeout(playLevelUps, 120); }
+export function closeOpen(silent){
+  clearRitual();
+  const oldSum = $("o-sum"); if(oldSum) oldSum.remove();
+  if(OP && !OP.autoSmelted && !OP.fate){
+    OP.autoSmelted = true;
+    const ar = autoSmeltNow();
+    if(ar.n) toast(`🔥 自動熔煉 ${fmt(ar.n)} 張重複卡，+${fmt(ar.dust)} 碎片`);
+  }
+  $("open").classList.remove("on", "fate"); OP = null; revealing = false; refresh();
+  if(silent !== true) setTimeout(playLevelUps, 120);
+}
 
 /* SSR / E / L / UR / M 全螢幕演出（各稀有度獨立特效） */
 export function legend(card){
