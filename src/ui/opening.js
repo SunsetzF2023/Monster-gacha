@@ -36,13 +36,188 @@ export function setupOpen(key, title, qty, best){
   $("open").classList.toggle("fate", !!(OP && OP.fate)); $("open").classList.add("on"); $("open").scrollTop = 0;
 }
 
+export function clearRitual(){
+  const cv = $("o-ritual");
+  if(cv){ if(cv._raf) cancelAnimationFrame(cv._raf); cv.remove(); }
+}
+
+/* 召喚儀式：召喚師小人聚集刻畫傳送門 → 無數流星降落並依最高稀有度變色 → 閃現出卡 */
+export function playSummonRitual(best, op){
+  if(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return Promise.resolve();
+  return new Promise(res => {
+    clearRitual();
+    const host = $("open"); if(!host){ res(); return; }
+    const cv = document.createElement("canvas");
+    cv.id = "o-ritual"; cv.className = "ritual-cv";
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = Math.min(440, window.innerWidth), H = window.innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    host.appendChild(cv);
+    const ctx = cv.getContext("2d");
+    ctx.scale(dpr, dpr);
+
+    const cx = W / 2, cy = H * 0.46;
+    const rarKey = ORDER[best] || "N";
+    const PAL = {
+      N:["#9ec5ff","#e6f0ff"], R:["#4ea2ff","#bfe0ff"], SR:["#4ade80","#d1fae5"],
+      SSR:["#fbbf24","#fef3c7"], E:["#c084fc","#f3e8ff"], L:["#ff6bb0","#ffe4f2"],
+      UR:["#ff6b9d","#5cc8ff","#ffe66b"], M:["#ff3b2f","#ffb347"]
+    }[rarKey] || ["#9ec5ff","#ffffff"];
+    const mainCol = PAL[0], glowCol = PAL[1] || "#ffffff";
+    const isRainbow = rarKey === "UR";
+
+    /* 6 位圍繞傳送門的像素召喚師小人 */
+    const summoners = Array.from({ length:6 }, (_, i) => ({
+      ang: (Math.PI * 2 * i / 6) - Math.PI / 2,
+      phase: i * 0.9
+    }));
+    /* 38 道高空流星 */
+    const meteors = Array.from({ length:38 }, (_, i) => ({
+      x0: W * (0.1 + Math.random() * 1.15),
+      y0: -40 - Math.random() * H * 0.45,
+      len: 42 + Math.random() * 75,
+      spd: 0.75 + Math.random() * 0.75,
+      delay: 0.34 + Math.random() * 0.32,
+      w: i === 0 ? 5.5 : 1.6 + Math.random() * 2.2,
+      hero: i === 0,
+      hue: i * 48
+    }));
+    const stars = Array.from({ length:46 }, () => ({ x:Math.random() * W, y:Math.random() * H, r:0.7 + Math.random() * 1.6, p:Math.random() * 6 }));
+
+    const drawChibi = (x, y, col, bob) => {
+      ctx.save(); ctx.translate(x, y + bob);
+      /* 影子 */
+      ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.beginPath(); ctx.ellipse(0, 14, 9, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+      /* 披風身體 */
+      ctx.fillStyle = "#2b2248"; ctx.fillRect(-6, -2, 12, 14);
+      ctx.fillStyle = col; ctx.fillRect(-4, 0, 8, 3);
+      /* 兜帽與發光眼 */
+      ctx.fillStyle = "#3c2f66"; ctx.fillRect(-7, -12, 14, 10);
+      ctx.fillStyle = "#ffe8a3"; ctx.fillRect(-4, -8, 2.5, 2.5); ctx.fillRect(1.5, -8, 2.5, 2.5);
+      /* 法杖與光球 */
+      ctx.fillStyle = "#d8b46a"; ctx.fillRect(8, -14, 2.5, 26);
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(9.2, -16, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(9.2, -16, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    };
+
+    const DUR = 1350, t0 = performance.now();
+    let meteorSfx = false, flashSfx = false;
+    const step = now => {
+      if(OP !== op || op.skip){ clearRitual(); res(); return; }
+      const p = Math.min(1, (now - t0) / DUR);
+      ctx.clearRect(0, 0, W, H);
+
+      /* 深空星幕 */
+      const bgA = p < 0.85 ? Math.min(0.92, p * 4) : Math.max(0, (1 - p) / 0.15);
+      ctx.fillStyle = `rgba(9, 6, 22, ${bgA})`;
+      ctx.fillRect(0, 0, W, H);
+      stars.forEach(s => {
+        ctx.fillStyle = `rgba(255,255,255,${(0.25 + 0.55 * Math.abs(Math.sin(p * 8 + s.p))) * bgA})`;
+        ctx.fillRect(s.x, s.y, s.r, s.r);
+      });
+
+      /* 階段 1 & 2：傳送門旋轉刻畫 + 召喚師小人聚集施法 */
+      const portalP = Math.min(1, p / 0.42);
+      const shiftP = Math.max(0, Math.min(1, (p - 0.52) / 0.18));
+      const activeCol = shiftP > 0.3 ? (isRainbow ? `hsl(${(now * 0.45) % 360}, 92%, 68%)` : mainCol) : "#7fd8ff";
+      const portalR = (52 + portalP * 48) * (p > 0.82 ? 1 + (p - 0.82) * 3 : 1);
+
+      /* 傳送門光暈 */
+      const grd = ctx.createRadialGradient(cx, cy, 4, cx, cy, portalR * 1.45);
+      grd.addColorStop(0, "rgba(255,255,255,.85)");
+      grd.addColorStop(0.35, activeCol + (activeCol.startsWith("#") ? "99" : ""));
+      grd.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.save(); ctx.globalAlpha = bgA * portalP;
+      ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(cx, cy, portalR * 1.45, 0, Math.PI * 2); ctx.fill();
+
+      /* 雙層旋轉魔法陣 */
+      ctx.translate(cx, cy);
+      ctx.strokeStyle = activeCol; ctx.lineWidth = 2.5;
+      ctx.rotate(p * 4.5);
+      ctx.beginPath(); ctx.arc(0, 0, portalR, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath(); ctx.arc(0, 0, portalR * 0.76, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      /* 六芒星符文線 */
+      ctx.beginPath();
+      for(let i = 0; i < 6; i++){
+        const a1 = Math.PI * 2 * i / 6, a2 = Math.PI * 2 * ((i + 2) % 6) / 6;
+        ctx.moveTo(Math.cos(a1) * portalR * 0.92, Math.sin(a1) * portalR * 0.92);
+        ctx.lineTo(Math.cos(a2) * portalR * 0.92, Math.sin(a2) * portalR * 0.92);
+      }
+      ctx.globalAlpha = bgA * portalP * 0.75; ctx.stroke();
+      ctx.restore();
+
+      /* 6 名召喚師小人聚集並射出刻畫光束 */
+      if(p < 0.86){
+        const gather = 1 - Math.pow(1 - Math.min(1, p / 0.36), 3);
+        const dist = 165 - gather * 42;
+        summoners.forEach(sm => {
+          const a = sm.ang + p * 0.55;
+          const sx = cx + Math.cos(a) * dist, sy = cy + Math.sin(a) * dist * 0.88;
+          /* 能量光束指向傳送門 */
+          ctx.save(); ctx.globalAlpha = bgA * gather * 0.75;
+          ctx.strokeStyle = activeCol; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.moveTo(sx + 9, sy - 16); ctx.lineTo(cx, cy); ctx.stroke();
+          ctx.restore();
+          drawChibi(sx, sy, activeCol, Math.sin(p * 18 + sm.phase) * 2.5);
+        });
+      }
+
+      /* 階段 2：無數流星雨傾瀉降落 */
+      if(p > 0.34){
+        if(!meteorSfx){ meteorSfx = true; SFX.tear(); }
+        meteors.forEach(m => {
+          const mp = (p - m.delay) / (0.44 / m.spd);
+          if(mp <= 0 || mp >= 1.15) return;
+          const mx = m.hero ? cx + (W * 0.55) * (1 - mp) : m.x0 - mp * W * 0.85;
+          const my = m.hero ? cy - (H * 0.52) * (1 - mp) : m.y0 + mp * H * 0.95;
+          const dx = m.hero ? (W * 0.55) : W * 0.85, dy = m.hero ? (H * 0.52) : H * 0.95;
+          const mag = Math.hypot(dx, dy) || 1, tx = mx + dx / mag * m.len, ty = my - dy / mag * m.len;
+          const mCol = (mp > 0.25 && best >= 2) ? (isRainbow ? `hsl(${(m.hue + now * 0.5) % 360}, 95%, 68%)` : mainCol) : "#8ad4ff";
+          const lg = ctx.createLinearGradient(mx, my, tx, ty);
+          lg.addColorStop(0, "#ffffff");
+          lg.addColorStop(0.3, mCol);
+          lg.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.save(); ctx.strokeStyle = lg; ctx.lineWidth = m.w; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(tx, ty); ctx.stroke();
+          ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(mx, my, m.w * 0.85, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      /* 階段 3：傳送門爆裂與全螢幕強光閃現 */
+      if(p > 0.76){
+        if(!flashSfx){ flashSfx = true; SFX.reveal(rarKey); if(best >= 3) vib([40, 30, 80]); }
+        const fp = (p - 0.76) / 0.24;
+        const ringR = fp * Math.max(W, H) * 0.85;
+        ctx.save();
+        ctx.strokeStyle = glowCol; ctx.lineWidth = 8 * (1 - fp); ctx.globalAlpha = 1 - fp;
+        ctx.beginPath(); ctx.arc(cx, cy, ringR, 0, Math.PI * 2); ctx.stroke();
+        const flashA = fp < 0.45 ? fp / 0.45 : (1 - fp) / 0.55;
+        ctx.fillStyle = best >= 3 ? `rgba(255, 248, 224, ${flashA * 0.96})` : `rgba(235, 245, 255, ${flashA * 0.9})`;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+
+      if(p < 1) cv._raf = requestAnimationFrame(step);
+      else { clearRitual(); res(); }
+    };
+    cv._raf = requestAnimationFrame(step);
+  });
+}
+
 export async function tearOpen(){
   if(!OP || OP.stage !== 0) return; const op = OP; op.stage = 1;
-  const opk = $("opk"); $("o-hint").textContent = op.best >= 3 ? "感覺到強大的氣息……" : op.best >= 2 ? "有光芒在閃爍……" : "……";
+  const opk = $("opk"); $("o-hint").textContent = op.best >= 3 ? "召喚師們感應到強大波動……" : op.best >= 2 ? "傳送門正在共鳴……" : "刻畫召喚法陣中……";
   SFX.charge(op.best); opk.classList.add("charge"); if(op.best >= 3) vib([30,40,30,40,60]);
-  await sleep(900); if(OP !== op || op.skip) return;
+  await sleep(520); if(OP !== op || op.skip) return;
   $("o-pack").querySelector(".pack").classList.add("torn"); SFX.tear();
-  await sleep(380); if(OP !== op || op.skip) return; opk.classList.add("gone"); await sleep(420); if(OP !== op || op.skip) return;
+  await sleep(240); if(OP !== op || op.skip) return;
+  opk.classList.add("gone");
+  await playSummonRitual(op.best, op);
+  if(OP !== op || op.skip) return;
   opk.style.display = "none"; dealCards();
 }
 
@@ -105,14 +280,14 @@ export async function revealAll(){
 }
 export function skipOpen(){
   if(!OP) return;
-  OP.skip = true; revealing = false;
+  OP.skip = true; revealing = false; clearRitual();
   if(OP.stage < 2){ OP.stage = 2; $("opk").style.display = "none"; dealCards(); }
   const lg = $("legend"); if(lg.classList.contains("on")) lg.click();
   [...$("o-slots").children].forEach(s => { s._busy = 1; s.classList.add("flip"); });
   SFX.reveal(ORDER[OP.best] || "N");
   renderOpenBtns();
 }
-export function closeOpen(silent){ $("open").classList.remove("on", "fate"); OP = null; revealing = false; refresh(); if(silent !== true) setTimeout(playLevelUps, 120); }
+export function closeOpen(silent){ clearRitual(); $("open").classList.remove("on", "fate"); OP = null; revealing = false; refresh(); if(silent !== true) setTimeout(playLevelUps, 120); }
 
 /* SSR / E / L / UR / M 全螢幕演出（各稀有度獨立特效） */
 export function legend(card){

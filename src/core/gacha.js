@@ -9,7 +9,11 @@ import { Cloud } from "./cloud.js";
    抽卡核心：機率、卡池、開包、升級
    ========================================================= */
 export const OPEN_MAX = 1000;   // 單次連開／一鍵開包最多開幾包（太多會讓手機卡住，也會讓存檔暴增）；想調整改這個數字
-export const PITY = 150;   // 連續多少張沒有 SSR+ 就保底（SSR、E、L 其中之一）
+export const PITY_SR = 10;      // 4★ 小保底：連續 10 張必出 SR 以上
+export const PITY_SOFT = 74;    // 5★ 軟保底起點：第 74 抽起 SSR+ 機率每抽 +6%
+export const PITY = 90;         // 5★ 硬保底：第 90 抽必出 SSR 以上
+export const PITY_L_SOFT = 150; // 傳說軟保底起點：第 150 抽起 L+ 機率每抽 +3%
+export const PITY_L = 180;      // 傳說大保底：第 180 抽必出 L 以上（L / UR / M）
 export const SEGS = 5;   // 開幾包升一級
 export const XP = { N:1, R:2, SR:5, SSR:10, E:20, L:40, UR:80, M:200 };
 export const XP_NAME = { N:"普通卡", R:"稀有卡", SR:"超稀有卡", SSR:"極稀有卡", E:"史詩卡", L:"傳說卡", UR:"究極卡", M:"神話卡" };
@@ -27,15 +31,14 @@ export function gainXp(n){
 
 /* =========================================================
    基礎機率（每張卡，%）
-   Lv1 → Lv200 → Lv3000，稀有度越高成長越慢（用等比方式內插），N 是剩下的部分
-   想調難度：改下面兩個表。Lv1 是剛開始玩的機率，Lv200 是滿級的機率
+   壓低高稀有度基礎膨脹，讓 SSR / E / L / UR / M 保持稀有成就感，並搭配軟硬保底
    ========================================================= */
 export const LV_CAP = 3000;   // 等級上限
-export const LV_SOFT = 200;   // Lv1 ~ Lv200：機率和以前完全一樣
-export const RATE_LV1 = { R:22,  SR:5.2, SSR:1.0, E:.2,   L:.04,  UR:.008, M:.001 };   // Lv1
-export const RATE_MAX = { R:28,  SR:11,  SSR:3.5, E:1.2,  L:.35,  UR:.07,  M:.008 };   // Lv200
-export const RATE_END = { R:33,  SR:16,  SSR:6,   E:2.5,  L:.8,   UR:.2,   M:.03 };    // Lv3000（滿級）
-export const RATE_CURVE = .7;   // Lv200 → Lv3000 的曲線：小於 1 代表前段升得快、後段慢慢爬
+export const LV_SOFT = 200;   // Lv1 ~ Lv200 成長段
+export const RATE_LV1 = { R:16,  SR:3.2, SSR:.45, E:.08,  L:.018, UR:.004, M:.0005 };  // Lv1
+export const RATE_MAX = { R:20,  SR:5.2, SSR:.90, E:.20,  L:.055, UR:.012, M:.002  };  // Lv200
+export const RATE_END = { R:23,  SR:7.0, SSR:1.5, E:.40,  L:.12,  UR:.03,  M:.006  };  // Lv3000（滿級）
+export const RATE_CURVE = .7;
 export function baseRates(lv){
   lv = Math.min(Math.max(lv || S.lv, 1), LV_CAP); const r = {}; let sum = 0;
   for(const k in RATE_LV1){
@@ -46,9 +49,11 @@ export function baseRates(lv){
   }
   r.N = 100 - sum; return r;
 }
-/* 保底 / 「必出一張好的」時的稀有度 */
-export const GUARANTEE = { SSR:86, E:11.5, L:2.2, UR:.3 };
+/* 保底時的稀有度權重 */
+export const GUARANTEE = { SSR:68, E:22, L:8, UR:1.8, M:.2 };
+export const GUARANTEE_L = { L:82, UR:16, M:2 };
 export function guaranteeRar(){ return pickR(Object.assign(rBlank(), GUARANTEE)); }
+export function guaranteeLRar(){ return pickR(Object.assign(rBlank(), GUARANTEE_L)); }
 export function rateTable(def, lv){
   const r = def.rates ? Object.assign(rBlank(), def.rates) : baseRates(lv);
   if(def.mult) for(const k in def.mult) r[k] *= def.mult[k];
@@ -122,13 +127,29 @@ export function openPacks(key, n){
       let e;
       if(fixed) e = fixed[i];
       else {
-        let rar = pickR(rateTable(def));
-        if((S.pity >= PITY - 1 || i === g) && rIdx(rar) < 3) rar = guaranteeRar();
+        const p4 = S.pity4 || 0, p5 = S.pity || 0, pL = S.pityL || 0;
+        let rar;
+        if(pL >= PITY_L - 1){
+          rar = guaranteeLRar();
+        } else if(pL >= PITY_L_SOFT - 1 && Math.random() < (pL - (PITY_L_SOFT - 2)) * 0.03){
+          rar = guaranteeLRar();
+        } else if(p5 >= PITY - 1 || i === g){
+          rar = guaranteeRar();
+        } else if(p5 >= PITY_SOFT - 1 && Math.random() < (p5 - (PITY_SOFT - 2)) * 0.06){
+          rar = guaranteeRar();
+        } else {
+          rar = pickR(rateTable(def));
+          if(p4 >= PITY_SR - 1 && rIdx(rar) < 2) rar = "SR";
+        }
         e = pickEntry(key, rar);
       }
       const c = makeCard(e), isNew = !own.has(e.key); own.add(e.key);
       S.cards.push(c); cards.push({ c, isNew });
-      const t = rIdx(e.r); S.pity = t >= 3 ? 0 : S.pity + 1; S.maxPity = Math.max(S.maxPity || 0, S.pity);
+      const t = rIdx(e.r);
+      S.pity4 = t >= 2 ? 0 : (S.pity4 || 0) + 1;
+      S.pity = t >= 3 ? 0 : (S.pity || 0) + 1;
+      S.pityL = t >= 5 ? 0 : (S.pityL || 0) + 1;
+      S.maxPity = Math.max(S.maxPity || 0, S.pity);
       if(t >= 2) dAdd("sr", 1); if(t >= 3) dAdd("ssr", 1);
       if(e.m.k === "critter") dAdd("critter", 1); if(e.m.k === "boss") dAdd("boss", 1);
       if(e.v.id !== "base") dAdd("form", 1);

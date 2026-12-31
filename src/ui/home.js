@@ -1,7 +1,7 @@
 import { PACKS, VARIANTS } from "../data/registry.js";
 import { S, save } from "../core/state.js";
 import { $, fmt } from "../core/util.js";
-import { LV_CAP, OPEN_MAX, PITY, XP, baseRates, cardsText, lvReward, xpNeed } from "../core/gacha.js";
+import { LV_CAP, OPEN_MAX, PITY, PITY_L, PITY_L_SOFT, PITY_SOFT, PITY_SR, XP, baseRates, cardsText, lvReward, xpNeed } from "../core/gacha.js";
 import { go } from "../main.js";
 import { openSheet, packEl, packRangeText, rewardRow, sheetHd, showPackInfo } from "./components.js";
 import { startOpen } from "./opening.js";
@@ -39,7 +39,9 @@ export function renderHome(){
   $("multi").innerHTML = have > 1 ? `<button class="obtn" type="button" data-n="5" ${have < 5 ? "disabled" : ""}>5 連開</button><button class="obtn" type="button" data-n="10" ${have < 10 ? "disabled" : ""}>10 連開</button><button class="obtn" type="button" data-n="${Math.min(have, OPEN_MAX)}">${have > OPEN_MAX ? `開 ${OPEN_MAX} 包（共 ${fmt(have)}）` : `全部開完（${have}）`}</button>` : "";
   $("multi").querySelectorAll("button").forEach(b => b.addEventListener("click", () => startOpen(S.sel, +b.dataset.n)));
   const tp = totalPacks(); $("bulk-btn").hidden = tp < 2; $("bulk-n").textContent = tp > OPEN_MAX ? `開 ${OPEN_MAX} 包（共 ${fmt(tp)}）` : `全部 ${tp} 包`;
-  $("pity").innerHTML = `再開 <b>${PITY - S.pity}</b> 張必出 SSR 以上`;
+  const p5 = Math.min(PITY, S.pity || 0), pL = Math.min(PITY_L, S.pityL || 0);
+  const softTag = p5 >= PITY_SOFT - 1 ? ' <span style="color:#ff8a6a">🔥軟保底UP中</span>' : "";
+  $("pity").innerHTML = `5★保底(SSR+) <b>${p5}/${PITY}</b>${softTag} · 傳說保底(L+) <b>${pL}/${PITY_L}</b>`;
   const tr = $("tray"); tr.innerHTML = ""; tr.style.display = keys.length ? "" : "none";
   keys.forEach(k => {
     const d = document.createElement("button"); d.type = "button"; d.dataset.k = k; d.className = "ti" + (k === S.sel ? " on" : "");
@@ -61,7 +63,12 @@ export function infoSheet(){
   const one = x => x > 0 ? "約 1 / " + fmt(100 / x) : "—";
   const rows = ORDER.map(k => `<tr><th><span class="rbadge ${k}">${k}</span></th><td>${pct(r0[k])}</td><td>${pct(r1[k])}</td><td>${pct(rM[k])}</td><td>${one(r0[k])}</td><td>${spR[k]}</td><td>${byR[k]}</td></tr>`).join("");
   const wsum = VARIANTS.reduce((a, x) => a + x.w, 0);
-  openSheet(sheetHd("機率說明") + `<p class="muted">每張卡先依下表決定稀有度，再抽出該稀有度的一隻怪物，最後決定形態。等級越高，高稀有度的機率越高（Lv${LV_CAP} 到頂）。連續 ${PITY} 張沒有 SSR 以上時，下一張必出 SSR 以上。</p>
+  openSheet(sheetHd("機率與保底說明") + `<p class="muted">每張卡先依下表決定稀有度，再抽出該稀有度的一隻怪物與形態。高稀有度已調降回歸稀有價值，並實裝三段式軟硬保底機制：</p>
+    <div class="panel" style="padding:10px 12px;margin:8px 0;font-size:12.5px;line-height:1.65">
+      <div><b>① 4★ 小保底（SR+）</b>：連續 <b>${PITY_SR}</b> 張必出 SR 以上（目前 ${S.pity4 || 0}/${PITY_SR}）。</div>
+      <div><b>② 5★ 軟硬保底（SSR+）</b>：第 <b>${PITY_SOFT}</b> 抽起每抽機率 +6%，第 <b>${PITY}</b> 抽必出 SSR 以上（目前 ${S.pity || 0}/${PITY}）。</div>
+      <div><b>③ 傳說大保底（L+）</b>：第 <b>${PITY_L_SOFT}</b> 抽起每抽機率 +3%，第 <b>${PITY_L}</b> 抽必出 L / UR / M（目前 ${S.pityL || 0}/${PITY_L}）。</div>
+    </div>
     <table class="rt rt8"><tr><th></th><th>Lv ${S.lv}</th><th>Lv ${S.lv + 1}</th><th>Lv ${LV_CAP}</th><th>現在每張</th><th>物種</th><th>圖鑑格</th></tr>${rows}</table>
     <p class="muted" style="margin-top:6px">稀有度由怪物本身決定：雜兵最高 SSR，精英 E，頭目 L / UR，只有各遊戲最終頭目和彩蛋才是 M。<br><b>${RNAME.N}</b>灰 · <b>${RNAME.R}</b>藍 · <b>${RNAME.SR}</b>綠 · <b>${RNAME.SSR}</b>金 · <b>${RNAME.E}</b>紫 · <b>${RNAME.L}</b>粉 · <b>${RNAME.UR}</b>七彩 · <b>${RNAME.M}</b>紅</p>
     <div class="hd" style="margin-top:14px"><h2 style="font-size:18px">形態</h2></div>

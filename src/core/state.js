@@ -22,7 +22,7 @@ export const LEGACY_IDS = ["ab-pig","ab-helmet","ab-mustache","ab-king","ab-red"
 export function newUid(){ return String(10000000 + Math.floor(Math.random() * 90000000)); }
 export function fresh(){
   const u = newUid();
-  return { v:4, uid:u, name:"冒險者" + u.slice(-4), lv:1, seg:[], opened:0, dust:0, smelted:0, cid:0, pity:0, streak:0, best:0,
+  return { v:4, uid:u, name:"冒險者" + u.slice(-4), lv:1, seg:[], opened:0, dust:0, smelted:0, cid:0, pity:0, pity4:0, pityL:0, streak:0, best:0,
     packs:{ basic:10, critter:1, terraria:1, lucky:1, variant:1 }, cards:[], mk:{ stock:3, t:Date.now() }, shelf:null, daily:null,
     friends:[], notes:{}, redeemed:[], sent:0, shared:0, claimedG:[], claimedS:[], fate:[],
     pendSell:[], xp:0, lvGift:0, tot:{}, maxPity:0, team:[], tower:0, battle:{ w:0, l:0, streak:0, best:0, hist:[] },
