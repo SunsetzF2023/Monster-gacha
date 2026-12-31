@@ -70,7 +70,7 @@ table.rt th{color:var(--sub);font-weight:700}
 .halo{position:absolute;left:50%;top:44%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:.7}
 .halo.SSR{background:radial-gradient(circle,rgba(255,200,90,.35),transparent 60%);box-shadow:0 0 0 2px rgba(240,180,60,.35)}
 .halo.UR{background:radial-gradient(circle,rgba(255,120,190,.3),rgba(120,200,255,.15) 45%,transparent 62%);box-shadow:0 0 0 2px rgba(255,120,190,.3)}
-.halo.M{background:radial-gradient(circle,rgba(255,230,120,.55),rgba(255,80,20,.42) 38%,rgba(190,15,5,.18) 62%,transparent 74%);box-shadow:0 0 0 2.5px rgba(255,105,30,.65),0 0 54px rgba(255,65,15,.65);animation:m-badge-sun 2.4s ease-in-out infinite alternate}
+.halo.M{background:radial-gradient(circle,rgba(140,190,255,.45),rgba(120,80,235,.32) 38%,rgba(15,15,35,.18) 62%,transparent 74%);box-shadow:0 0 0 2px rgba(205,220,245,.55),0 0 54px rgba(120,165,255,.5);animation:m-nebula 3.2s ease-in-out infinite alternate}
 .halo.E{background:radial-gradient(circle,rgba(170,110,240,.25),transparent 60%)}
 .halo.R{background:radial-gradient(circle,rgba(80,140,230,.2),transparent 60%)}
 .dacts{max-width:400px;margin:18px auto 0;display:flex;gap:10px}
