@@ -112,6 +112,11 @@ table.rt th{color:var(--sub);font-weight:700}
 .ob .obtn{background:rgba(255,255,255,.92);color:#5b5247;border-color:#e3d9c6}
 .skip{position:absolute;top:16px;right:16px;color:#e9e2ff;font-weight:800;font-size:13px;padding:6px 12px;border:1.5px solid rgba(255,255,255,.32);background:rgba(16,10,32,.55);border-radius:999px;z-index:15}
 .ritual-cv{position:fixed;inset:0;width:100%;height:100%;max-width:440px;margin:0 auto;z-index:10;pointer-events:none}
+.o-sum{width:100%;max-width:400px;margin:4px 0 12px;padding:10px 10px 8px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
+.o-sum-r{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 4px}
+.o-sum-r div{text-align:center}.o-sum-r .rbadge{font-size:10px;padding:1px 7px}.o-sum-r b{display:block;font-size:15px;font-weight:900;margin-top:3px;color:#fff}
+.o-sum-note{margin:8px 0 0;text-align:center;font-size:12px;color:#c9bde0;line-height:1.5}.o-sum-note b{color:#ffe3a3}
+.slot.flat{position:relative;perspective:none;animation:none}
 
 /* ---------- 傳說降臨 ---------- */
 .legend{position:fixed;inset:0;max-width:440px;margin:0 auto;z-index:90;display:none;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle,rgba(40,20,60,.75),rgba(5,3,10,.97));overflow:hidden}
