@@ -55,7 +55,7 @@ export function ghostCard(e){ return { m:e.m.id, v:e.v.id, sd:hnum(e.key), no:""
 export function rsList(def){ const r = rateTable(def, 1); return ORDER.filter(k => r[k] > 0); }
 export function packRangeText(key){
   const P = PACKS[key]; if(!P) return "";
-  const rs = rsList(P), cnt = P.cards || 3;
+  const rs = rsList(P), cnt = P.cards || (P.mode === "twin" ? 2 : 3);
   const guar = P.gold ? "含 1 張保底 SSR+" : P.min ? `每張必為 ${P.min}+` : "";
   return `${cnt} 張 · 可開出：${rs.join(" / ")}${guar ? "（" + guar + "）" : ""}`;
 }
@@ -85,9 +85,14 @@ export function rewardRow(box, rw, w = 60){
 /* 底部彈窗 */
 export function openSheet(html){ const sh = $("sheet"); sh.innerHTML = html; $("mask").classList.add("on"); sh.scrollTop = 0; wireClose(sh); return sh; }
 export function closeSheet(){ $("mask").classList.remove("on"); }
-export function sheetHd(t, close = true){ return `<div class="hd"><h2>${t}</h2>${close ? '<button class="obtn" type="button" data-x style="margin-left:auto;order:2;padding:6px 14px">關閉</button>' : ""}</div>`; }
+export function sheetHd(t, close = true){ return `<div class="hd"><h2 style="min-width:0">${t}</h2>${close ? '<button class="obtn" type="button" data-x style="margin-left:auto;order:2;padding:6px 14px;flex:none;white-space:nowrap">關閉</button>' : ""}</div>`; }
 export function wireClose(sh){ sh.querySelectorAll("[data-x]").forEach(b => b.addEventListener("click", closeSheet)); }
 $("mask").addEventListener("click", e => { if(e.target.id === "mask") closeSheet(); });
+document.addEventListener("keydown", e => {
+  if(e.key !== "Escape") return;
+  const dt = $("detail"); if(dt && dt.classList.contains("on")){ dt.classList.remove("on"); return; }
+  if($("mask").classList.contains("on")) closeSheet();
+});
 
 export function toggleFav(card){ card.f = card.f ? 0 : 1; if(card.f) dAdd("fav", 1); SFX.tap(); save(); refreshLite(); }
 

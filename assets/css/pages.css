@@ -3,12 +3,12 @@
    ========================================================= */
 
 /* ---------- 側邊按鈕 ---------- */
-.side{position:absolute;left:10px;top:88px;width:44px;display:flex;flex-direction:column;align-items:center;gap:2px;z-index:5}
+.side{position:absolute;left:10px;top:84px;width:44px;display:flex;flex-direction:column;align-items:center;gap:1px;z-index:5}
 .side.ev-sideR{left:auto;right:10px;top:106px}
-.sbtn{width:42px;height:42px;border-radius:14px;background:linear-gradient(180deg,var(--sbtn1),var(--sbtn2));border:1.5px solid var(--sbtnline);box-shadow:0 3px 8px var(--shadow);display:flex;align-items:center;justify-content:center;position:relative;color:var(--icon);transition:transform .12s}
+.sbtn{width:40px;height:40px;border-radius:14px;background:linear-gradient(180deg,var(--sbtn1),var(--sbtn2));border:1.5px solid var(--sbtnline);box-shadow:0 3px 8px var(--shadow);display:flex;align-items:center;justify-content:center;position:relative;color:var(--icon);transition:transform .12s}
 .sbtn canvas{width:26px}
 .sbtn svg{width:21px;height:21px}
-.side small{font-size:10px;font-weight:800;color:var(--fieldtx);margin-bottom:5px;line-height:1.1;text-align:center;white-space:nowrap}
+.side small{font-size:10px;font-weight:800;color:var(--fieldtx);margin-bottom:3px;line-height:1.1;text-align:center;white-space:nowrap}
 
 /* ---------- 主頁（對稱安全區，絕不與左右側欄重疊） ---------- */
 .hero{text-align:center;padding:4px 52px 4px}

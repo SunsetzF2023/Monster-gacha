@@ -97,7 +97,7 @@ export function showNotice(auto = false){
       box.innerHTML = ACTIVE_EVENTS.map((ev, i) => `
         <div class="panel" style="padding:12px;margin-bottom:10px">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-            <span class="rbadge SSR" style="background:${ev.color};color:#fff">${esc(ev.tag)}</span>
+            <span class="rbadge SSR" style="background:${ev.color};color:#fff;white-space:nowrap;flex:none">${esc(ev.tag)}</span>
             <b style="font-size:14.5px">${esc(ev.title)}</b>
           </div>
           <p style="font-size:13px;line-height:1.55;color:var(--sub);margin-bottom:8px">${esc(ev.desc)}</p>

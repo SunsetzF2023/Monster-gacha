@@ -141,7 +141,7 @@ export function showStoryList(){
         <small class="muted" style="display:block">${esc(ch.sub)}</small>
         <small style="color:var(--gold);font-weight:800">${done ? "✓ 已讀完（可重溫）" : "🎁 首讀獎勵：" + esc(rwText(ch.rw))}</small>
       </div>
-      <button type="button" class="${done ? "obtn" : "pbtn gold"}">${done ? "重溫" : "閱讀"}</button>`);
+      <button type="button" class="${done ? "obtn" : "pbtn gold"}" style="flex:none;white-space:nowrap">${done ? "重溫" : "閱讀"}</button>`);
     row.querySelector("button").addEventListener("click", () => { SFX.tap(); playStoryChapter(ch); });
     box.appendChild(row);
   });
@@ -158,12 +158,12 @@ export function playStoryChapter(ch){
         <div style="font-weight:900;font-size:15px;color:var(--gold);margin-bottom:8px">${esc(sc.sp)}</div>
         <p style="font-size:14.5px;line-height:1.75;text-align:left;min-height:68px">${esc(sc.text)}</p>
         ${pickedReply ? `<div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(74,135,230,.14);border-left:3px solid #4a87e6;text-align:left;font-size:13.5px;line-height:1.6">${esc(pickedReply)}</div>` : ""}
-        ${sc.choices && !pickedReply ? `<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">${sc.choices.map((c, i) => `<button type="button" class="obtn" data-ch="${i}" style="width:100%;text-align:left;padding:10px 12px">${esc(c.label)}</button>`).join("")}</div>` : ""}
+        ${sc.choices && !pickedReply ? `<small style="display:block;text-align:left;margin-top:12px;color:var(--gold);font-weight:800">👆 請先點選下方任一對話選項</small><div style="display:flex;flex-direction:column;gap:8px;margin-top:6px">${sc.choices.map((c, i) => `<button type="button" class="obtn" data-ch="${i}" style="width:100%;text-align:left;padding:10px 12px">${esc(c.label)}</button>`).join("")}</div>` : ""}
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-        <button type="button" class="obtn" id="st-back">章節列表</button>
+        <button type="button" class="obtn" id="st-back" style="white-space:nowrap">章節列表</button>
         <small class="muted">${idx + 1} / ${ch.scenes.length}</small>
-        <button type="button" class="pbtn gold" id="st-next" ${sc.choices && !pickedReply ? "disabled" : ""}>${last ? (read ? "完成重溫" : "領取首讀獎勵") : "繼續 ›"}</button>
+        <button type="button" class="pbtn gold" id="st-next" style="white-space:nowrap" ${sc.choices && !pickedReply ? "disabled" : ""}>${last ? (read ? "完成重溫" : "領取首讀獎勵") : "繼續 ›"}</button>
       </div>`);
     const ent = EI[sc.art] || ENTRIES[0], cv = entryCanvas(ent); cv.style.width = "74px";
     $("st-art").appendChild(cv);

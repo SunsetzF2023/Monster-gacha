@@ -59,6 +59,6 @@ addPacks({
   legend:   { n:"傳說包",     c:["#ff5fa2","#3a0a4a"], ic:"ter-fishron",       d:"1 張，必定是 L 以上（7.5% UR）", cards:1, rates:{ L:92, UR:7.5, M:.5 }, exact:1, look:"rb" },
 
   /* ---------- 命運包（輸入名字，免費無限次，不進圖鑑） ---------- */
-  rebirth:  { n:"轉世包",     c:["#7be0ff","#2a3a8a"], ic:"ter-eol",           d:"輸入任何名字，看看他會轉世成哪個世界的怪物", name:"rebirth", rates:{ N:40, R:28, SR:17, SSR:9, E:4, L:1.5, UR:.4, M:.1 }, look:"cs" },
-  past:     { n:"前世包",     c:["#c9a46a","#3a2410"], ic:"ter-cultist",       d:"輸入任何名字，看看他的前世是什麼怪物", name:"past", rates:{ N:40, R:28, SR:17, SSR:9, E:4, L:1.5, UR:.4, M:.1 } }
+  rebirth:  { n:"轉世包",     c:["#7be0ff","#2a3a8a"], ic:"ter-eol",           cards:1, d:"輸入任何名字，看看他會轉世成哪個世界的怪物", name:"rebirth", rates:{ N:40, R:28, SR:17, SSR:9, E:4, L:1.5, UR:.4, M:.1 }, look:"cs" },
+  past:     { n:"前世包",     c:["#c9a46a","#3a2410"], ic:"ter-cultist",       cards:1, d:"輸入任何名字，看看他的前世是什麼怪物", name:"past", rates:{ N:40, R:28, SR:17, SSR:9, E:4, L:1.5, UR:.4, M:.1 } }
 });
