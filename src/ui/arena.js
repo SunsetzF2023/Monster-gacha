@@ -304,12 +304,16 @@ export function arRow(r, o){
   d.className = "panel ar-r" + (r.me ? " me" : "") + (o.rank <= 3 ? " ar-top" + o.rank : "") + (tr <= AR_TOP ? " ar-hall" : "");
   const pr = arPresence(arSeen(r)), cards = arCards(r), pw = arPow(r);
   const stat = o.powFirst ? `戰力 <b>${arFmt(pw)}</b> · ${arFmt(r.points)} 分` : `<b>${arFmt(r.points)}</b> 分 · 戰力 <b>${arFmt(pw)}</b>`;
-  d.innerHTML = `<div class="ar-n">${arMedal(o.rank)}</div><div class="ar-av"><i class="ar-dot ${pr.on ? "on" : ""}"></i></div>
-    <div class="ar-main"><div class="ar-nm"><b>${arEsc(nm)}</b>${r.me ? '<em class="ar-me-tag">你</em>' : ""}${friendNoteTag(r)}${arBadgeFor(tr, arTitleIdOf(r))}</div>
+  d.innerHTML = `<div class="ar-n">${arMedal(o.rank)}</div><div class="ar-av" role="button" tabindex="0" title="查看詳情" style="cursor:pointer"><i class="ar-dot ${pr.on ? "on" : ""}"></i></div>
+    <div class="ar-main"><div class="ar-nm"><b role="button" tabindex="0" style="cursor:pointer">${arEsc(nm)}</b>${r.me ? '<em class="ar-me-tag">你</em>' : ""}${friendNoteTag(r)}${arBadgeFor(tr, arTitleIdOf(r))}</div>
       <small>${stat} · Lv ${arFmt(arLv(r))}${pr.text ? ` · <span class="${pr.on ? "ar-on" : ""}">${pr.text}</span>` : ""}</small>
       ${o.gain ? `<div class="ar-gain">${o.gain}</div>` : ""}<div class="ar-show"></div>
       ${r.me ? "" : `<div class="ar-acts"><button class="${o.mode === "fight" ? "pbtn gold" : "obtn"}" type="button">${o.mode === "fight" ? "挑戰" : "觀摩陣容"}</button></div>`}</div>`;
-  d.querySelector(".ar-av").appendChild(arAvaEl(arAva(r)));
+  const av = d.querySelector(".ar-av");
+  av.appendChild(arAvaEl(arAva(r)));
+  const openInfo = () => { try{ SFX.tap(); }catch(e){} arWatch(r, tr); };
+  av.addEventListener("click", openInfo);
+  d.querySelector(".ar-nm > b").addEventListener("click", openInfo);
   const show = d.querySelector(".ar-show");
   cards.forEach(c => { try{ show.appendChild(cardEl(c, { tiny:1, ro:1, owner:`${nm} 的防守隊` })); }catch(err){} });
   if(!show.children.length) show.style.display = "none";
@@ -318,10 +322,17 @@ export function arRow(r, o){
   return d;
 }
 export function arWatch(r, rank){
-  const nm = displayNameOf(r);
-  openSheet(sheetHd("觀摩陣容") + `<div style="text-align:center;margin:4px 0 10px"><b style="font-size:18px">${arEsc(nm)}</b>${friendNoteTag(r)}<div>${arBadgeFor(rank, arTitleIdOf(r))}</div>
-    <p class="muted">${ARX.tab === "power" ? "戰力" : "天梯"}第 ${arFmt(rank)} 名 · ${arFmt(r.points)} 分 · 戰力 ${arFmt(arPow(r))} · Lv ${arFmt(arLv(r))}</p></div><div id="ar-w"></div>
-    <p class="muted" style="margin-top:10px">榮耀殿堂的召喚師只能觀摩，不能直接挑戰。想和他們交手，就靠積分爬上來吧！點卡片可以看完整資料。</p>`);
+  const nm = displayNameOf(r), pr = arPresence(arSeen(r));
+  const isHall = rank <= AR_TOP;
+  openSheet(sheetHd("召喚師名片") + `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;margin:4px 0 12px;text-align:center">
+    <div class="ar-av" id="ar-wav" style="width:62px;height:62px"><i class="ar-dot ${pr.on ? "on" : ""}"></i></div>
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px"><b style="font-size:18px">${arEsc(nm)}</b>${r.me ? '<em class="ar-me-tag">你</em>' : ""}${friendNoteTag(r)}</div>
+    <div>${arBadgeFor(rank, arTitleIdOf(r))}</div>
+    <p class="muted" style="margin:2px 0 0">${ARX.tab === "power" ? "戰力" : "天梯"}第 ${arFmt(rank)} 名 · ${arFmt(r.points)} 分 · 戰力 ${arFmt(arPow(r))} · Lv ${arFmt(arLv(r))}${pr.text ? ` · <span class="${pr.on ? "ar-on" : ""}">${pr.text}</span>` : ""}</p></div><div id="ar-w"></div>
+    <p class="muted" style="margin-top:10px;text-align:center">${isHall ? "榮耀殿堂的召喚師只能觀摩，不能直接挑戰。點卡片可以看完整資料！" : "點卡片可以查看這位召喚師防守隊每張卡的完整資料！"}</p>
+    <div class="acts" style="margin-top:10px"><button class="obtn" type="button" data-x>關閉</button></div>`);
+  const av = arAvaEl(arAva(r)); av.style.width = "40px"; av.style.height = "40px";
+  $("ar-wav").appendChild(av);
   $("ar-w").appendChild(arCardRow(arCards(r), `${nm} 的防守隊`));
 }
 export function arChallenge(r){

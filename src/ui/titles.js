@@ -192,7 +192,7 @@ export function ttlInfo(el, who){
 }
 /* 找出這個稱號是誰的（顯示「持有者」） */
 export function ttlWho(el){
-  const box = el.closest(".ar-nm, .ar-me .grow, .ttl-nm, .ttl-side, .frow .grow, .ch-who, .ev-nm, .ev-onm, .ev-mem .grow");
+  const box = el.closest(".ar-nm, .ar-me .grow, .ttl-nm, .ttl-side, .frow .grow, .ch-who, .ev-nm, .ev-onm, .ev-mem .grow, .ev-prof-meta");
   const b = box && (box.querySelector("b") || box.firstChild);
   return b ? String(b.textContent || "").trim().slice(0, 16) : "";
 }

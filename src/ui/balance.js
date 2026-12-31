@@ -1,8 +1,8 @@
 import { $, esc, hnum } from "../core/util.js";
-import { EV_BADGES, EV_CHAOS_DAY, EV_CHAOS_HP, EV_GWAR_DAY, EV_NPC_GUILD, EV_WEEK_DAYS, evBal, evBadge, evBig, evChaosState, evRpc, npcPick } from "./events.js";
+import { EV_BADGES, EV_CHAOS_DAY, EV_CHAOS_HP, EV_GWAR_DAY, EV_NPC_GUILD, EV_WEEK_DAYS, evAva, evAvaEl, evBal, evBadge, evBig, evChaosState, evRpc, npcPick, showSummonerSheet } from "./events.js";
 import { myTitle, npcTitle, snapTitle, ttlHtml } from "./titles.js";
-import { displayNameOf, ensureFriendsLoaded, friendMetaFor, friendNoteTag } from "./social.js";
-import { ARX } from "./arena.js";
+import { avatarEntry, displayNameOf, ensureFriendsLoaded, friendMetaFor, friendNoteTag } from "./social.js";
+import { ARX, arTeam } from "./arena.js";
 import { Cloud } from "../core/cloud.js";
 import { openSheet, sheetHd } from "./components.js";
 import { S } from "../core/state.js";
@@ -38,7 +38,7 @@ evBal.npcGuilds = function(wk){
 evBal.trialNpcRows = function(k, prog){
   return npcPick("trialb:" + k, 30, .6, 8).map(n => {
     const i = n.b.i, h = hnum("tw:" + k + ":" + n.id), maxW = 3 + Math.round(Math.max(0, 200 - i) * .07) + h % 5;
-    return { npc:true, id:n.id, name:n.name, wins:Math.floor(maxW * Math.pow(prog, .9)), title:typeof npcTitle === "function" ? npcTitle(i) : "" };
+    return { npc:true, id:n.id, name:n.name, avatar:arTeam(n).avatar, wins:Math.floor(maxW * Math.pow(prog, .9)), title:typeof npcTitle === "function" ? npcTitle(i) : "" };
   });
 };
 
@@ -46,7 +46,7 @@ evBal.trialNpcRows = function(k, prog){
 evBal.raceNpcs = function(wk){
   const p = balProg(wk, EV_WEEK_DAYS);
   return npcPick("race:" + wk, 40, .3, 5).map(n => { const h = hnum("rn:" + wk + ":" + n.id);
-    return { npc:true, name:n.name, opens:Math.floor((150 + Math.max(0, 300 - n.b.i) * 15 + h % 1500) * p), title:typeof npcTitle === "function" ? npcTitle(n.b.i) : "" }; });
+    return { npc:true, id:n.id, name:n.name, avatar:arTeam(n).avatar, opens:Math.floor((150 + Math.max(0, 300 - n.b.i) * 15 + h % 1500) * p), title:typeof npcTitle === "function" ? npcTitle(n.b.i) : "" }; });
 };
 
 /* 混沌入侵：傷害排行（人機用上面的規則算） */
@@ -62,12 +62,12 @@ evBal.chaosBoardSheet = async function(wk){
     if(x.id && ARX.rawShow && ARX.rawShow[x.id]) return ARX.rawShow[x.id];
     return "";
   };
-  const players = npcPick("chaos:" + wk, 30, .5, 8).map(n => ({ npc:true, name:n.name, title:typeof npcTitle === "function" ? npcTitle(n.b.i) : "", dmg:balChaosDmg(n.b.i, wk) })).filter(x => x.dmg > 0);
+  const players = npcPick("chaos:" + wk, 30, .5, 8).map(n => ({ npc:true, id:n.id, name:n.name, avatar:arTeam(n).avatar, title:typeof npcTitle === "function" ? npcTitle(n.b.i) : "", dmg:balChaosDmg(n.b.i, wk) })).filter(x => x.dmg > 0);
   ((r && r.players) || []).forEach(x => {
     const isMe = !!(x.me || (Cloud.user && x.id === Cloud.user));
-    players.push({ id:x.id, uid:x.uid, name:x.name, dmg:+x.dmg, me:isMe, title:resolveTitle({ ...x, me:isMe }) });
+    players.push({ id:x.id, uid:x.uid, name:x.name, lv:x.lv, avatar:x.avatar || (isMe ? (avatarEntry() || {}).key : evAva(x.id || x.name)), dmg:+x.dmg, me:isMe, title:resolveTitle({ ...x, me:isMe }) });
   });
-  const C = evChaosState(); if(!players.some(x => x.me) && C.dmg) players.push({ name:S.name, dmg:C.dmg, me:true, title:typeof myTitle === "function" ? myTitle() : "" });
+  const C = evChaosState(); if(!players.some(x => x.me) && C.dmg) players.push({ name:S.name, lv:S.lv, avatar:(avatarEntry() || {}).key, dmg:C.dmg, me:true, title:typeof myTitle === "function" ? myTitle() : "" });
   const gmap = new Map();
   evBal.npcGuilds(wk).forEach(g => { if(g.chaos > 0) gmap.set(g.name, { name:g.name, badge:g.badge, dmg:g.chaos }); });
   ((r && r.guilds) || []).forEach(x => {
@@ -75,13 +75,26 @@ evBal.chaosBoardSheet = async function(wk){
     gmap.set(x.name, { name:x.name, badge:x.badge || (prev && prev.badge), dmg:(prev ? prev.dmg : 0) + (+x.dmg || 0) });
   });
   const guilds = [...gmap.values()];
-  const draw = t => { const L = t === "p" ? players : guilds; L.sort((a, b) => b.dmg - a.dmg);
-    $("ev-cl").innerHTML = L.slice(0, 40).map((x, i) => {
+  const draw = t => {
+    const L = t === "p" ? players : guilds, box = $("ev-cl"); if(!box) return;
+    L.sort((a, b) => b.dmg - a.dmg);
+    box.innerHTML = "";
+    L.slice(0, 40).forEach((x, i) => {
       const nm = t === "p" ? esc(displayNameOf(x)) : esc(x.name);
       const tag = t === "p" ? friendNoteTag(x) : "";
       const ttl = t === "p" && x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : "";
-      return `<div class="ev-row${x.me ? " me" : ""}"><span class="ev-rk">${i + 1}</span>${t === "g" ? evBadge(x.badge) : ""}<b class="ev-nm"><b>${nm}</b>${tag}${ttl}</b><span class="ev-v">${evBig(x.dmg)}</span></div>`;
-    }).join(""); };
+      const row = document.createElement("div");
+      row.className = "ev-row" + (x.me ? " me" : "");
+      row.innerHTML = `<span class="ev-rk">${i + 1}</span>${t === "g" ? evBadge(x.badge) : '<span class="ev-av" role="button" tabindex="0" title="查看名片"></span>'}<b class="ev-nm"><b${t === "p" ? ' class="ev-pclk" role="button" tabindex="0"' : ""}>${nm}</b>${tag}${ttl}</b><span class="ev-v">${evBig(x.dmg)}</span>`;
+      if(t === "p"){
+        const av = row.querySelector(".ev-av");
+        av.appendChild(evAvaEl(x.avatar));
+        av.addEventListener("click", () => showSummonerSheet(x));
+        row.querySelector(".ev-pclk").addEventListener("click", () => showSummonerSheet(x));
+      }
+      box.appendChild(row);
+    });
+  };
   $("ev-cs").querySelectorAll("button").forEach(x => x.addEventListener("click", () => { $("ev-cs").querySelectorAll("button").forEach(y => y.classList.toggle("on", y === x)); draw(x.dataset.t); }));
   draw("p");
 };

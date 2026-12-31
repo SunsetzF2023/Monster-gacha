@@ -1,8 +1,9 @@
 import { $, esc, fmt, hnum, rng, toast, today } from "../core/util.js";
 import { S, save } from "../core/state.js";
 import { Cloud } from "../core/cloud.js";
-import { ARX, AR_BANDS, arNames, arNpcList, arNpcSeen, arTeam } from "./arena.js";
-import { ENTRIES, M, ORDER, ce, rIdx } from "../core/catalog.js";
+import { ARX, AR_BANDS, arBadgeFor, arNames, arNpcList, arNpcSeen, arPoints, arTeam } from "./arena.js";
+import { EI, ENTRIES, M, ORDER, ce, rIdx } from "../core/catalog.js";
+import { entryCanvas } from "../core/pixel.js";
 import { addPacksTo, cardFrom, onOpenPacks, rwText } from "../core/gacha.js";
 import { TITLES, TTL, myTitle, npcTitle, snapTitle, ttlAfterBattle, ttlCheckNew, ttlHtml } from "./titles.js";
 import { btSimulate, btStyle } from "../core/battle-engine.js";
@@ -49,6 +50,88 @@ export function evS(){ const e = S.ev = S.ev && typeof S.ev === "object" ? S.ev 
 export async function evRpc(fn, args){ if(!Cloud.loggedIn || !EV.ok) return null; try{ return await Cloud.rpc(fn, args || {}); }catch(e){ if(evNoSql(e)){ EV.ok = false; return null; } throw e; } }
 export function evNames(){ try{ return arNames(); }catch(e){ return Array.from({ length:999 }, (_, i) => "召喚師" + (1000 + i)); } }
 export function evAva(i){ const e = ENTRIES[hnum("ev-ava:" + i) % ENTRIES.length]; return e.key; }
+export function evAvaEl(key){
+  try{ const e = (key && EI[key]) || ENTRIES[0]; return entryCanvas(e); }
+  catch(err){ const s = document.createElement("span"); s.textContent = "?"; return s; }
+}
+export function showSummonerSheet(who){
+  if(!who) return;
+  try{ SFX.tap(); }catch(e){}
+  const isMe = !!(who.me || who.isMe || (Cloud.user && who.id && String(who.id) === String(Cloud.user)));
+  const isNpc = !isMe && (!!who.npc || /^npc:/.test(String(who.id || "")));
+  let nm = displayNameOf({ ...who, me:isMe }) || who.name || "召喚師";
+  let realNick = "", avatar = who.avatar || "", lv = who.lv || 0, power = who.power || 0;
+  let title = "", guild = who.guild || "", rank = who.rank || 0, points = who.points || 0;
+  let seenAgo = who.seen_ago, cards = Array.isArray(who.cards) ? who.cards : [];
+
+  if(isNpc){
+    const L = npcList();
+    const n = L.find(x => who.id && String(x.id) === String(who.id)) || L.find(x => x.name === who.name);
+    if(n){
+      const t = arTeam(n);
+      nm = n.name;
+      avatar = avatar || t.avatar;
+      lv = lv || n.b.lv;
+      rank = n.b.i + 1;
+      points = points || arPoints(n.b, evNow());
+      guild = guild || npcGuild(n.b.i);
+      title = who.title || (typeof npcTitle === "function" ? npcTitle(n.b.i) : "");
+      if(seenAgo === undefined) seenAgo = arNpcSeen(n.b, evNow());
+      if(!cards.length) cards = t.cards || [];
+      power = power || t.power || teamPower(cards);
+    }
+  } else if(isMe){
+    nm = S.name || "召喚師";
+    avatar = (avatarEntry() || ENTRIES[0]).key;
+    lv = S.lv || 1;
+    cards = cards.length ? cards : teamCards();
+    power = teamPower(cards);
+    title = typeof myTitle === "function" ? myTitle() : "";
+    guild = guild || (EV.g && EV.g.guild && EV.g.guild.name) || "";
+    seenAgo = 0;
+  } else {
+    const fm = friendMetaFor(who);
+    if(fm && fm.note && who.name && fm.note !== who.name) realNick = who.name;
+    avatar = avatar || (fm && fm.friend && fm.friend.avatar) || evAva(who.id || who.name || "0");
+    lv = lv || (fm && fm.friend && fm.friend.lv) || 0;
+    if(!cards.length){
+      const raw = who.team || who.showcase || (fm && fm.showcase) || [];
+      cards = raw.map(unsnap).filter(Boolean).slice(0, 3);
+    }
+    power = power || (cards.length ? teamPower(cards) : 0);
+    title = evTitleOf(who);
+    if(seenAgo === undefined && fm && fm.friend) seenAgo = fm.friend.seen_ago;
+  }
+
+  const pr = seenAgo !== undefined && seenAgo !== null ? presence({ seen_ago:seenAgo }) : { on:false, text:"" };
+  const roleHtml = who.role && EV_ROLE[who.role] ? `<span class="ev-role ${who.role}">${EV_ROLE[who.role]}</span>` : "";
+  const badgeHtml = rank && typeof arBadgeFor === "function" ? arBadgeFor(rank, title) : (title && typeof ttlHtml === "function" ? ttlHtml(title) : "");
+  const stats = [
+    ["等級", lv ? `Lv ${fmt(lv)}` : "—"],
+    ["防守戰力", power ? fmt(power) : "—"],
+    ["所屬戰團", guild || "自由召喚師"],
+    who.week !== undefined ? ["本週／累計貢獻", `${fmt(who.week)} / ${fmt(who.contrib || 0)}`]
+      : rank ? ["天梯排名", `第 ${fmt(rank)} 名${points ? `（${fmt(points)} 分）` : ""}`]
+      : ["狀態", pr.text || "活躍召喚師"]
+  ];
+
+  openSheet(sheetHd("召喚師名片") + `
+    <div class="ev-prof-hd">
+      <div class="ev-prof-av" id="ev-prof-av">${pr.text ? `<i class="pdot ${pr.on ? "on" : ""}"></i>` : ""}</div>
+      <div class="ev-prof-meta">
+        <div class="ev-prof-nm"><b>${esc(nm)}</b>${isMe ? '<em class="ar-me-tag">你</em>' : ""}${friendNoteTag({ ...who, me:isMe })}${roleHtml}</div>
+        ${realNick ? `<small class="muted">原暱稱：${esc(realNick)}</small>` : ""}
+        ${badgeHtml ? `<div style="margin-top:4px">${badgeHtml}</div>` : ""}
+        ${pr.text ? `<small class="muted" style="margin-top:3px"><span class="${pr.on ? "pon" : ""}">${pr.text}</span></small>` : ""}
+      </div>
+    </div>
+    <div class="ev-prof-grid">${stats.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join("")}</div>
+    <div class="ev-h" style="margin:10px 2px 6px"><b>出戰陣容</b><small class="muted">${cards.length ? "點擊卡片查看詳情" : ""}</small></div>
+    <div id="ev-prof-team">${cards.length ? "" : '<p class="muted" style="text-align:center;padding:12px 0">暫未公開陣容</p>'}</div>
+    <div class="acts" style="margin-top:12px"><button class="obtn" type="button" data-x>關閉</button></div>`);
+  const avBox = $("ev-prof-av"); if(avBox) avBox.appendChild(evAvaEl(avatar));
+  if(cards.length && $("ev-prof-team")) $("ev-prof-team").appendChild(btCardRow(cards, { owner:`${nm} 的陣容` }));
+}
 export function evSet(id, html){ const el = $(id); if(el) el.innerHTML = html; }
 
 /* =========================================================
@@ -172,7 +255,7 @@ export const evBal = {};
 export function evTrialNpcRows(k, prog){
   if(evBal.trialNpcRows) return evBal.trialNpcRows(k, prog);
   return npcPick("trialb:" + k, 30, .6, 8).map(n => { const i = n.b.i, h = hnum("tw:" + k + ":" + n.id), maxW = Math.round(4 + Math.max(0, 120 - i) * .22 + h % 9);
-    return { npc:true, id:n.id, name:n.name, wins:Math.floor(maxW * Math.pow(prog, .75)), title:typeof npcTitle === "function" ? npcTitle(i) : "" }; });
+    return { npc:true, id:n.id, name:n.name, avatar:arTeam(n).avatar, wins:Math.floor(maxW * Math.pow(prog, .75)), title:typeof npcTitle === "function" ? npcTitle(i) : "" }; });
 }
 export async function evTrialRows(k){
   const prog = Math.min(1, Math.max(.03, (evNow() - k * 864e5 * EV_TRIAL_DAYS) / (864e5 * EV_TRIAL_DAYS)));
@@ -180,10 +263,10 @@ export async function evTrialRows(k){
   try{ [real] = await Promise.all([evRpc("mg_trial_board", { p_season:k }).then(x => x || []), ensureFriendsLoaded()]); }catch(e){}
   real.forEach(x => {
     const isMe = !!(x.me || (Cloud.user && x.id === Cloud.user));
-    rows.push({ id:x.id, name:x.name, wins:+x.wins || 0, team:x.team, avatar:x.avatar, me:isMe, title:evTitleOf({ ...x, me:isMe }) });
+    rows.push({ id:x.id, name:x.name, lv:x.lv, wins:+x.wins || 0, team:x.team, avatar:x.avatar, me:isMe, title:evTitleOf({ ...x, me:isMe }) });
   });
   const E = evS(), mine = k === evSeason(EV_TRIAL_DAYS) ? evTrial().st.wins : (E.trialHist || {})[k] || 0;
-  const me = rows.find(x => x.me); if(me){ me.wins = Math.max(me.wins, mine); me.title = evTitleOf(me); } else rows.push({ me:true, id:"me", name:S.name, wins:mine, title:evTitleOf({ me:true }) });
+  const me = rows.find(x => x.me); if(me){ me.wins = Math.max(me.wins, mine); me.title = evTitleOf(me); } else rows.push({ me:true, id:"me", name:S.name, lv:S.lv, avatar:(avatarEntry() || ENTRIES[0]).key, wins:mine, title:evTitleOf({ me:true }) });
   rows.sort((a, b) => b.wins - a.wins || (a.me ? 1 : 0) - (b.me ? 1 : 0)); rows.forEach((x, i) => { x.rank = i + 1; });
   return { rows, real };
 }
@@ -204,6 +287,17 @@ export function evTrialPush(team){
   if(EV.pushed === key) return; EV.pushed = key;
   evRpc("mg_trial_team", { p_team:snap, p_power:teamPower(team) }).catch(() => {});
 }
+export function evTrialRowEl(x, rank, extra){
+  const nm = esc(displayNameOf(x)), tag = friendNoteTag(x), ttl = x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : "";
+  const row = document.createElement("div");
+  row.className = "ev-row" + (x.me ? " me" : "");
+  row.innerHTML = `<span class="ev-rk">${rank}</span><span class="ev-av" role="button" tabindex="0" title="查看名片"></span><b class="ev-nm"><b class="ev-pclk" role="button" tabindex="0">${nm}</b>${tag}${ttl}</b><span class="ev-v">${extra}</span>`;
+  const av = row.querySelector(".ev-av");
+  av.appendChild(evAvaEl(x.avatar || (x.me ? (avatarEntry() || ENTRIES[0]).key : evAva(x.id || x.name))));
+  av.addEventListener("click", () => showSummonerSheet(x));
+  row.querySelector(".ev-pclk").addEventListener("click", () => showSummonerSheet(x));
+  return row;
+}
 export function evTrialRow(x, rank, extra){
   const nm = `<b>${esc(displayNameOf(x))}</b>${friendNoteTag(x)}${x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : ""}`;
   return `<div class="ev-row${x.me ? " me" : ""}"><span class="ev-rk">${rank}</span><b class="ev-nm">${nm}</b><span class="ev-v">${extra}</span></div>`;
@@ -222,17 +316,24 @@ export async function evTrialView(b){
   $("ev-tre").addEventListener("click", () => { EV.tseed = (EV.tseed || 0) + 1; SFX.tap(); btView("trial"); });
   evTrialPush(team);
   const { rows, real } = await evTrialRows(T.k); if(BT.view !== "trial" || BT.run !== run) return;
-  const me = rows.find(x => x.me);
-  $("ev-top").innerHTML = rows.slice(0, 10).map(x => evTrialRow(x, x.rank, `${x.wins} 勝`)).join("") + (me && me.rank > 10 ? evTrialRow(me, me.rank, `${me.wins} 勝`) : "");
+  const me = rows.find(x => x.me), topBox = $("ev-top");
+  topBox.innerHTML = "";
+  rows.slice(0, 10).forEach(x => topBox.appendChild(evTrialRowEl(x, x.rank, `${x.wins} 勝`)));
+  if(me && me.rank > 10) topBox.appendChild(evTrialRowEl(me, me.rank, `${me.wins} 勝`));
   $("ev-tboard").addEventListener("click", () => evBoardSheet("試煉排行 · " + T.rule.n, Promise.resolve(rows), x => `${x.wins} 勝`));
   const box = $("ev-tc"), cands = team.length ? evTrialCands(T, myPow, real) : [];
   if(!team.length){ box.innerHTML = `<div class="empty" style="padding:16px 0">先湊齊符合規則的卡，才能挑戰</div>`; }
   else if(!cands.length){ box.innerHTML = `<div class="empty" style="padding:16px 0">本期的對手你都打贏了，太強了！</div>`; }
   else { box.innerHTML = ""; cands.forEach(x => {
-    const nm = displayNameOf(x);
+    const nm = displayNameOf(x), avaKey = x.avatar || evAva(x.id || x.name);
     const d = document.createElement("div"); d.className = "panel ev-opp";
-    d.innerHTML = `<div class="grow"><div class="ev-onm"><b>${esc(nm)}</b>${friendNoteTag(x)}${x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : ""}</div>
+    d.innerHTML = `<div class="ev-mav" role="button" tabindex="0" title="查看詳情"></div><div class="grow"><div class="ev-onm"><b class="ev-pclk" role="button" tabindex="0">${esc(nm)}</b>${friendNoteTag(x)}${x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : ""}</div>
       <small>試煉戰力 ${fmt(x.power)}${x.guild ? " · " + esc(x.guild) : ""}${x.i !== undefined && x.i < 60 ? ` · <span class="ev-strong">天梯強者</span>` : ""}</small><div class="ev-oc"></div></div><button class="pbtn gold" type="button">挑戰</button>`;
+    const av = d.querySelector(".ev-mav");
+    av.appendChild(evAvaEl(avaKey));
+    const openProf = () => showSummonerSheet({ ...x, avatar:avaKey });
+    av.addEventListener("click", openProf);
+    d.querySelector(".ev-pclk").addEventListener("click", openProf);
     d.querySelector(".ev-oc").appendChild(btCardRow(x.cards, { owner:`${nm} 的試煉隊伍` }));
     d.querySelector(":scope > button").addEventListener("click", () => btView("pre", { kind:"trial", name:nm, cards:x.cards, scale:1, label:"試煉", from:"trial", opp:String(x.id), title:x.title || "", team:team.map(c => c.u) }));
     box.appendChild(d); }); }
@@ -311,20 +412,33 @@ export async function evChaosBoardSheet(wk){
   openSheet(sheetHd("混沌入侵 · 傷害排行") + `<div class="seg" id="ev-cs"><button type="button" class="on" data-t="p">召喚師</button><button type="button" data-t="g">戰團</button></div><div id="ev-cl" style="margin-top:10px"><p class="muted">讀取中…</p></div>`);
   let r = null; try{ [r] = await Promise.all([evRpc("mg_chaos_board", { p_week:wk }), ensureFriendsLoaded()]); }catch(e){}
   const p = Math.min(1, (evNow() - wk * 864e5 * EV_WEEK_DAYS) / (864e5 * EV_WEEK_DAYS));
-  const players = npcPick("chaos:" + wk, 30, .5, 8).map(n => { const i = n.b.i, h = hnum("cn:" + wk + ":" + n.id); return { npc:true, name:n.name, title:typeof npcTitle === "function" ? npcTitle(i) : "", dmg:Math.floor((60000 + Math.max(0, 600 - i) * 1800 + h % 90000) * Math.pow(p, .9)) }; });
+  const players = npcPick("chaos:" + wk, 30, .5, 8).map(n => { const i = n.b.i, h = hnum("cn:" + wk + ":" + n.id); return { npc:true, id:n.id, name:n.name, avatar:arTeam(n).avatar, title:typeof npcTitle === "function" ? npcTitle(i) : "", dmg:Math.floor((60000 + Math.max(0, 600 - i) * 1800 + h % 90000) * Math.pow(p, .9)) }; });
   ((r && r.players) || []).forEach(x => {
     const isMe = !!(x.me || (Cloud.user && x.id === Cloud.user));
-    players.push({ id:x.id, uid:x.uid, name:x.name, dmg:+x.dmg, avatar:x.avatar, me:isMe, title:evTitleOf({ ...x, me:isMe }) });
+    players.push({ id:x.id, uid:x.uid, name:x.name, lv:x.lv, dmg:+x.dmg, avatar:x.avatar, me:isMe, title:evTitleOf({ ...x, me:isMe }) });
   });
-  const C = evChaosState(); if(!players.some(x => x.me) && C.dmg) players.push({ name:S.name, dmg:C.dmg, me:true, avatar:(avatarEntry() || ENTRIES[0]).key, title:evTitleOf({ me:true }) });
+  const C = evChaosState(); if(!players.some(x => x.me) && C.dmg) players.push({ name:S.name, lv:S.lv, dmg:C.dmg, me:true, avatar:(avatarEntry() || ENTRIES[0]).key, title:evTitleOf({ me:true }) });
   const guilds = evNpcGuilds(wk).map(g => ({ name:g.name, badge:g.badge, dmg:g.chaos })); ((r && r.guilds) || []).forEach(x => guilds.push({ name:x.name, badge:x.badge, dmg:+x.dmg, real:1 }));
-  const draw = t => { const L = t === "p" ? players : guilds; L.sort((a, b) => b.dmg - a.dmg);
-    $("ev-cl").innerHTML = L.slice(0, 40).map((x, i) => {
+  const draw = t => {
+    const L = t === "p" ? players : guilds, box = $("ev-cl"); if(!box) return;
+    L.sort((a, b) => b.dmg - a.dmg);
+    box.innerHTML = "";
+    L.slice(0, 40).forEach((x, i) => {
       const nm = t === "p" ? esc(displayNameOf(x)) : esc(x.name);
       const tag = t === "p" ? friendNoteTag(x) : "";
       const ttl = t === "p" && x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : "";
-      return `<div class="ev-row${x.me ? " me" : ""}"><span class="ev-rk">${i + 1}</span>${t === "g" ? evBadge(x.badge) : ""}<b class="ev-nm"><b>${nm}</b>${tag}${ttl}</b><span class="ev-v">${evBig(x.dmg)}</span></div>`;
-    }).join(""); };
+      const row = document.createElement("div");
+      row.className = "ev-row" + (x.me ? " me" : "");
+      row.innerHTML = `<span class="ev-rk">${i + 1}</span>${t === "g" ? evBadge(x.badge) : '<span class="ev-av" role="button" tabindex="0" title="查看名片"></span>'}<b class="ev-nm"><b${t === "p" ? ' class="ev-pclk" role="button" tabindex="0"' : ""}>${nm}</b>${tag}${ttl}</b><span class="ev-v">${evBig(x.dmg)}</span>`;
+      if(t === "p"){
+        const av = row.querySelector(".ev-av");
+        av.appendChild(evAvaEl(x.avatar || (x.me ? (avatarEntry() || ENTRIES[0]).key : evAva(x.id || x.name))));
+        av.addEventListener("click", () => showSummonerSheet(x));
+        row.querySelector(".ev-pclk").addEventListener("click", () => showSummonerSheet(x));
+      }
+      box.appendChild(row);
+    });
+  };
   $("ev-cs").querySelectorAll("button").forEach(x => x.addEventListener("click", () => { $("ev-cs").querySelectorAll("button").forEach(y => y.classList.toggle("on", y === x)); draw(x.dataset.t); }));
   draw("p");
 }
@@ -347,17 +461,17 @@ export async function evRaceFlush(){
 export function evRaceNpcs(wk){
   if(evBal.raceNpcs) return evBal.raceNpcs(wk);
   const p = Math.min(1, (evNow() - wk * 864e5 * EV_WEEK_DAYS) / (864e5 * EV_WEEK_DAYS));
-  return npcPick("race:" + wk, 40, .3, 5).map(n => { const h = hnum("rn:" + wk + ":" + n.id); return { npc:true, name:n.name, opens:Math.floor((300 + Math.max(0, 300 - n.b.i) * 40 + h % 6000) * p), title:typeof npcTitle === "function" ? npcTitle(n.b.i) : "" }; });
+  return npcPick("race:" + wk, 40, .3, 5).map(n => { const h = hnum("rn:" + wk + ":" + n.id); return { npc:true, id:n.id, name:n.name, avatar:arTeam(n).avatar, opens:Math.floor((300 + Math.max(0, 300 - n.b.i) * 40 + h % 6000) * p), title:typeof npcTitle === "function" ? npcTitle(n.b.i) : "" }; });
 }
 export async function evRaceBoard(wk){
   const rows = evRaceNpcs(wk); let r = null;
   try{ [r] = await Promise.all([evRpc("mg_race_board", { p_week:wk }), ensureFriendsLoaded()]); }catch(e){}
   ((r && r.players) || []).forEach(x => {
     const isMe = !!(x.me || (Cloud.user && x.id === Cloud.user));
-    rows.push({ id:x.id, uid:x.uid, name:x.name, opens:+x.opens, avatar:x.avatar, me:isMe, title:evTitleOf({ ...x, me:isMe }) });
+    rows.push({ id:x.id, uid:x.uid, name:x.name, lv:x.lv, opens:+x.opens, avatar:x.avatar, me:isMe, title:evTitleOf({ ...x, me:isMe }) });
   });
   const E = evS(), mine = wk === evSeason(EV_WEEK_DAYS) ? evRace().opens : (E.raceHist || {})[wk] || 0;
-  const me = rows.find(x => x.me); if(me){ me.opens = Math.max(me.opens, mine); me.title = evTitleOf(me); } else if(mine) rows.push({ me:true, name:S.name, opens:mine, avatar:(avatarEntry() || ENTRIES[0]).key, title:evTitleOf({ me:true }) });
+  const me = rows.find(x => x.me); if(me){ me.opens = Math.max(me.opens, mine); me.title = evTitleOf(me); } else if(mine) rows.push({ me:true, name:S.name, lv:S.lv, opens:mine, avatar:(avatarEntry() || ENTRIES[0]).key, title:evTitleOf({ me:true }) });
   rows.sort((a, b) => b.opens - a.opens); rows.forEach((x, i) => { x.rank = i + 1; }); return rows;
 }
 export async function evRaceSettle(){
@@ -455,7 +569,7 @@ export function evWorldGuildMembers(name, wk, count, realHasLeader){
     const week = Math.floor((14 + (h % 66) + (role === "leader" ? 28 : role === "elite" ? 14 : 0)) * prog);
     const contrib = week + 120 + ((h >>> 6) % 1400) + (role === "leader" ? 600 : role === "elite" ? 260 : 0);
     return {
-      npc:true, id:n.id, name:n.name, role, lv:n.b.lv, power:t.power,
+      npc:true, id:n.id, name:n.name, role, lv:n.b.lv, power:t.power, avatar:t.avatar, cards:t.cards, guild:name, rank:n.b.i + 1,
       title:typeof npcTitle === "function" ? npcTitle(n.b.i) : "",
       seen_ago:arNpcSeen(n.b, now), week, contrib
     };
@@ -521,16 +635,28 @@ export function evGuildBuild(box, me){
 export function evGuildMembers(box, me){
   const my = me.my.role, M = evGuildMerged(me), list = M.members;
   const online = list.filter(m => m.id === Cloud.user || presence({ seen_ago:m.seen_ago }).on).length;
-  box.innerHTML = `<div class="ev-mhead"><span>成員（${list.length} 人 · ${online} 人在線）</span><span>本週／累計貢獻</span></div>` + list.map(m => {
+  box.innerHTML = `<div class="ev-mhead"><span>成員（${list.length} 人 · ${online} 人在線 · 點頭像看名片）</span><span>本週／累計貢獻</span></div>`;
+  list.forEach(m => {
     const self = m.id === Cloud.user, pr = presence({ seen_ago:self ? 0 : m.seen_ago }), acts = [];
     const nm = displayNameOf({ ...m, me:self }), ttl = evTitleOf({ ...m, me:self });
+    const avaKey = self ? (avatarEntry() || ENTRIES[0]).key : (m.avatar || evAva(m.id || m.name));
     if(!self && !m.npc && my === "leader"){ acts.push(m.role === "member" ? ["elite", "升為尖兵"] : m.role === "elite" ? ["member", "降為士卒"] : null, ["leader", "轉讓戰團長"], ["kick", "踢出"]); }
     else if(!self && !m.npc && my === "elite" && m.role === "member") acts.push(["kick", "踢出"]);
-    return `<div class="panel ev-mem${self ? " me" : ""}"><div class="grow"><b>${esc(nm)}</b>${friendNoteTag({ ...m, me:self })} <span class="ev-role ${m.role}">${EV_ROLE[m.role]}</span>${self ? ' <em class="ar-me-tag">你</em>' : ""}${ttl && typeof ttlHtml === "function" ? ttlHtml(ttl) : ""}
+    const d = document.createElement("div");
+    d.className = "panel ev-mem" + (self ? " me" : "");
+    d.innerHTML = `<div class="ev-mav" role="button" tabindex="0" title="查看詳情"><i class="pdot ${pr.on ? "on" : ""}"></i></div>
+      <div class="grow"><b class="ev-pclk" role="button" tabindex="0">${esc(nm)}</b>${friendNoteTag({ ...m, me:self })} <span class="ev-role ${m.role}">${EV_ROLE[m.role]}</span>${self ? ' <em class="ar-me-tag">你</em>' : ""}${ttl && typeof ttlHtml === "function" ? ttlHtml(ttl) : ""}
       <small>Lv ${fmt(m.lv)} · 戰力 ${fmt(m.power)}${pr.text ? ` · <span class="${pr.on ? "pon" : ""}">${pr.text}</span>` : ""}</small>
       ${acts.filter(Boolean).length ? `<div class="ev-macts">${acts.filter(Boolean).map(a => `<button class="obtn" type="button" data-a="${a[0]}" data-u="${m.id}" data-n="${esc(nm)}">${a[1]}</button>`).join("")}</div>` : ""}</div>
-      <div class="ev-mc"><b>${fmt(m.week)}</b><small>${fmt(m.contrib)}</small></div></div>`; }).join("")
-    + `<div class="acts"><button class="obtn" type="button" id="ev-gleave" style="color:#c0392b">${my === "leader" && M.realCount > 1 ? "轉讓後才能退出" : "退出戰團"}</button></div>`;
+      <div class="ev-mc"><b>${fmt(m.week)}</b><small>${fmt(m.contrib)}</small></div>`;
+    const av = d.querySelector(".ev-mav");
+    av.appendChild(evAvaEl(avaKey));
+    const openProf = () => showSummonerSheet({ ...m, me:self, avatar:avaKey, guild:M.g.name });
+    av.addEventListener("click", openProf);
+    d.querySelector(".ev-pclk").addEventListener("click", openProf);
+    box.appendChild(d);
+  });
+  box.insertAdjacentHTML("beforeend", `<div class="acts"><button class="obtn" type="button" id="ev-gleave" style="color:#c0392b">${my === "leader" && M.realCount > 1 ? "轉讓後才能退出" : "退出戰團"}</button></div>`);
   box.querySelectorAll("button[data-a]").forEach(bt => bt.addEventListener("click", async () => {
     const a = bt.dataset.a, n = bt.dataset.n, txt = { elite:`把 ${n} 升為戰團尖兵？`, member:`把 ${n} 降為戰團士卒？`, leader:`把戰團長轉讓給 ${n}？你會變成戰團尖兵。`, kick:`把 ${n} 踢出戰團？` }[a];
     if(!confirm(txt)) return; const r = await evRpc("mg_guild_manage", { p_action:a, p_target:bt.dataset.u, p_text:null });
@@ -565,9 +691,14 @@ export async function evGuildWar(box, me){
   const L = $("ev-gw"); if(!L) return;
   const E = evS(); E.gwarHit = E.gwarHit && E.gwarHit.day === today() ? E.gwarHit : { day:today(), ids:[] };
   const mkRow = t => {
-    const nm = displayNameOf(t);
+    const nm = displayNameOf(t), avaKey = t.avatar || evAva(t.id || t.name);
     const d = document.createElement("div"); d.className = "panel ev-mem";
-    d.innerHTML = `<div class="grow"><div class="ev-onm"><b>${esc(nm)}</b>${friendNoteTag(t)}${t.title && typeof ttlHtml === "function" ? ttlHtml(t.title) : ""}</div><small>${evBadge(t.badge)} ${esc(t.guild)} · 戰力 ${fmt(t.power)}</small><div class="ev-gwc"></div></div><button class="pbtn gold" type="button">挑戰</button>`;
+    d.innerHTML = `<div class="ev-mav" role="button" tabindex="0" title="查看詳情"></div><div class="grow"><div class="ev-onm"><b class="ev-pclk" role="button" tabindex="0">${esc(nm)}</b>${friendNoteTag(t)}${t.title && typeof ttlHtml === "function" ? ttlHtml(t.title) : ""}</div><small>${evBadge(t.badge)} ${esc(t.guild)} · 戰力 ${fmt(t.power)}</small><div class="ev-gwc"></div></div><button class="pbtn gold" type="button">挑戰</button>`;
+    const av = d.querySelector(".ev-mav");
+    av.appendChild(evAvaEl(avaKey));
+    const openProf = () => showSummonerSheet({ ...t, avatar:avaKey });
+    av.addEventListener("click", openProf);
+    d.querySelector(".ev-pclk").addEventListener("click", openProf);
     d.querySelector(".ev-gwc").appendChild(btCardRow(t.cards, { owner:`${nm} 的防守隊` }));
     d.querySelector(":scope > button").addEventListener("click", () => { if((me.my.war_hits || 0) >= EV_GWAR_DAY){ toast("今天的戰團戰次數用完了"); return; } if(!t.cards.length){ toast("對手沒有防守隊"); return; }
       btView("pre", { kind:"gwar", name:nm, cards:t.cards, scale:1, label:"戰團戰", from:"guild", target:String(t.id), title:t.title || "" }); });
@@ -575,7 +706,7 @@ export async function evGuildWar(box, me){
   };
   const instant = [];
   npcPick("gwar:" + today() + ":" + me.guild.id, 18, .4).filter(n => { const gn = npcGuild(n.b.i); return gn && gn !== me.guild.name; }).slice(0, 6).forEach(n => { const I = npcInfo(n);
-    instant.push({ npc:true, id:I.id, name:I.name, guild:I.guild, badge:EV_BADGES[hnum("ngb:" + I.guild) % EV_BADGES.length][0], power:I.power, cards:I.cards, title:I.title }); });
+    instant.push({ npc:true, id:I.id, name:I.name, avatar:I.avatar, lv:I.lv, guild:I.guild, badge:EV_BADGES[hnum("ngb:" + I.guild) % EV_BADGES.length][0], power:I.power, cards:I.cards, title:I.title }); });
   instant.filter(x => !E.gwarHit.ids.includes(String(x.id))).forEach(t => L.appendChild(mkRow(t)));
   if(!L.children.length) L.innerHTML = `<div class="empty" style="padding:20px 0">今天的對手都打過了，明天再來！</div>`;
 
@@ -583,7 +714,7 @@ export async function evGuildWar(box, me){
     try{
       const [list] = await Promise.all([Cloud.req("/rest/v1/rpc/mg_gwar_targets", { method:"POST", body:{}, timeoutMs:3500 }).then(x => x || []), ensureFriendsLoaded()]);
       if(!$("ev-gw")) return;
-      const realRows = list.map(t => ({ id:t.id, name:t.name, guild:t.guild, badge:t.badge, power:t.power, cards:(t.showcase || []).map(unsnap).filter(Boolean).slice(0, 3), title:evTitleOf({ ...t, title:snapTitleSafe(t.showcase) }), real:true }))
+      const realRows = list.map(t => ({ id:t.id, name:t.name, avatar:t.avatar, lv:t.lv, guild:t.guild, badge:t.badge, power:t.power, cards:(t.showcase || []).map(unsnap).filter(Boolean).slice(0, 3), title:evTitleOf({ ...t, title:snapTitleSafe(t.showcase) }), real:true }))
         .filter(x => x.cards.length && !E.gwarHit.ids.includes(String(x.id)));
       if(realRows.length){
         const emp = L.querySelector(".empty"); if(emp) emp.remove();
@@ -710,11 +841,20 @@ export async function evBoardSheet(title, rowsP, val){
   openSheet(sheetHd(esc(title)) + `<div id="ev-bl"><p class="muted">讀取中…</p></div>`);
   const rows = await rowsP, L = $("ev-bl"); if(!L) return;
   const me = rows.find(x => x.me);
-  const rowHtml = (x, mineLabel) => {
+  L.innerHTML = "";
+  const appendRow = (x, mineLabel) => {
     const nm = esc(displayNameOf(x)), tag = friendNoteTag(x), ttl = x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : "";
-    return `<div class="ev-row${x.me ? " me" : ""}"><span class="ev-rk">${x.rank}</span><b class="ev-nm"><b>${nm}</b>${tag}${ttl}${mineLabel ? "<small> 我的名次</small>" : ""}</b><span class="ev-v">${val(x)}</span></div>`;
+    const row = document.createElement("div");
+    row.className = "ev-row" + (x.me ? " me" : "");
+    row.innerHTML = `<span class="ev-rk">${x.rank}</span><span class="ev-av" role="button" tabindex="0" title="查看名片"></span><b class="ev-nm"><b class="ev-pclk" role="button" tabindex="0">${nm}</b>${tag}${ttl}${mineLabel ? "<small> 我的名次</small>" : ""}</b><span class="ev-v">${val(x)}</span>`;
+    const av = row.querySelector(".ev-av");
+    av.appendChild(evAvaEl(x.avatar || (x.me ? (avatarEntry() || ENTRIES[0]).key : evAva(x.id || x.name))));
+    av.addEventListener("click", () => showSummonerSheet(x));
+    row.querySelector(".ev-pclk").addEventListener("click", () => showSummonerSheet(x));
+    L.appendChild(row);
   };
-  L.innerHTML = (me ? rowHtml(me, true) : "") + rows.slice(0, 50).map(x => rowHtml(x, false)).join("");
+  if(me) appendRow(me, true);
+  rows.slice(0, 50).forEach(x => appendRow(x, false));
 }
 
 /* =========================================================
@@ -892,6 +1032,21 @@ export const EV_VIEWS = { events:[evHub, "活動"], trial:[evTrialView, "限時�
   .ev-build button{flex:none;padding:8px 14px}
   .ev-mhead{display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:var(--sub);padding:0 6px 6px}
   .ev-mem{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin-bottom:8px}.ev-mem.me{border-color:#4a87e6;box-shadow:0 0 0 2px rgba(74,135,230,.2)}.ev-mem .grow{flex:1;min-width:0}.ev-mem small{display:block;font-size:12px;color:var(--sub);margin-top:3px}
+  .ev-mav{position:relative;flex:none;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--field);border:1.5px solid var(--line);cursor:pointer}
+  .ev-mav canvas{width:28px;height:28px;image-rendering:pixelated}
+  .ev-mav .pdot{position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;border-radius:50%;background:#b9b1c0;border:2px solid var(--p1,#fff)}.ev-mav .pdot.on{background:#3fcf6b}
+  .ev-av{flex:none;width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--field);border:1.5px solid var(--line);cursor:pointer;overflow:hidden}
+  .ev-av canvas{width:20px;height:20px;image-rendering:pixelated}
+  .ev-pclk{cursor:pointer}
+  .ev-prof-hd{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--field);border:1.5px solid var(--line);margin-bottom:10px}
+  .ev-prof-av{position:relative;flex:none;width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--p1);border:2px solid var(--line)}
+  .ev-prof-av canvas{width:42px;height:42px;image-rendering:pixelated}
+  .ev-prof-av .pdot{position:absolute;right:0;bottom:0;width:13px;height:13px;border-radius:50%;background:#b9b1c0;border:2px solid var(--p1,#fff)}.ev-prof-av .pdot.on{background:#3fcf6b}
+  .ev-prof-meta{flex:1;min-width:0}
+  .ev-prof-nm{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.ev-prof-nm b{font-size:17px;font-weight:900}
+  .ev-prof-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:6px}
+  .ev-prof-grid>div{padding:8px 10px;border-radius:12px;background:linear-gradient(180deg,var(--p1),var(--p2));border:1.5px solid var(--line)}
+  .ev-prof-grid small{display:block;font-size:11px;color:var(--sub)}.ev-prof-grid b{display:block;font-size:14px;font-weight:900;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ev-mc{flex:none;text-align:right}.ev-mc b{display:block;font-size:16px;font-weight:900;color:var(--gold)}.ev-mc small{font-size:11px}
   .ev-macts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.ev-macts button{padding:4px 10px;font-size:11px}
   .ev-gwc{margin-top:6px}.ev-mem>button{flex:none;align-self:center;padding:8px 14px}

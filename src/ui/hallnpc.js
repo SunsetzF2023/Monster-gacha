@@ -1,6 +1,6 @@
 import { S, save } from "../core/state.js";
 import { $, esc, fmt, hnum, rng, toast, today } from "../core/util.js";
-import { evGameList, npcGuild, npcInfo, npcList, npcPick } from "./events.js";
+import { evGameList, npcGuild, npcInfo, npcList, npcPick, showSummonerSheet } from "./events.js";
 import { ENTRIES, ce, entryName } from "../core/catalog.js";
 import { cardFrom } from "../core/gacha.js";
 import { HALL, cardTags, fmtStars, hallHooks, hallLeft, hallLoad, hallStars } from "./hall.js";
@@ -124,9 +124,7 @@ export function hnFeed(){
     const msg = HN.msgs.find(x => Number(x.id) === Number(btn.dataset.mid) && x.npc);
     const n = msg && npcList().find(n => n.name === msg.name);
     if(!n){ toast("暫無角色資料"); return; }
-    const t = npcInfo(n);
-    openSheet(sheetHd(esc(t.name)) + `<p class="muted">AI 召喚師 · ${esc(t.id)}</p><p>Lv ${t.lv} · 戰力 ${t.power}</p><p>戰團：${esc(t.guild || "未加入")}</p><div>${arBadgeFor(t.i+1,t.title)}</div><div id="hn-team"></div>`);
-    $("hn-team").appendChild(btCardRow(t.cards));
+    showSummonerSheet({ npc:true, id:n.id, name:n.name });
   }));
   const l = $("hn-list"); if(l) l.scrollTop = l.scrollHeight;
   const f = $("hn-form"); if(f){ $("hn-in").value = keep; f.addEventListener("submit", ev => { ev.preventDefault(); hnSay(); }); }
