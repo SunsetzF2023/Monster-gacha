@@ -70,7 +70,7 @@ table.rt th{color:var(--sub);font-weight:700}
 .halo{position:absolute;left:50%;top:44%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:.7}
 .halo.SSR{background:radial-gradient(circle,rgba(255,200,90,.35),transparent 60%);box-shadow:0 0 0 2px rgba(240,180,60,.35)}
 .halo.UR{background:radial-gradient(circle,rgba(255,120,190,.3),rgba(120,200,255,.15) 45%,transparent 62%);box-shadow:0 0 0 2px rgba(255,120,190,.3)}
-.halo.M{background:radial-gradient(circle,rgba(255,230,120,.55),rgba(255,80,20,.42) 38%,rgba(190,15,5,.18) 62%,transparent 74%);box-shadow:0 0 0 2.5px rgba(255,105,30,.65),0 0 54px rgba(255,65,15,.65);animation:m-sun-pulse 2.2s ease-in-out infinite alternate}
+.halo.M{background:radial-gradient(circle,rgba(255,230,120,.55),rgba(255,80,20,.42) 38%,rgba(190,15,5,.18) 62%,transparent 74%);box-shadow:0 0 0 2.5px rgba(255,105,30,.65),0 0 54px rgba(255,65,15,.65);animation:m-badge-sun 2.4s ease-in-out infinite alternate}
 .halo.E{background:radial-gradient(circle,rgba(170,110,240,.25),transparent 60%)}
 .halo.R{background:radial-gradient(circle,rgba(80,140,230,.2),transparent 60%)}
 .dacts{max-width:400px;margin:18px auto 0;display:flex;gap:10px}
@@ -123,9 +123,6 @@ table.rt th{color:var(--sub);font-weight:700}
 .legend.UR .rays{background:repeating-conic-gradient(from 0deg,#ff6b9d 0 5deg,transparent 5deg 12deg,#ffe66b 12deg 17deg,transparent 17deg 24deg,#5cc8ff 24deg 29deg,transparent 29deg 36deg);opacity:.42}
 .legend.M{background:radial-gradient(circle at 50% 42%,rgba(190,28,10,.88),rgba(32,5,4,.98) 72%)}
 .legend.M .rays{background:repeating-conic-gradient(from 0deg,#ffe066 0 4deg,transparent 4deg 11deg,#ff5018 11deg 17deg,transparent 17deg 26deg);opacity:.5;animation:spin 8s linear infinite}
-.legend.M .m-fx{z-index:1}
-.legend.M .m-sun{width:280px;top:6%;right:-40px}
-.legend.M .m-crow{width:170px;top:42%;animation-duration:2.8s;animation-delay:-1.6s}
 .legend .lgc{width:min(64vw,250px);position:relative;z-index:2;animation:pop .75s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{0%{transform:scale(.2) rotate(-12deg);opacity:0}100%{transform:none;opacity:1}}
 .legend .lt{position:relative;z-index:2;margin-top:18px;text-align:center;animation:pop .8s .15s both}

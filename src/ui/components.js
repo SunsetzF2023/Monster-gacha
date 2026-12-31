@@ -24,9 +24,6 @@ export const IC = {
   sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
 };
 
-/* M 稀有度專屬特效層：動態熾陽 + 金烏掠影 + 燃燒邊焰 */
-export const M_FX_HTML = '<div class="m-fx" aria-hidden="true"><i class="m-sun"></i><i class="m-flames"></i><svg class="m-crow" viewBox="0 0 64 40" fill="none"><path d="M4 26C14 14 24 12 31 18C35 12 45 6 60 8C49 14 44 20 40 24C45 25 50 28 54 32C44 30 37 29 31 27C25 32 16 34 8 36C14 31 17 27 19 24C13 24 8 25 4 26Z" fill="url(#m-cg)"/><circle cx="34" cy="18" r="2.2" fill="#fff7d6"/><defs><linearGradient id="m-cg" x1="4" y1="8" x2="60" y2="36" gradientUnits="userSpaceOnUse"><stop stop-color="#fff3b0"/><stop offset=".45" stop-color="#ff9a2e"/><stop offset="1" stop-color="#e02410"/></linearGradient></defs></svg></div>';
-
 /* 小卡 */
 export function cardEl(card, o = {}){
   const e = ce(card), m = e.m, sil = o.sil;
@@ -35,7 +32,7 @@ export function cardEl(card, o = {}){
   const art = document.createElement("div"); art.className = "art"; art.appendChild(scene(card, sil));
   const fm = e.v.id !== "base" ? `<span class="fm" style="background:${e.v.tag || "rgba(20,15,30,.6)"}">${e.v.label}</span>` : "";
   art.insertAdjacentHTML("beforeend", sil ? `<span class="pill ${e.r}">${e.r}</span>${fm}`
-    : `<span class="no">NO. ${card.no}</span><span class="pill ${e.r}">${e.r} ${info(card).pw}</span>${fm}` + (rIdx(e.r) >= 2 ? '<i class="holo"></i>' : "") + (e.r === "M" ? M_FX_HTML : ""));
+    : `<span class="no">NO. ${card.no}</span><span class="pill ${e.r}">${e.r} ${info(card).pw}</span>${fm}` + (rIdx(e.r) >= 2 ? '<i class="holo"></i>' : ""));
   d.appendChild(art);
   const inf = document.createElement("div"); inf.className = "info";
   inf.innerHTML = sil ? `<b>？？？</b><small>${esc(m.g)} · ${esc(place(m))}</small>`

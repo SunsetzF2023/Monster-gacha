@@ -5,7 +5,7 @@ import { SFX, vib } from "../core/audio.js";
 import { OPEN_MAX, XP, XP_NAME, baseRates, openPacks, pendingLv } from "../core/gacha.js";
 import { ORDER, RCOL, ce, rIdx } from "../core/catalog.js";
 import { refresh } from "../main.js";
-import { M_FX_HTML, cardEl, openSheet, packEl, rewardRow, sheetHd } from "./components.js";
+import { cardEl, openSheet, packEl, rewardRow, sheetHd } from "./components.js";
 import { showDetail } from "./detail.js";
 import { fateLine, fateOpts, fateSheet, shareFate } from "./fate.js";
 import { playLevelUps } from "./lvup.js";
@@ -299,7 +299,6 @@ export function legend(card){
     { const x = $("lg-xp"); if(card.fate){ x.innerHTML = ""; x.classList.remove("go"); } else { x.style.setProperty("--xc", RCOL[e.r]); x.innerHTML = `<i></i>${XP_NAME[e.r]} <b>exp +${XP[e.r]}</b>`; x.classList.remove("go"); void x.offsetWidth; x.classList.add("go"); } }
     $("lg-t").textContent = { M:"神 話 降 臨", UR:"萬 中 無 一", L:"傳 說 降 臨", E:"史 詩 降 臨" }[e.r] || (e.m.k === "boss" ? "頭 目 降 臨" : "金 光 乍 現");
     lg.querySelectorAll(".pt,.lg-ring,.m-fx").forEach(p => p.remove());
-    if(e.r === "M") lg.insertAdjacentHTML("beforeend", M_FX_HTML);
     if(rIdx(e.r) >= 5){
       const r1 = document.createElement("i"); r1.className = "lg-ring"; lg.appendChild(r1);
       if(rIdx(e.r) >= 6){ const r2 = document.createElement("i"); r2.className = "lg-ring r2"; lg.appendChild(r2); }
