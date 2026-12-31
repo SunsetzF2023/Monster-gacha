@@ -49,6 +49,7 @@ import "./ui/hallnpc.js";
 import "./ui/balance.js";
 import "./ui/cover.js";
 import "./ui/bulk.js";
+import "./ui/mailbox.js";
 import { maybeAutoNotice } from "./ui/notice.js";
 
 /* =========================================================

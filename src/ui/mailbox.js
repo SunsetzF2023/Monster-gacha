@@ -161,7 +161,8 @@ export function mbCodes(){
   if(!list.length){ b.innerHTML = `<div class="empty" style="padding:30px 0">還沒有兌換紀錄<br><br><button class="obtn" type="button" id="mb-cd">去兌換</button></div>`; $("mb-cd").addEventListener("click", () => { closeSheet(); showCodes(); }); return; }
   b.innerHTML = `<div class="acts" style="margin:0 0 8px"><button class="obtn" type="button" id="mb-cd">兌換新的碼</button></div><div id="mb-cl"></div>`; $("mb-cd").addEventListener("click", () => { closeSheet(); showCodes(); });
   list.forEach(x => {
-    const d = document.createElement("div"); d.className = "mb-mail done", rw = Object.entries(x.rewards || {}).filter(([k, n]) => PACKS[k] && n > 0), total = rw.reduce((a, [, n]) => a + n, 0);
+    const d = document.createElement("div"); d.className = "mb-mail done";
+    const rw = Object.entries(x.rewards || {}).filter(([k, n]) => PACKS[k] && n > 0), total = rw.reduce((a, [, n]) => a + n, 0);
     d.innerHTML = `<div class="mb-ic" style="--kc:#2f9a5e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8M2 7h20v5H2zM12 21V7M12 7a3 3 0 1 0-3-3c0 1.7 3 3 3 3zM12 7a3 3 0 1 1 3-3c0 1.7-3 3-3 3z"/></svg></div>
       <div class="mb-main"><div class="mb-top"><b>${esc(x.title || x.code)}</b><span class="mb-from" style="--kc:#2f9a5e">${esc(x.code)}</span></div>
         <div class="mb-chips">${rw.map(([k, n]) => `<span><i></i>${esc(PACKS[k].n)} <b>×${fmt(n)}</b></span>`).join("")}</div>
