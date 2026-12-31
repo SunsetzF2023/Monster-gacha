@@ -26,6 +26,12 @@ describe("Stats & Power Breakdown", () => {
     expect(i1.pw).toBe(i2.pw);
     expect(i1.st).toEqual(i2.st);
     expect(i1.breakdown).toEqual(i2.breakdown);
+    expect(i1.hs).toEqual(i2.hs);
+    expect(i1.hs.cost).toBeGreaterThanOrEqual(1);
+    expect(i1.hs.cost).toBeLessThanOrEqual(10);
+    expect(i1.hs.atk).toBeGreaterThanOrEqual(1);
+    expect(i1.hs.hp).toBeGreaterThanOrEqual(2);
+    expect(i1.hs.keywords.length).toBeGreaterThanOrEqual(1);
   });
 
   it("keeps speciesBase identical across different card seeds", () => {

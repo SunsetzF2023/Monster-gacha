@@ -87,6 +87,40 @@ export function speciesBase(m, ti){
   });
 }
 
+export const HS_KW_META = {
+  "嘲諷": { ic:"🛡️", desc:"敵方單體攻擊必須優先鎖定此單位" },
+  "聖盾": { ic:"✨", desc:"開場獲得聖盾，完全抵擋首次受到的傷害" },
+  "突襲": { ic:"🗡️", desc:"速度 +25% 且首次攻擊傷害 +20%" },
+  "吸血": { ic:"🩸", desc:"造成傷害時回復 35% 生命" },
+  "劇毒": { ic:"☠️", desc:"命中目標時附加持續劇毒傷害" },
+  "戰吼": { ic:"📣", desc:"開戰時自動對敵方隨機單位造成法術衝擊" },
+  "亡語": { ic:"💀", desc:"陣亡時對隨機敵人造成最後一擊" },
+  "風怒": { ic:"⚡", desc:"普攻額外觸發一次 65% 傷害連擊" }
+};
+const HS_KW_RULES = [
+  ["鋼鐵皮膚","鐵頭","群居"], "嘲諷",
+  ["金光閃閃","不死","創世","萬物共鳴"], "聖盾",
+  ["飛行","瞬移","隱身","時間感知"], "突襲",
+  ["吸血","吞噬星辰"], "吸血",
+  ["劇毒"], "劇毒",
+  ["尖叫","龍威","群體指揮","元素操控"], "戰吼",
+  ["劇烈爆炸","輪迴","終焉"], "亡語",
+  ["狂暴","彈跳","幻影分身"], "風怒"
+];
+export function hsKeywords(traits, m, st){
+  const names = new Set(traits.map(t => TRAITS[t.t][0])), out = [];
+  for(let i = 0; i < HS_KW_RULES.length; i += 2){
+    if(HS_KW_RULES[i].some(n => names.has(n))) out.push(HS_KW_RULES[i + 1]);
+    if(out.length >= 2) break;
+  }
+  if(!out.length){
+    if(m.k === "boss" || st[2] >= st[1] && st[2] >= st[3]) out.push("嘲諷");
+    else if(m.k === "critter" || st[5] > st[1]) out.push("突襲");
+    else out.push("戰吼");
+  }
+  return out;
+}
+
 export const INFO = new Map();
 export function info(card){
   const e = ce(card), m = e.m, v = e.v, key = e.key + ":" + card.sd;
@@ -112,6 +146,13 @@ export function info(card){
     talent: Math.round(POWER_W.talent * talent),
     ivList: iv,
   };
+  const keywords = hsKeywords(traits, m, st);
+  const hs = {
+    cost: Math.max(1, Math.min(10, Math.round(1 + ti * 1.05 + (keywords.length - 1) * 0.6 + (pw - (ti * 25 + 40)) / 90))),
+    atk: Math.max(1, Math.round((Math.max(st[1], st[3]) * 0.055 + st[5] * 0.015) * (1 + talent / 500))),
+    hp: Math.max(2, Math.round((st[0] * 0.065 + st[2] * 0.025) * (1 + talent / 500))),
+    keywords
+  };
 
   /* 壽命、體型等 */
   const life = m.k === "boss" ? ri(r, 300, 9000) * 12 : m.k === "critter" ? ri(r, 6, 84) : ri(r, 12, 900);
@@ -123,7 +164,7 @@ export function info(card){
   const lc = { r:rng(card.sd ^ 0x7f4a7c15), e, m, v, pers, traits, life, age, size, ti };
   const quote = makeWish(lc), intro = makeIntro(lc);
 
-  const out = { st, pw, talent, statAvg, breakdown, traits, life, age, sex, pers, size, quote, intro };
+  const out = { st, pw, talent, statAvg, breakdown, traits, hs, life, age, sex, pers, size, quote, intro };
   if(INFO.size >= 2000) INFO.delete(INFO.keys().next().value);
   INFO.set(key, out); return out;
 }

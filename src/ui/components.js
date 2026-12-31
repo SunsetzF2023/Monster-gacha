@@ -30,9 +30,11 @@ export function cardEl(card, o = {}){
   const d = document.createElement("div"); d.className = "mc " + (sil ? "lock" : e.r) + (o.mini ? " mini" : "") + (o.tiny ? " tiny" : "");
   if(card.u) d.dataset.u = card.u;
   const art = document.createElement("div"); art.className = "art"; art.appendChild(scene(card, sil));
+  const I = sil ? null : info(card);
   const fm = e.v.id !== "base" ? `<span class="fm" style="background:${e.v.tag || "rgba(20,15,30,.6)"}">${e.v.label}</span>` : "";
+  const hsBadges = !sil && !o.tiny && I && I.hs ? `<span class="cost-gem" title="出戰費用">${I.hs.cost}</span><span class="hs-stat" title="攻 / 血">⚔${I.hs.atk} ❤${I.hs.hp}</span>` : "";
   art.insertAdjacentHTML("beforeend", sil ? `<span class="pill ${e.r}">${e.r}</span>${fm}`
-    : `<span class="no">NO. ${card.no}</span><span class="pill ${e.r}">${e.r} ${info(card).pw}</span>${fm}` + (rIdx(e.r) >= 2 ? '<i class="holo"></i>' : ""));
+    : `${hsBadges}<span class="no">NO. ${card.no}</span><span class="pill ${e.r}">${e.r} ${I.pw}</span>${fm}` + (rIdx(e.r) >= 2 ? '<i class="holo"></i>' : ""));
   d.appendChild(art);
   const inf = document.createElement("div"); inf.className = "info";
   inf.innerHTML = sil ? `<b>？？？</b><small>${esc(m.g)} · ${esc(place(m))}</small>`
