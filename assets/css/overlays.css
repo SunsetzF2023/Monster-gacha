@@ -152,10 +152,10 @@ table.rt th{color:var(--sub);font-weight:700}
 .bk-lv{font-size:12px;color:#bdf5c8;text-align:center;margin-top:10px}
 .bk-lv:empty{display:none}
 .bk-hl{font-size:13px;color:#c9bde0;font-weight:800;margin:16px 2px 10px}
-#bk-grid .mc{position:relative}
-#bk-grid .newtag{position:absolute;top:-7px;left:50%;transform:translateX(-50%);background:#ff4f6b;color:#fff;font-size:9px;font-weight:900;padding:0 7px;border-radius:999px;z-index:3}
+#bk-spot .mc,#bk-grid .mc{position:relative}
+#bk-spot .newtag,#bk-grid .newtag{position:absolute;top:-7px;left:50%;transform:translateX(-50%);background:#ff4f6b;color:#fff;font-size:9px;font-weight:900;padding:0 7px;border-radius:999px;z-index:3;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 #bk-grid .empty{color:#a99cc0}
-.bk-btns{position:sticky;bottom:0;padding:12px 0 4px;background:linear-gradient(180deg,transparent,#160f24 35%)}
+.bk-btns{position:sticky;bottom:0;z-index:10;padding:12px 0 4px;background:linear-gradient(180deg,transparent,#160f24 35%)}
 
 /* ---------- 命運之輪 ---------- */
 .fatebox{border-radius:18px;padding:14px 16px;background:linear-gradient(135deg,rgba(123,224,255,.18),rgba(160,110,255,.16));border:1.5px solid rgba(140,160,255,.45);color:var(--ink);text-align:left}

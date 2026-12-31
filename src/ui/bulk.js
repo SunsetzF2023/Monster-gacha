@@ -78,16 +78,17 @@ export async function bulkOpen(){
     ].join("");
     $("bk-lv").innerHTML = Object.keys(lvRw).length ? `升級獎勵（已放進卡包托盤）：${rwText(lvRw)}` : "";
     const g = $("bk-grid"); g.innerHTML = "";
-    const topSpot = highlight.slice(0, 3);
+    const topSpot = highlight.length > 1 ? highlight.slice(0, 3) : [];
     const oldSpot = document.getElementById("bk-spot"); if(oldSpot) oldSpot.remove();
-    if(topSpot.length > 1){
+    if(topSpot.length){
       const spot = document.createElement("div"); spot.id = "bk-spot";
       spot.style.cssText = "display:grid;grid-template-columns:repeat(" + topSpot.length + ",minmax(0,1fr));gap:10px;margin:10px 0 14px";
-      topSpot.forEach(c => { const el = cardEl(c, {}); if(newKeys.has(ce(c).key)) el.insertAdjacentHTML("afterbegin", '<span class="newtag">NEW</span>'); spot.appendChild(el); });
+      topSpot.forEach(c => { const el = cardEl(c, { mini:1 }); if(newKeys.has(ce(c).key)) el.insertAdjacentHTML("afterbegin", '<span class="newtag">NEW</span>'); spot.appendChild(el); });
       g.parentNode.insertBefore(spot, g);
     }
     $("bk-hl").textContent = highlight.length ? `重點卡片（SSR 以上與新收錄）· ${highlight.length} 張` : "這次沒有新收錄或 SSR 以上的卡";
-    highlight.slice(0, BULK_SHOW).forEach(c => { const el = cardEl(c, { mini:1 }); if(newKeys.has(ce(c).key)) el.insertAdjacentHTML("afterbegin", '<span class="newtag">NEW</span>'); g.appendChild(el); });
+    const restStart = topSpot.length;
+    highlight.slice(restStart, BULK_SHOW).forEach(c => { const el = cardEl(c, { mini:1 }); if(newKeys.has(ce(c).key)) el.insertAdjacentHTML("afterbegin", '<span class="newtag">NEW</span>'); g.appendChild(el); });
     if(highlight.length > BULK_SHOW) g.insertAdjacentHTML("beforeend", `<div class="empty" style="padding:10px 0">還有 ${highlight.length - BULK_SHOW} 張，到圖鑑查看</div>`);
     const sm = smeltable().length; $("bk-smelt").textContent = sm ? `一鍵熔煉重複（${sm}）` : "沒有重複的卡"; $("bk-smelt").disabled = !sm;
     $("bk-res").scrollTop = 0;
