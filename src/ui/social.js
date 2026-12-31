@@ -165,6 +165,34 @@ export function editNote(f, after){
   save(); SFX.tap(); toast(t ? `已設定備註：${t}` : "已取消備註");
   if(after) after();
 }
+/* 依 id / uid / 原暱稱查詢好友備註與雲端展示卡（排行榜、天梯、戰團共用） */
+export async function ensureFriendsLoaded(){
+  if(Cloud.loggedIn && !Cloud.friends){
+    try{ await Cloud.loadFriends(); }catch(e){}
+  }
+}
+export function friendMetaFor(x){
+  if(!x || x.npc || x.me || x.isMe || (Cloud.user && x.id && String(x.id) === String(Cloud.user))) return null;
+  const list = [...(Cloud.friends || []), ...(S.friends || [])];
+  const f = list.find(fr =>
+    (x.id && fr.id && String(fr.id) === String(x.id)) ||
+    (x.uid && fr.uid && String(fr.uid) === String(x.uid)) ||
+    (x.name && ((fr.realName && fr.realName === x.name) || (!fr.realName && fr.name === x.name)))
+  );
+  if(!f) return null;
+  const note = S.notes && f.uid ? S.notes[f.uid] : "";
+  return { friend:f, note:note || "", showcase:f.showcase || null };
+}
+export function displayNameOf(x){
+  if(!x) return "";
+  if(x.me || x.isMe || (Cloud.user && x.id && String(x.id) === String(Cloud.user))) return S.name || x.name || "";
+  const hit = friendMetaFor(x);
+  return (hit && hit.note) ? hit.note : (x.name || "");
+}
+export function friendNoteTag(x){
+  const hit = friendMetaFor(x);
+  return hit && hit.note ? '<em class="fr-note">備註</em>' : "";
+}
 export function friendRow(f, cloud){
   applyNote(f);
   const d = document.createElement("div"); d.className = "panel frow"; d.style.alignItems = "flex-start";

@@ -1,10 +1,10 @@
 import { EI, ENTRIES, ce, rIdx } from "../core/catalog.js";
 import { entryCanvas } from "../core/pixel.js";
-import { avatarEntry, unsnap } from "./social.js";
+import { avatarEntry, displayNameOf, ensureFriendsLoaded, friendMetaFor, friendNoteTag, unsnap } from "./social.js";
 import { info } from "../core/stats.js";
 import { BT, btBody, btEnsureTeam, btHooks, btTitles, btView, btViews, teamCards } from "./battle.js";
 import { cardEl, openSheet, sheetHd } from "./components.js";
-import { TTL, myTitle, npcTitle, recordArRank, showTitles, ttlHtml } from "./titles.js";
+import { TTL, myTitle, npcTitle, recordArRank, showTitles, snapTitle, ttlHtml } from "./titles.js";
 import { $, hnum, rng, toast } from "../core/util.js";
 import { cardFrom } from "../core/gacha.js";
 import { S, save } from "../core/state.js";
@@ -71,7 +71,13 @@ export function arBadgeFor(rank, tid){
   return arTitleHtml(rank);
 }
 export function arTitleIdOf(r){
-  try{ if(r.me) return typeof myTitle === "function" ? myTitle() : ""; if(r.npc) return typeof npcTitle === "function" ? npcTitle(r.b.i) : ""; return r.title || ""; }catch(e){ return ""; }
+  try{
+    if(r.me) return typeof myTitle === "function" ? myTitle() : "";
+    if(r.npc) return typeof npcTitle === "function" ? npcTitle(r.b.i) : "";
+    if(r.title) return r.title;
+    const fm = friendMetaFor(r);
+    return fm && fm.showcase ? snapTitle(fm.showcase) : "";
+  }catch(e){ return ""; }
 }
 
 /* ---------- 人機召喚師：名字（固定 999 個，不重複） ---------- */
@@ -202,7 +208,8 @@ export function arLoad(force){
         const [top, pow, near] = await Promise.all([
           Cloud.rpc("mg_arena_list", { p_mode:"points", p_points:0 }),
           Cloud.rpc("mg_arena_list", { p_mode:"power", p_points:0 }),
-          Cloud.rpc("mg_arena_list", { p_mode:"near", p_points:ARX.me.points || 0 })
+          Cloud.rpc("mg_arena_list", { p_mode:"near", p_points:ARX.me.points || 0 }),
+          ensureFriendsLoaded()
         ]);
         const map = x => { let cards = []; try{ cards = (x.showcase || []).map(unsnap).filter(Boolean).slice(0, 3); }catch(e){}
           return { npc:false, id:x.id, name:x.name || "召喚師", lv:x.lv || 1, avatar:x.avatar, seen_ago:x.seen_ago, points:x.points || 0, power:cards.length ? arTeamPow(cards) : (x.power || 0), cards, isMe:x.id === Cloud.user }; };
@@ -293,34 +300,35 @@ export function arMeCard(rank, me, label, extra){
   const tb = $("ar-ttl"); if(tb) tb.addEventListener("click", () => showTitles());
 }
 export function arRow(r, o){
-  const d = document.createElement("div"), tr = o.titleRank || o.rank;
+  const d = document.createElement("div"), tr = o.titleRank || o.rank, nm = displayNameOf(r);
   d.className = "panel ar-r" + (r.me ? " me" : "") + (o.rank <= 3 ? " ar-top" + o.rank : "") + (tr <= AR_TOP ? " ar-hall" : "");
   const pr = arPresence(arSeen(r)), cards = arCards(r), pw = arPow(r);
   const stat = o.powFirst ? `戰力 <b>${arFmt(pw)}</b> · ${arFmt(r.points)} 分` : `<b>${arFmt(r.points)}</b> 分 · 戰力 <b>${arFmt(pw)}</b>`;
   d.innerHTML = `<div class="ar-n">${arMedal(o.rank)}</div><div class="ar-av"><i class="ar-dot ${pr.on ? "on" : ""}"></i></div>
-    <div class="ar-main"><div class="ar-nm"><b>${arEsc(r.name)}</b>${r.me ? '<em class="ar-me-tag">你</em>' : ""}${arBadgeFor(tr, arTitleIdOf(r))}</div>
+    <div class="ar-main"><div class="ar-nm"><b>${arEsc(nm)}</b>${r.me ? '<em class="ar-me-tag">你</em>' : ""}${friendNoteTag(r)}${arBadgeFor(tr, arTitleIdOf(r))}</div>
       <small>${stat} · Lv ${arFmt(arLv(r))}${pr.text ? ` · <span class="${pr.on ? "ar-on" : ""}">${pr.text}</span>` : ""}</small>
       ${o.gain ? `<div class="ar-gain">${o.gain}</div>` : ""}<div class="ar-show"></div>
       ${r.me ? "" : `<div class="ar-acts"><button class="${o.mode === "fight" ? "pbtn gold" : "obtn"}" type="button">${o.mode === "fight" ? "挑戰" : "觀摩陣容"}</button></div>`}</div>`;
   d.querySelector(".ar-av").appendChild(arAvaEl(arAva(r)));
   const show = d.querySelector(".ar-show");
-  cards.forEach(c => { try{ show.appendChild(cardEl(c, { tiny:1, ro:1, owner:`${r.name} 的防守隊` })); }catch(err){} });
+  cards.forEach(c => { try{ show.appendChild(cardEl(c, { tiny:1, ro:1, owner:`${nm} 的防守隊` })); }catch(err){} });
   if(!show.children.length) show.style.display = "none";
   const btn = d.querySelector(".ar-acts button");
   if(btn) btn.addEventListener("click", () => o.mode === "fight" ? arChallenge(r) : arWatch(r, tr));
   return d;
 }
 export function arWatch(r, rank){
-  openSheet(sheetHd("觀摩陣容") + `<div style="text-align:center;margin:4px 0 10px"><b style="font-size:18px">${arEsc(r.name)}</b><div>${arBadgeFor(rank, arTitleIdOf(r))}</div>
+  const nm = displayNameOf(r);
+  openSheet(sheetHd("觀摩陣容") + `<div style="text-align:center;margin:4px 0 10px"><b style="font-size:18px">${arEsc(nm)}</b>${friendNoteTag(r)}<div>${arBadgeFor(rank, arTitleIdOf(r))}</div>
     <p class="muted">${ARX.tab === "power" ? "戰力" : "天梯"}第 ${arFmt(rank)} 名 · ${arFmt(r.points)} 分 · 戰力 ${arFmt(arPow(r))} · Lv ${arFmt(arLv(r))}</p></div><div id="ar-w"></div>
     <p class="muted" style="margin-top:10px">榮耀殿堂的召喚師只能觀摩，不能直接挑戰。想和他們交手，就靠積分爬上來吧！點卡片可以看完整資料。</p>`);
-  $("ar-w").appendChild(arCardRow(arCards(r), `${r.name} 的防守隊`));
+  $("ar-w").appendChild(arCardRow(arCards(r), `${nm} 的防守隊`));
 }
 export function arChallenge(r){
   if(!arMine().length){ toast("你還沒有卡片，先去開包並設定防守隊"); return; }
   if(r.rank <= AR_TOP){ toast("榮耀殿堂的召喚師只能觀摩"); return; }
   if(arRecent().has(String(r.id))){ toast("最近 5 場打過這位對手，換一位吧"); return; }
-  btView("pre", { kind:"arena", name:r.name, cards:arCards(r), scale:1, label:"天梯", from:"board", arena:{ id:String(r.id), power:arPow(r), rank:r.rank, points:r.points, npc:!!r.npc, title:arTitleIdOf(r) } });
+  btView("pre", { kind:"arena", name:displayNameOf(r), cards:arCards(r), scale:1, label:"天梯", from:"board", arena:{ id:String(r.id), power:arPow(r), rank:r.rank, points:r.points, npc:!!r.npc, title:arTitleIdOf(r) } });
 }
 export function arRules(){
   openSheet(sheetHd("天梯規則") + `<div class="ar-rules">
@@ -426,7 +434,7 @@ setTimeout(() => {
   .ar-av canvas{width:28px;height:28px;image-rendering:pixelated}
   .ar-dot{position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;border-radius:50%;background:#b9b1c0;border:2px solid var(--p1,#fff)}.ar-dot.on{background:#3fcf6b}
   .ar-main{flex:1;min-width:0}
-  .ar-nm{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.ar-nm .ttl,.ar-me .ttl{margin-left:0}
+  .ar-nm{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.ar-nm .ttl,.ar-me .ttl,.ar-nm .fr-note{margin-left:0}
   .ar-ttl-btn{display:inline-block;vertical-align:2px;margin-left:6px;font-size:11px;font-weight:800;color:var(--sub);padding:1px 8px;border:1px solid var(--line);border-radius:999px}.ar-nm>b{font-size:15px;font-weight:900;color:var(--ink);word-break:break-all}
   .ar-main>small{display:block;font-size:12px;color:var(--sub);margin-top:3px;line-height:1.5}
   .ar-on{color:#2f9d58;font-weight:800}

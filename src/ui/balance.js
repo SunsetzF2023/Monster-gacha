@@ -1,6 +1,9 @@
 import { $, esc, hnum } from "../core/util.js";
 import { EV_BADGES, EV_CHAOS_DAY, EV_CHAOS_HP, EV_GWAR_DAY, EV_NPC_GUILD, EV_WEEK_DAYS, evBal, evBadge, evBig, evChaosState, evRpc, npcPick } from "./events.js";
-import { npcTitle, ttlHtml } from "./titles.js";
+import { myTitle, npcTitle, snapTitle, ttlHtml } from "./titles.js";
+import { displayNameOf, ensureFriendsLoaded, friendMetaFor, friendNoteTag } from "./social.js";
+import { ARX } from "./arena.js";
+import { Cloud } from "../core/cloud.js";
 import { openSheet, sheetHd } from "./components.js";
 import { S } from "../core/state.js";
 
@@ -43,20 +46,37 @@ evBal.trialNpcRows = function(k, prog){
 evBal.raceNpcs = function(wk){
   const p = balProg(wk, EV_WEEK_DAYS);
   return npcPick("race:" + wk, 40, .3, 5).map(n => { const h = hnum("rn:" + wk + ":" + n.id);
-    return { npc:true, name:n.name, opens:Math.floor((150 + Math.max(0, 300 - n.b.i) * 15 + h % 1500) * p) }; });
+    return { npc:true, name:n.name, opens:Math.floor((150 + Math.max(0, 300 - n.b.i) * 15 + h % 1500) * p), title:typeof npcTitle === "function" ? npcTitle(n.b.i) : "" }; });
 };
 
 /* 混沌入侵：傷害排行（人機用上面的規則算） */
 evBal.chaosBoardSheet = async function(wk){
   openSheet(sheetHd("混沌入侵 · 傷害排行") + `<div class="seg" id="ev-cs"><button type="button" class="on" data-t="p">召喚師</button><button type="button" data-t="g">戰團</button></div><div id="ev-cl" style="margin-top:10px"><p class="muted">讀取中…</p></div>`);
-  let r = null; try{ r = await evRpc("mg_chaos_board", { p_week:wk }); }catch(e){}
-  const players = npcPick("chaos:" + wk, 30, .5, 8).map(n => ({ name:n.name, title:typeof npcTitle === "function" ? npcTitle(n.b.i) : "", dmg:balChaosDmg(n.b.i, wk) })).filter(x => x.dmg > 0);
-  ((r && r.players) || []).forEach(x => players.push({ name:x.name, dmg:+x.dmg, me:x.me }));
-  const C = evChaosState(); if(!players.some(x => x.me) && C.dmg) players.push({ name:S.name, dmg:C.dmg, me:true });
+  let r = null;
+  try{ [r] = await Promise.all([evRpc("mg_chaos_board", { p_week:wk }), ensureFriendsLoaded()]); }catch(e){}
+  const resolveTitle = x => {
+    if(x.me || (Cloud.user && x.id === Cloud.user)) return typeof myTitle === "function" ? myTitle() : "";
+    if(x.title) return x.title;
+    const fm = friendMetaFor(x);
+    if(fm && fm.showcase){ const t = snapTitle(fm.showcase); if(t) return t; }
+    if(x.id && ARX.rawShow && ARX.rawShow[x.id]) return ARX.rawShow[x.id];
+    return "";
+  };
+  const players = npcPick("chaos:" + wk, 30, .5, 8).map(n => ({ npc:true, name:n.name, title:typeof npcTitle === "function" ? npcTitle(n.b.i) : "", dmg:balChaosDmg(n.b.i, wk) })).filter(x => x.dmg > 0);
+  ((r && r.players) || []).forEach(x => {
+    const isMe = !!(x.me || (Cloud.user && x.id === Cloud.user));
+    players.push({ id:x.id, uid:x.uid, name:x.name, dmg:+x.dmg, me:isMe, title:resolveTitle({ ...x, me:isMe }) });
+  });
+  const C = evChaosState(); if(!players.some(x => x.me) && C.dmg) players.push({ name:S.name, dmg:C.dmg, me:true, title:typeof myTitle === "function" ? myTitle() : "" });
   const guilds = [];
   ((r && r.guilds) || []).forEach(x => guilds.push({ name:x.name, badge:x.badge, dmg:+x.dmg }));
   const draw = t => { const L = t === "p" ? players : guilds; L.sort((a, b) => b.dmg - a.dmg);
-    $("ev-cl").innerHTML = L.slice(0, 40).map((x, i) => `<div class="ev-row${x.me ? " me" : ""}"><span class="ev-rk">${i + 1}</span>${t === "g" ? evBadge(x.badge) : ""}<b class="ev-nm"><b>${esc(x.name)}</b>${x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : ""}</b><span class="ev-v">${evBig(x.dmg)}</span></div>`).join(""); };
+    $("ev-cl").innerHTML = L.slice(0, 40).map((x, i) => {
+      const nm = t === "p" ? esc(displayNameOf(x)) : esc(x.name);
+      const tag = t === "p" ? friendNoteTag(x) : "";
+      const ttl = t === "p" && x.title && typeof ttlHtml === "function" ? ttlHtml(x.title) : "";
+      return `<div class="ev-row${x.me ? " me" : ""}"><span class="ev-rk">${i + 1}</span>${t === "g" ? evBadge(x.badge) : ""}<b class="ev-nm"><b>${nm}</b>${tag}${ttl}</b><span class="ev-v">${evBig(x.dmg)}</span></div>`;
+    }).join(""); };
   $("ev-cs").querySelectorAll("button").forEach(x => x.addEventListener("click", () => { $("ev-cs").querySelectorAll("button").forEach(y => y.classList.toggle("on", y === x)); draw(x.dataset.t); }));
   draw("p");
 };
