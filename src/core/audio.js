@@ -35,12 +35,34 @@ export const SFX = {
   deal(i){ this.n(.07, { vol:.09, f0:2500, f1:4000, at:i*.06 }); },
   flip(){ this.n(.08, { vol:.14, f0:1800, f1:3500 }); this.t(1100, .05, { type:"triangle", vol:.05 }); },
   reveal(r){
-    const notes = { N:[660], R:[587,880], SR:[523,659,988], SSR:[523,659,784,1047], E:[440,554,659,880,1109], L:[523,659,784,1047,1319,1568], UR:[523,659,784,1047,1319,1568,2093], M:[330,392,494,659,784,988,1319,1760] }[r];
-    notes.forEach((f, i) => this.t(f, rIdx(r) >= 6 ? .9 : .35, { type:"triangle", vol:.1, at:i*.075 }));
-    if(rIdx(r) >= 2) notes.forEach((f, i) => this.t(f*2, .4, { type:"sine", vol:.04, at:i*.075 + .03 }));
-    if(rIdx(r) >= 3){ this.t(70, 1, { vol:.45, slide:.45 }); this.n(1.4, { vol:.1, f0:5000, f1:9000, at:.25 }); [523,659,784,1047].forEach(f => this.t(f, 1.6, { type:"sine", vol:.05, at:.45, atk:.2 })); }
-    if(rIdx(r) >= 6) [1319,1568,2093].forEach((f, i) => this.t(f, .9, { type:"square", vol:.025, at:.6 + i*.12 }));
-    if(r === "M"){ this.t(45, 1.6, { vol:.5, slide:.4 }); this.n(1.2, { vol:.16, f0:200, f1:3000, at:.1 }); [196,262,330].forEach((f, i) => this.t(f, 2.2, { type:"sawtooth", vol:.04, at:.3 + i*.1, atk:.3 })); }
+    const notes = { N:[660], R:[587,880], SR:[523,659,988], SSR:[523,659,784,1047], E:[440,523,659,880,1047], L:[523,659,784,988,1319,1568], UR:[523,659,784,1047,1319,1568,2093], M:[294,392,440,587,784,880,1175,1568] }[r];
+    if(r === "SSR"){
+      notes.forEach((f, i) => this.t(f, .42, { type:"triangle", vol:.11, at:i*.07 }));
+      this.t(90, .8, { vol:.4, slide:.5 });
+      [523,659,784,1047].forEach(f => this.t(f, 1.3, { type:"sine", vol:.05, at:.35, atk:.15 }));
+    } else if(r === "E"){
+      notes.forEach((f, i) => this.t(f, .5, { type:"sine", vol:.11, at:i*.065 }));
+      notes.forEach((f, i) => this.t(f*1.5, .45, { type:"triangle", vol:.04, at:i*.065 + .04 }));
+      this.n(.9, { vol:.08, f0:2500, f1:6500, at:.15 });
+    } else if(r === "L"){
+      this.t(65, 1.1, { vol:.45, slide:.45 });
+      notes.forEach((f, i) => this.t(f, .65, { type:"triangle", vol:.11, at:i*.065 }));
+      [1319,1568,1976].forEach((f, i) => this.t(f, .8, { type:"sine", vol:.06, at:.42 + i*.09 }));
+      this.n(1.2, { vol:.1, f0:4000, f1:9500, at:.2 });
+    } else if(r === "UR"){
+      this.t(70, 1.2, { vol:.45, slide:.5 });
+      notes.forEach((f, i) => { this.t(f, .9, { type:"triangle", vol:.1, at:i*.06 }); this.t(f*2, .6, { type:"sine", vol:.045, at:i*.06 + .03 }); });
+      [1319,1568,2093,2637].forEach((f, i) => this.t(f, .9, { type:"square", vol:.025, at:.48 + i*.1 }));
+      this.n(1.5, { vol:.12, f0:5500, f1:11000, at:.22 });
+    } else if(r === "M"){
+      this.t(45, 1.8, { vol:.55, slide:.38 });
+      this.n(1.4, { vol:.18, f0:180, f1:3600, at:.08 });
+      [196,294,392,587].forEach((f, i) => this.t(f, 2.2, { type:"sawtooth", vol:.045, at:.25 + i*.08, atk:.25 }));
+      notes.forEach((f, i) => this.t(f, 1.0, { type:"triangle", vol:.1, at:.32 + i*.07 }));
+    } else {
+      notes.forEach((f, i) => this.t(f, .35, { type:"triangle", vol:.1, at:i*.075 }));
+      if(rIdx(r) >= 2) notes.forEach((f, i) => this.t(f*2, .4, { type:"sine", vol:.04, at:i*.075 + .03 }));
+    }
   },
   level(){ [392,523,659,784,1047,1319].forEach((f, i) => this.t(f, .22, { type:"square", vol:.045, at:i*.08 })); },
   melt(){ this.n(.55, { vol:.12, f0:5000, f1:700 }); [1568,2093,2637].forEach((f, i) => this.t(f, .35, { type:"sine", vol:.04, at:.05 + i*.07 })); this.coin(); },

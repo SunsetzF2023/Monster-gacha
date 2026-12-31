@@ -67,7 +67,7 @@ export async function bulkOpen(){
   /* 4. 開出 SSR 以上，先播最好那張的降臨演出 */
   if(rIdx(ce(best).r) >= 3){ SFX.reveal(ce(best).r); await legend(best); } else SFX.reveal(ce(best).r);
 
-  /* 5. 總結 */
+  /* 5. 總結：先展示前 3 張最高戰力/稀有度焦點卡，再列出全部重點卡 */
   bk.classList.add("on"); $("bk-anim").style.display = "none"; $("bk-res").style.display = "";
   $("bk-title").textContent = `開了 ${packN} 包 · ${all.length} 張卡`;
   if(leftover > 0) $("bk-title").insertAdjacentHTML("afterend", `<p class="bk-cap" id="bk-cap">一次最多開 ${OPEN_MAX} 包，背包還有 <b>${leftover}</b> 包，再按一次繼續開</p>`); else { const o = $("bk-cap"); if(o) o.remove(); }
@@ -80,6 +80,14 @@ export async function bulkOpen(){
   ].join("");
   $("bk-lv").innerHTML = Object.keys(lvRw).length ? `升級獎勵（已放進卡包托盤）：${rwText(lvRw)}` : "";
   const g = $("bk-grid"); g.innerHTML = "";
+  const topSpot = highlight.slice(0, 3);
+  const oldSpot = document.getElementById("bk-spot"); if(oldSpot) oldSpot.remove();
+  if(topSpot.length > 1){
+    const spot = document.createElement("div"); spot.id = "bk-spot";
+    spot.style.cssText = "display:grid;grid-template-columns:repeat(" + topSpot.length + ",minmax(0,1fr));gap:10px;margin:10px 0 14px";
+    topSpot.forEach(c => { const el = cardEl(c, {}); if(newKeys.has(ce(c).key)) el.insertAdjacentHTML("afterbegin", '<span class="newtag">NEW</span>'); spot.appendChild(el); });
+    g.parentNode.insertBefore(spot, g);
+  }
   $("bk-hl").textContent = highlight.length ? `重點卡片（SSR 以上與新收錄）· ${highlight.length} 張` : "這次沒有新收錄或 SSR 以上的卡";
   highlight.slice(0, BULK_SHOW).forEach(c => { const el = cardEl(c, { mini:1 }); if(newKeys.has(ce(c).key)) el.insertAdjacentHTML("afterbegin", '<span class="newtag">NEW</span>'); g.appendChild(el); });
   if(highlight.length > BULK_SHOW) g.insertAdjacentHTML("beforeend", `<div class="empty" style="padding:10px 0">還有 ${highlight.length - BULK_SHOW} 張，到圖鑑查看</div>`);

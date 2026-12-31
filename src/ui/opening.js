@@ -40,9 +40,9 @@ export async function tearOpen(){
   if(!OP || OP.stage !== 0) return; const op = OP; op.stage = 1;
   const opk = $("opk"); $("o-hint").textContent = op.best >= 3 ? "感覺到強大的氣息……" : op.best >= 2 ? "有光芒在閃爍……" : "……";
   SFX.charge(op.best); opk.classList.add("charge"); if(op.best >= 3) vib([30,40,30,40,60]);
-  await sleep(900); if(OP !== op) return;                       // 中途按了返回：停止，不要再動畫面
+  await sleep(900); if(OP !== op || op.skip) return;
   $("o-pack").querySelector(".pack").classList.add("torn"); SFX.tear();
-  await sleep(380); if(OP !== op) return; opk.classList.add("gone"); await sleep(420); if(OP !== op) return;
+  await sleep(380); if(OP !== op || op.skip) return; opk.classList.add("gone"); await sleep(420); if(OP !== op || op.skip) return;
   opk.style.display = "none"; dealCards();
 }
 
@@ -88,37 +88,57 @@ export function renderOpenBtns(){
 export async function reveal(s, quick){
   if(s.classList.contains("flip") || s._busy) return; s._busy = 1;
   const e = ce(s._c); s.classList.add("flip"); SFX.flip();
-  await sleep(quick ? 120 : 220); if(!OP) return; SFX.reveal(e.r);
-  const gives = !(OP && OP.fate);                                  // 轉世／前世不給經驗，所以不顯示「exp +N」
+  await sleep(quick ? 100 : 220); if(!OP || OP.skip) return; SFX.reveal(e.r);
+  const gives = !(OP && OP.fate);
   if(rIdx(e.r) >= 3) await legend(s._c); else if(gives) expPop(e.r);
   if(!quick) renderOpenBtns();
 }
 export async function revealAll(){
-  if(revealing) return; revealing = true;
-  for(const s of [...$("o-slots").children]){ if(!OP) break; if(!s.classList.contains("flip")){ await reveal(s, true); await sleep(110); } }
-  revealing = false; renderOpenBtns();
+  if(revealing || !OP) return; revealing = true;
+  const op = OP;
+  for(const s of [...$("o-slots").children]){
+    if(OP !== op || op.skip) break;
+    if(!s.classList.contains("flip")){ await reveal(s, true); await sleep(90); }
+  }
+  revealing = false;
+  if(OP === op) renderOpenBtns();
 }
-export function closeOpen(silent){ $("open").classList.remove("on", "fate"); OP = null; refresh(); if(silent !== true) setTimeout(playLevelUps, 120); }
+export function skipOpen(){
+  if(!OP) return;
+  OP.skip = true; revealing = false;
+  if(OP.stage < 2){ OP.stage = 2; $("opk").style.display = "none"; dealCards(); }
+  const lg = $("legend"); if(lg.classList.contains("on")) lg.click();
+  [...$("o-slots").children].forEach(s => { s._busy = 1; s.classList.add("flip"); });
+  SFX.reveal(ORDER[OP.best] || "N");
+  renderOpenBtns();
+}
+export function closeOpen(silent){ $("open").classList.remove("on", "fate"); OP = null; revealing = false; refresh(); if(silent !== true) setTimeout(playLevelUps, 120); }
 
-/* SSR / UR 全螢幕演出 */
+/* SSR / E / L / UR / M 全螢幕演出（各稀有度獨立特效） */
 export function legend(card){
   return new Promise(res => {
     const e = ce(card), lg = $("legend");
     lg.className = "legend on " + e.r; lg.style.setProperty("--lc", RCOL[e.r]);
     $("lg-card").innerHTML = ""; $("lg-card").appendChild(cardEl(card, { click:false }));
     $("lg-r").textContent = e.r;
-    { const x = $("lg-xp"); if(card.fate){ x.innerHTML = ""; x.classList.remove("go"); } else { x.style.setProperty("--xc", RCOL[e.r]); x.innerHTML = `<i></i>${XP_NAME[e.r]} <b>exp +${XP[e.r]}</b>`; x.classList.remove("go"); void x.offsetWidth; x.classList.add("go"); } }   // 經驗值直接顯示在降臨畫面上（原本的飄字會被這個全螢幕畫面蓋住）
+    { const x = $("lg-xp"); if(card.fate){ x.innerHTML = ""; x.classList.remove("go"); } else { x.style.setProperty("--xc", RCOL[e.r]); x.innerHTML = `<i></i>${XP_NAME[e.r]} <b>exp +${XP[e.r]}</b>`; x.classList.remove("go"); void x.offsetWidth; x.classList.add("go"); } }
     $("lg-t").textContent = { M:"神 話 降 臨", UR:"萬 中 無 一", L:"傳 說 降 臨", E:"史 詩 降 臨" }[e.r] || (e.m.k === "boss" ? "頭 目 降 臨" : "金 光 乍 現");
-    lg.querySelectorAll(".pt").forEach(p => p.remove());
+    lg.querySelectorAll(".pt,.lg-ring").forEach(p => p.remove());
+    if(rIdx(e.r) >= 5){
+      const r1 = document.createElement("i"); r1.className = "lg-ring"; lg.appendChild(r1);
+      if(rIdx(e.r) >= 6){ const r2 = document.createElement("i"); r2.className = "lg-ring r2"; lg.appendChild(r2); }
+    }
     const cols = { UR:["#ff6b9d","#ffe66b","#7be07b","#5cc8ff","#b07cff","#fff"], M:["#ff4a3a","#ff9a3a","#ffd060","#ff2a1a","#fff"], L:["#ff6bb0","#ffb3d6","#fff","#ff8ac4"], E:["#9a5ce6","#c8a0ff","#fff","#7a3fd6"] }[e.r] || ["#ffe08a","#fff6c8","#f1c45b","#fff"];
-    for(let i = 0; i < 46; i++){
-      const p = document.createElement("i"); p.className = "pt"; const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 260;
+    const pCount = e.r === "M" ? 64 : e.r === "UR" ? 58 : 44;
+    const pShape = (e.r === "UR" || e.r === "L") ? " star" : e.r === "M" ? " ember" : "";
+    for(let i = 0; i < pCount; i++){
+      const p = document.createElement("i"); p.className = "pt" + pShape; const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 260;
       p.style.setProperty("--dx", Math.cos(a) * d + "px"); p.style.setProperty("--dy", Math.sin(a) * d + "px"); p.style.setProperty("--pc", cols[i % cols.length]); p.style.animationDelay = (Math.random() * .25) + "s"; lg.appendChild(p);
     }
     document.body.classList.remove("shake"); void document.body.offsetWidth; document.body.classList.add("shake");
     vib(e.r === "M" ? [120,60,120,60,120,60,300] : e.r === "UR" ? [80,50,80,50,200] : [60,40,120]);
     const done = () => { lg.classList.remove("on"); lg.removeEventListener("click", done); res(); };
-    setTimeout(() => lg.addEventListener("click", done), 450);
+    setTimeout(() => lg.addEventListener("click", done), 380);
   });
 }
 
@@ -135,7 +155,7 @@ export function showLevelUps(){
 
 $("o-pack").addEventListener("click", tearOpen);
 $("o-back").addEventListener("click", () => { SFX.tap(); closeOpen(true); });
-$("o-skip").addEventListener("click", () => { if(!OP) return; if(OP.stage === 0){ OP.stage = 1; $("opk").style.display = "none"; dealCards(); } revealAll(); });
+$("o-skip").addEventListener("click", skipOpen);
 
 /* 翻牌時飄出「普通卡 exp+1」 */
 export function expPop(r){

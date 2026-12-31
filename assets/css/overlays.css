@@ -187,12 +187,25 @@ table.rt th{color:var(--sub);font-weight:700}
 .halo.SR{background:radial-gradient(circle,rgba(80,200,130,.25),transparent 60%)}
 .halo.L{background:radial-gradient(circle,rgba(255,110,180,.32),transparent 60%);box-shadow:0 0 0 2px rgba(255,107,176,.3)}
 .halo.M{background:radial-gradient(circle,rgba(255,70,40,.4),rgba(255,160,40,.15) 45%,transparent 62%);box-shadow:0 0 0 2px rgba(255,74,58,.4);animation:flick 1.6s ease-in-out infinite}
-.legend.E .rays{opacity:.4}
-.legend.L .rays{background:repeating-conic-gradient(from 0deg,#ff6bb0 0 5deg,transparent 5deg 14deg);opacity:.42}
-.legend.M .rays{background:repeating-conic-gradient(from 0deg,#ff4a3a 0 5deg,transparent 5deg 12deg,#ffb040 12deg 16deg,transparent 16deg 26deg);opacity:.55}
+.legend.E .rays{opacity:.42;animation-duration:10s}
+.legend.L .rays{background:repeating-conic-gradient(from 0deg,#ff6bb0 0 5deg,transparent 5deg 14deg);opacity:.45;animation-duration:9s}
+.legend.M .rays{background:repeating-conic-gradient(from 0deg,#ff4a3a 0 5deg,transparent 5deg 12deg,#ffb040 12deg 16deg,transparent 16deg 26deg);opacity:.6;animation-duration:7s}
 .legend.E .lt b{background:linear-gradient(180deg,#f0e0ff,#9a5ce6 55%,#5a2ab0);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 4px 14px rgba(154,92,230,.7))}
 .legend.L .lt b{background:linear-gradient(180deg,#fff0f8,#ff6bb0 55%,#b01868);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 4px 14px rgba(255,107,176,.7))}
 .legend.M .lt b{background:linear-gradient(180deg,#fff0c0,#ff6a3a 50%,#a01408);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 4px 18px rgba(255,70,30,.85))}
+.legend.E .lgc{animation:lg-vortex .8s cubic-bezier(.2,1.4,.4,1)}
+.legend.L .lgc{animation:lg-shock .75s cubic-bezier(.2,1.6,.4,1)}
+.legend.UR .lgc{animation:lg-prism .95s cubic-bezier(.2,1.4,.4,1)}
+.legend.M .lgc{animation:lg-mythic 1s cubic-bezier(.15,1.5,.35,1)}
+.legend .lg-ring{position:absolute;left:50%;top:45%;width:80px;height:80px;margin:-40px 0 0 -40px;border-radius:50%;border:3px solid var(--lc);opacity:0;pointer-events:none;z-index:1;animation:lg-ring 1.1s ease-out forwards}
+.legend .lg-ring.r2{animation-delay:.18s;border-width:2px}
+@keyframes lg-vortex{0%{transform:scale(.2) rotate(-180deg);opacity:0}70%{transform:scale(1.06) rotate(8deg);opacity:1}100%{transform:none;opacity:1}}
+@keyframes lg-shock{0%{transform:scale(1.8);opacity:0}55%{transform:scale(.94);opacity:1}100%{transform:none;opacity:1}}
+@keyframes lg-prism{0%{transform:perspective(600px) rotateY(360deg) scale(.3);opacity:0}75%{transform:perspective(600px) rotateY(-12deg) scale(1.06);opacity:1}100%{transform:none;opacity:1}}
+@keyframes lg-mythic{0%{transform:scale(2.2) translateY(-40px);opacity:0;filter:brightness(2.5)}50%{transform:scale(.95);opacity:1;filter:brightness(1.3)}100%{transform:none;opacity:1;filter:none}}
+@keyframes lg-ring{0%{transform:scale(.5);opacity:.95}100%{transform:scale(5.5);opacity:0}}
+.pt.star{border-radius:50%;box-shadow:0 0 10px var(--pc),0 0 18px #fff}
+.pt.ember{width:5px;height:10px;border-radius:999px;box-shadow:0 0 12px var(--pc)}
 .opk .aura.fire{background:radial-gradient(circle,#ff4a3acc,#ff9a3a66 40%,transparent 62%);animation:flick 1s ease-in-out infinite}
 .fatebox.SR{border-color:#9fd9b6;background:linear-gradient(135deg,rgba(110,200,150,.25),rgba(110,200,150,.08))}
 .fatebox.L{border-color:#ffb3d6;background:linear-gradient(135deg,rgba(255,130,190,.28),rgba(255,180,220,.1))}
