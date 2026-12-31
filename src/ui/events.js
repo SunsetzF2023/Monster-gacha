@@ -1,7 +1,7 @@
 import { $, esc, fmt, hnum, rng, toast, today } from "../core/util.js";
 import { S, save } from "../core/state.js";
 import { Cloud } from "../core/cloud.js";
-import { ARX, AR_BANDS, arNames, arNpcList, arTeam } from "./arena.js";
+import { ARX, AR_BANDS, arNames, arNpcList, arNpcSeen, arTeam } from "./arena.js";
 import { ENTRIES, M, ORDER, ce, rIdx } from "../core/catalog.js";
 import { addPacksTo, cardFrom, onOpenPacks, rwText } from "../core/gacha.js";
 import { TITLES, TTL, myTitle, npcTitle, snapTitle, ttlAfterBattle, ttlCheckNew, ttlHtml } from "./titles.js";
@@ -393,10 +393,92 @@ export function evRaceView(b){
    ========================================================= */
 export function evBadge(id){ const b = EV_BADGES.find(x => x[0] === id) || EV_BADGES[0]; return `<span class="ev-badge" style="--bc:${b[1]}">${b[2]}</span>`; }
 export const EV_NPC_GUILD = ["星海議會", "裂隙守望者", "萬象書院", "混沌獵人", "黃昏騎士團", "異界旅團", "龍脈結社", "月影商會", "鐵壁同盟", "流星劍閣", "深淵觀測所", "翡翠之森", "破曉之刃", "時空裁判所", "七彩虹橋", "霜火教團", "雷鳴部落", "古神遺民", "史萊姆之家", "歐皇俱樂部"];
+export const EV_WORLD_NOTICES = {
+  "星海議會":"仰望星海，共抗混沌！歡迎每日建設與討伐的召喚師",
+  "裂隙守望者":"守望多元裂隙，有空建設和打混沌就好，輕鬆不內捲",
+  "萬象書院":"圖鑑收集控與陣容研究者的據點，歡迎一起切磋交流",
+  "混沌獵人":"專攻混沌入侵與戰團戰！每天記得打滿討伐拿傳說包",
+  "黃昏騎士團":"騎士誓約，不離不棄，歡迎萌新與老手同行",
+  "異界旅團":"穿梭萬界收集奇珍異獸，佛系開包天天建設",
+  "龍脈結社":"尋找神話血脈與稀有變體，歡迎一起衝刺每週任務",
+  "月影商會":"資源互助、穩紮穩打，戰團商店每週搬空傳說包",
+  "鐵壁同盟":"固若金湯的防守陣線，歡迎高戰力與熱血召喚師",
+  "流星劍閣":"出招如流星，戰團戰衝榜必爭！",
+  "深淵觀測所":"記錄每隻污染生靈的弱點，齊心擊退混沌之主",
+  "翡翠之森":"溫馨休閒戰團，每天簽到建設拿戰團幣即可",
+  "破曉之刃":"衝破混沌長夜，每週任務全團合力達標！",
+  "時空裁判所":"維護次元秩序，天梯強者與試煉高手雲集",
+  "七彩虹橋":"祝各位召喚師抽卡七彩閃光、歐氣滿滿！",
+  "霜火教團":"冰與火的極致對決，歡迎熱愛對戰的夥伴",
+  "雷鳴部落":"雷厲風行，建設速度第一名！",
+  "古神遺民":"追尋遠古形態與神話傳說，歡迎志同道合者",
+  "史萊姆之家":"誰說史萊姆不能當主角？萌物愛好者大本營",
+  "歐皇俱樂部":"進團吸歐氣，祝你下一包直接雙黃神話！"
+};
+export function evWorldNotice(name, raw){
+  const clean = raw && !/NPC/i.test(raw) ? raw : "";
+  return clean || EV_WORLD_NOTICES[name] || "歡迎活躍召喚師加入，一起建設與討伐混沌！";
+}
 export function evNpcGuilds(wk){
   if(evBal.npcGuilds) return evBal.npcGuilds(wk);
   const p = Math.min(1, (evNow() - wk * 864e5 * EV_WEEK_DAYS) / (864e5 * EV_WEEK_DAYS));
   return EV_NPC_GUILD.map((n, i) => { const h = hnum("ng:" + wk + ":" + i); return { npc:true, name:n, badge:EV_BADGES[h % EV_BADGES.length][0], lv:3 + (hnum("ngl:" + i) % 22), members:12 + (h % 30), war:Math.floor((300 + h % 3200) * p), chaos:Math.floor((200000 + h % 2600000) * Math.pow(p, .9)) }; });
+}
+export function evWorldGuild(name, wk){
+  if(!name || !EV_NPC_GUILD.includes(name)) return null;
+  const w = wk ?? evSeason(EV_WEEK_DAYS);
+  const wg = evNpcGuilds(w).find(x => x.name === name);
+  if(!wg) return null;
+  const npcCount = Math.min(28, Math.max(8, wg.members || 12));
+  const cap = Math.max(30, 20 + (wg.lv || 1));
+  const prog = Math.min(1, Math.max(.08, (evNow() - w * 864e5 * EV_WEEK_DAYS) / (864e5 * EV_WEEK_DAYS)));
+  const act = .35 + (hnum("gbld:" + w + ":" + name) % 30) / 100;
+  const builds = Math.max(2, Math.floor(npcCount * act * EV_WEEK_DAYS * prog * .65));
+  return { ...wg, npcCount, cap, builds, notice:evWorldNotice(name, "") };
+}
+export function evWorldGuildMembers(name, wk, count, realHasLeader){
+  const L = npcList(), used = new Set(), picked = [];
+  L.forEach(n => { if(npcGuild(n.b.i) === name && !used.has(n.id)){ used.add(n.id); picked.push(n); } });
+  if(picked.length < count){
+    const r = rng(hnum("gm-fill:" + name));
+    for(let tries = 0; picked.length < count && tries < 400; tries++){
+      const n = L[Math.floor(r() * Math.min(L.length, 600))];
+      if(n && !used.has(n.id)){ used.add(n.id); picked.push(n); }
+    }
+  }
+  picked.sort((a, b) => a.b.i - b.b.i);
+  const prog = Math.min(1, Math.max(.08, (evNow() - wk * 864e5 * EV_WEEK_DAYS) / (864e5 * EV_WEEK_DAYS)));
+  const now = evNow(), eliteCap = realHasLeader ? 4 : 5;
+  return picked.slice(0, count).map((n, idx) => {
+    const t = arTeam(n), h = hnum("gmc:" + wk + ":" + n.id);
+    const role = !realHasLeader && idx === 0 ? "leader" : idx < eliteCap ? "elite" : "member";
+    const week = Math.floor((14 + (h % 66) + (role === "leader" ? 28 : role === "elite" ? 14 : 0)) * prog);
+    const contrib = week + 120 + ((h >>> 6) % 1400) + (role === "leader" ? 600 : role === "elite" ? 260 : 0);
+    return {
+      npc:true, id:n.id, name:n.name, role, lv:n.b.lv, power:t.power,
+      title:typeof npcTitle === "function" ? npcTitle(n.b.i) : "",
+      seen_ago:arNpcSeen(n.b, now), week, contrib
+    };
+  });
+}
+export function evGuildMerged(me){
+  const wk = me.week || evSeason(EV_WEEK_DAYS), wg = evWorldGuild(me.guild && me.guild.name, wk);
+  const realMembers = me.members || [];
+  if(!wg) return { g:me.guild, w:me.week_stat, members:realMembers, realCount:realMembers.length, world:false };
+  const lv = Math.max(me.guild.lv || 1, wg.lv || 1);
+  const cap = Math.max(me.guild.cap || 20, wg.cap, 20 + lv);
+  const lvExp = l => 150 * Math.pow(l - 1, 2);
+  const baseExp = lv >= 30 ? lvExp(30) : lvExp(lv) + Math.floor((lvExp(lv + 1) - lvExp(lv)) * ((hnum("gexp:" + wk + ":" + me.guild.name) % 66 + 16) / 100));
+  const exp = Math.max(me.guild.exp || 0, baseExp + (me.guild.exp || 0));
+  const notice = evWorldNotice(me.guild.name, me.guild.notice);
+  const realHasLeader = realMembers.some(m => m.role === "leader");
+  const npcCount = Math.max(0, Math.min(wg.npcCount, cap - realMembers.length));
+  const npcMems = evWorldGuildMembers(me.guild.name, wk, npcCount, realHasLeader);
+  const roleRank = { leader:0, elite:1, member:2 };
+  const members = [...realMembers, ...npcMems].sort((a, b) => (roleRank[a.role] ?? 2) - (roleRank[b.role] ?? 2) || (b.week || 0) - (a.week || 0) || (b.contrib || 0) - (a.contrib || 0));
+  const w0 = me.week_stat || { war_pts:0, chaos_dmg:0, builds:0 };
+  const w = { war_pts:(w0.war_pts || 0) + (wg.war || 0), chaos_dmg:(+w0.chaos_dmg || 0) + (wg.chaos || 0), builds:(w0.builds || 0) + (wg.builds || 0) };
+  return { g:{ ...me.guild, lv, cap, exp, notice }, w, members, realCount:realMembers.length, world:true };
 }
 export async function evGuildView(b){
   if(!Cloud.loggedIn){ b.innerHTML = `<div class="panel ev-hero guild"><h3>戰團</h3><p>召喚師們結成戰團，一起建設、討伐混沌、和其他戰團一較高下。</p></div><div class="empty">登入雲端帳號後才能加入戰團<br><br><button class="pbtn gold" type="button" id="ev-glog">登入／註冊</button></div>`; $("ev-glog").addEventListener("click", () => { btClose(); showAccount("login"); }); return; }
@@ -406,9 +488,9 @@ export async function evGuildView(b){
   if(!EV.ok || !me){ b.innerHTML = `<div class="empty">戰團功能還沒啟用（需要管理員到 Supabase 執行 supabase/events.sql）</div>`; return; }
   EV.g = me;
   if(!me.guild){ evGuildJoinView(b); return; }
-  const g = me.guild, my = me.my, w = me.week_stat, lvExp = l => 150 * Math.pow(l - 1, 2), cur = g.exp - lvExp(g.lv), need = lvExp(g.lv + 1) - lvExp(g.lv);
-  b.innerHTML = `<div class="panel ev-ghead"><div class="ev-gtop">${evBadge(g.badge)}<div class="grow"><b>${esc(g.name)}</b><small>Lv ${g.lv} · ${me.members.length} / ${g.cap} 人 · 我是 <span class="ev-role ${my.role}">${EV_ROLE[my.role]}</span></small></div></div>
-      <div class="ev-bar" title="經驗"><i style="width:${g.lv >= 30 ? 100 : Math.min(100, cur / need * 100)}%"></i></div><small class="muted">經驗 ${fmt(g.exp)}${g.lv >= 30 ? "（已滿級）" : ` · 升級還差 ${fmt(Math.max(0, lvExp(g.lv + 1) - g.exp))}`}</small>
+  const M = evGuildMerged(me), g = M.g, my = me.my, w = M.w, lvExp = l => 150 * Math.pow(l - 1, 2), cur = g.exp - lvExp(g.lv), need = Math.max(1, lvExp(g.lv + 1) - lvExp(g.lv));
+  b.innerHTML = `<div class="panel ev-ghead"><div class="ev-gtop">${evBadge(g.badge)}<div class="grow"><b>${esc(g.name)}</b><small>Lv ${g.lv} · ${M.members.length} / ${g.cap} 人 · 我是 <span class="ev-role ${my.role}">${EV_ROLE[my.role]}</span></small></div></div>
+      <div class="ev-bar" title="經驗"><i style="width:${g.lv >= 30 ? 100 : Math.min(100, Math.max(0, cur / need * 100))}%"></i></div><small class="muted">經驗 ${fmt(g.exp)}${g.lv >= 30 ? "（已滿級）" : ` · 升級還差 ${fmt(Math.max(0, lvExp(g.lv + 1) - g.exp))}`}</small>
       <div class="ev-notice">📢 ${g.notice ? esc(g.notice) : '<span class="muted">暫無公告</span>'}${my.role !== "member" ? ' <button class="ev-link" type="button" id="ev-gnote">編輯</button>' : ""}</div>
       <div class="ev-chips"><span>本週戰團戰 <b>${fmt(w.war_pts)}</b> 分</span><span>混沌傷害 <b>${evBig(w.chaos_dmg)}</b></span><span>建設 <b>${w.builds}</b> 次</span><span>戰團幣 <b>${fmt(evS().gcoin)}</b></span></div></div>
     <div class="ev-gtabs">${[["home","建設"],["mem","議事廳"],["task","任務"],["shop","商店"],["war","戰團戰"],["rank","排名"]].map(([k, n]) => `<button type="button" data-t="${k}" class="${EV.gtab === k ? "on" : ""}">${n}</button>`).join("")}</div><div id="ev-gb"></div>`;
@@ -437,31 +519,32 @@ export function evGuildBuild(box, me){
   }));
 }
 export function evGuildMembers(box, me){
-  const my = me.my.role;
-  box.innerHTML = `<div class="ev-mhead"><span>成員</span><span>本週／累計貢獻</span></div>` + me.members.map(m => {
-    const pr = presence({ seen_ago:m.seen_ago }), self = m.id === Cloud.user, acts = [];
+  const my = me.my.role, M = evGuildMerged(me), list = M.members;
+  const online = list.filter(m => m.id === Cloud.user || presence({ seen_ago:m.seen_ago }).on).length;
+  box.innerHTML = `<div class="ev-mhead"><span>成員（${list.length} 人 · ${online} 人在線）</span><span>本週／累計貢獻</span></div>` + list.map(m => {
+    const self = m.id === Cloud.user, pr = presence({ seen_ago:self ? 0 : m.seen_ago }), acts = [];
     const nm = displayNameOf({ ...m, me:self }), ttl = evTitleOf({ ...m, me:self });
-    if(!self && my === "leader"){ acts.push(m.role === "member" ? ["elite", "升為尖兵"] : m.role === "elite" ? ["member", "降為士卒"] : null, ["leader", "轉讓戰團長"], ["kick", "踢出"]); }
-    else if(!self && my === "elite" && m.role === "member") acts.push(["kick", "踢出"]);
-    return `<div class="panel ev-mem"><div class="grow"><b>${esc(nm)}</b>${friendNoteTag({ ...m, me:self })} <span class="ev-role ${m.role}">${EV_ROLE[m.role]}</span>${self ? ' <em class="ar-me-tag">你</em>' : ""}${ttl && typeof ttlHtml === "function" ? ttlHtml(ttl) : ""}
+    if(!self && !m.npc && my === "leader"){ acts.push(m.role === "member" ? ["elite", "升為尖兵"] : m.role === "elite" ? ["member", "降為士卒"] : null, ["leader", "轉讓戰團長"], ["kick", "踢出"]); }
+    else if(!self && !m.npc && my === "elite" && m.role === "member") acts.push(["kick", "踢出"]);
+    return `<div class="panel ev-mem${self ? " me" : ""}"><div class="grow"><b>${esc(nm)}</b>${friendNoteTag({ ...m, me:self })} <span class="ev-role ${m.role}">${EV_ROLE[m.role]}</span>${self ? ' <em class="ar-me-tag">你</em>' : ""}${ttl && typeof ttlHtml === "function" ? ttlHtml(ttl) : ""}
       <small>Lv ${fmt(m.lv)} · 戰力 ${fmt(m.power)}${pr.text ? ` · <span class="${pr.on ? "pon" : ""}">${pr.text}</span>` : ""}</small>
       ${acts.filter(Boolean).length ? `<div class="ev-macts">${acts.filter(Boolean).map(a => `<button class="obtn" type="button" data-a="${a[0]}" data-u="${m.id}" data-n="${esc(nm)}">${a[1]}</button>`).join("")}</div>` : ""}</div>
       <div class="ev-mc"><b>${fmt(m.week)}</b><small>${fmt(m.contrib)}</small></div></div>`; }).join("")
-    + `<div class="acts"><button class="obtn" type="button" id="ev-gleave" style="color:#c0392b">${my === "leader" && me.members.length > 1 ? "轉讓後才能退出" : "退出戰團"}</button></div>`;
+    + `<div class="acts"><button class="obtn" type="button" id="ev-gleave" style="color:#c0392b">${my === "leader" && M.realCount > 1 ? "轉讓後才能退出" : "退出戰團"}</button></div>`;
   box.querySelectorAll("button[data-a]").forEach(bt => bt.addEventListener("click", async () => {
     const a = bt.dataset.a, n = bt.dataset.n, txt = { elite:`把 ${n} 升為戰團尖兵？`, member:`把 ${n} 降為戰團士卒？`, leader:`把戰團長轉讓給 ${n}？你會變成戰團尖兵。`, kick:`把 ${n} 踢出戰團？` }[a];
     if(!confirm(txt)) return; const r = await evRpc("mg_guild_manage", { p_action:a, p_target:bt.dataset.u, p_text:null });
     toast(r && r.ok ? "已完成" : { no_right:"沒有權限", elite_full:"戰團尖兵最多 5 位", bad_target:"找不到這位成員" }[r && r.error] || "操作失敗"); btView("guild");
   }));
   $("ev-gleave").addEventListener("click", async () => {
-    if(my === "leader" && me.members.length > 1){ toast("請先把戰團長轉讓給其他成員"); return; }
-    if(!confirm(my === "leader" && me.members.length <= 1 ? "你是最後一位成員，退出後戰團會解散。確定？" : "確定退出戰團？")) return;
+    if(my === "leader" && M.realCount > 1){ toast("請先把戰團長轉讓給其他成員"); return; }
+    if(!confirm(my === "leader" && M.realCount <= 1 && !M.world ? "你是最後一位成員，退出後戰團會解散。確定？" : "確定退出戰團？")) return;
     const r = await evRpc("mg_guild_leave"); toast(r && r.ok ? (r.dissolved ? "戰團已解散" : "已退出戰團") : "退出失敗"); EV.gtab = "home"; btView("guild");
   });
 }
 export const EV_GTASKS = [["builds", "全團建設 20 次", 20, { gold:1, basic:3 }], ["war", "戰團戰累積 200 分", 200, { gold:2 }], ["chaos", "混沌傷害累積 30 萬", 300000, { lucky:2, gold:1 }], ["chaos2", "混沌傷害累積 150 萬", 1500000, { legend:1 }]];
 export function evGuildTasks(box, me){
-  const E = evS(), w = me.week_stat, key = me.guild.id + ":" + me.week; E.gtask = E.gtask && E.gtask.k === key ? E.gtask : { k:key, got:[] };
+  const E = evS(), w = evGuildMerged(me).w, key = me.guild.id + ":" + me.week; E.gtask = E.gtask && E.gtask.k === key ? E.gtask : { k:key, got:[] };
   const val = id => id === "builds" ? w.builds : id === "war" ? w.war_pts : +w.chaos_dmg;
   box.innerHTML = `<p class="muted" style="margin:4px 2px 8px">每週全團一起完成，每位成員各自領一次獎勵。</p>` + EV_GTASKS.map(([id, n, goal, rw]) => { const v = val(id), ok = v >= goal, got = E.gtask.got.includes(id);
     return `<div class="panel ev-build"><div class="grow"><b>${n}</b><small>${evBig(Math.min(v, goal))} / ${evBig(goal)} · 獎勵：${rwText(rw)}</small><div class="ev-bar"><i style="width:${Math.min(100, v / goal * 100)}%"></i></div></div>
@@ -491,7 +574,7 @@ export async function evGuildWar(box, me){
     return d;
   };
   const instant = [];
-  npcPick("gwar:" + today() + ":" + me.guild.id, 14, .4).filter(n => npcGuild(n.b.i)).slice(0, 6).forEach(n => { const I = npcInfo(n);
+  npcPick("gwar:" + today() + ":" + me.guild.id, 18, .4).filter(n => { const gn = npcGuild(n.b.i); return gn && gn !== me.guild.name; }).slice(0, 6).forEach(n => { const I = npcInfo(n);
     instant.push({ npc:true, id:I.id, name:I.name, guild:I.guild, badge:EV_BADGES[hnum("ngb:" + I.guild) % EV_BADGES.length][0], power:I.power, cards:I.cards, title:I.title }); });
   instant.filter(x => !E.gwarHit.ids.includes(String(x.id))).forEach(t => L.appendChild(mkRow(t)));
   if(!L.children.length) L.innerHTML = `<div class="empty" style="padding:20px 0">今天的對手都打過了，明天再來！</div>`;
@@ -512,11 +595,23 @@ export async function evGuildWar(box, me){
 export async function evGuildRank(box, me){
   box.innerHTML = `<p class="muted">讀取中…</p>`;
   let real = []; try{ real = (await evRpc("mg_guild_list", { p_q:"" })) || []; }catch(e){}
-  const rows = [];
+  const wk = evSeason(EV_WEEK_DAYS), rows = [];
   real.filter(g => g.members > 0 || (me && me.guild && me.guild.id === g.id))
-    .forEach(g => rows.push({ id:g.id, name:g.name, badge:g.badge, lv:g.lv, members:Math.max(1, g.members), war:g.war_pts, mine:me && me.guild && me.guild.id === g.id }));
+    .forEach(g => {
+      const wg = evWorldGuild(g.name, wk);
+      const lv = wg ? Math.max(g.lv || 1, wg.lv) : g.lv;
+      const cap = wg ? Math.max(g.cap || 20, wg.cap, 20 + lv) : (g.cap || 20 + lv);
+      const members = wg ? Math.min(cap, Math.max(1, g.members) + wg.npcCount) : Math.max(1, g.members);
+      const war = (g.war_pts || 0) + (wg ? (wg.war || 0) : 0);
+      rows.push({ id:g.id, name:g.name, badge:g.badge, lv, members, war, mine:me && me.guild && me.guild.id === g.id });
+    });
   const seen = new Set(rows.map(r => r.name));
-  evNpcGuilds(evSeason(EV_WEEK_DAYS)).forEach(g => { if(!seen.has(g.name)) rows.push(g); });
+  evNpcGuilds(wk).forEach(g => {
+    if(!seen.has(g.name)){
+      const wg = evWorldGuild(g.name, wk);
+      rows.push({ ...g, members:wg ? wg.npcCount : g.members });
+    }
+  });
   rows.sort((a, b) => b.war - a.war);
   box.innerHTML = `<p class="muted" style="margin:4px 2px 8px">本週戰團戰積分排名</p>` + rows.slice(0, 40).map((g, i) => `<div class="ev-row${g.mine ? " me" : ""}"><span class="ev-rk">${i + 1}</span>${evBadge(g.badge)}<b>${esc(g.name)}<small> Lv ${g.lv} · ${g.members} 人</small></b><span class="ev-v">${fmt(g.war)} 分</span></div>`).join("");
 }
@@ -562,13 +657,21 @@ export async function evGuildJoinView(b){
     else toast({ name_taken:"這個名稱已經有人用了", in_guild:"你已經在戰團裡了", bad_name:"名稱要 2~12 字" }[r && r.error] || "建立失敗");
   });
   const load = async () => {
-    const q = $("ev-gq").value.trim();
+    const q = $("ev-gq").value.trim(), wk = evSeason(EV_WEEK_DAYS);
     let real = []; try{ real = (await evRpc("mg_guild_list", { p_q:q })) || []; }catch(e){}
-    real = real.filter(g => g.members > 0);
+    real = real.filter(g => g.members > 0).map(g => {
+      const wg = evWorldGuild(g.name, wk);
+      if(!wg) return g;
+      const lv = Math.max(g.lv || 1, wg.lv), cap = Math.max(g.cap || 20, wg.cap, 20 + lv);
+      return { ...g, lv, cap, members:Math.min(cap, g.members + wg.npcCount), notice:evWorldNotice(g.name, g.notice) };
+    });
     const seen = new Set(real.map(g => g.name));
-    const world = evNpcGuilds(evSeason(EV_WEEK_DAYS))
+    const world = evNpcGuilds(wk)
       .filter(g => !seen.has(g.name) && (!q || g.name.includes(q)))
-      .map(g => ({ ...g, cap:30, members:Math.min(28, Math.max(8, g.members)), notice:"歡迎活躍召喚師加入或切磋", world:true }));
+      .map(g => {
+        const wg = evWorldGuild(g.name, wk);
+        return { ...g, cap:wg ? wg.cap : 30, members:wg ? wg.npcCount : Math.min(28, Math.max(8, g.members)), notice:evWorldNotice(g.name, ""), world:true };
+      });
     const list = [...real, ...world];
     curList = list;
     const L = $("ev-gl"); if(!L) return;
@@ -788,7 +891,7 @@ export const EV_VIEWS = { events:[evHub, "活動"], trial:[evTrialView, "限時�
   .ev-build{display:flex;align-items:center;gap:10px;padding:12px;margin-bottom:8px}.ev-build .grow{flex:1;min-width:0}.ev-build b{font-size:15px}.ev-build small{display:block;font-size:12px;color:var(--sub);margin-top:2px}.ev-build .ev-gain{color:#2f9a5e;font-weight:700}
   .ev-build button{flex:none;padding:8px 14px}
   .ev-mhead{display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:var(--sub);padding:0 6px 6px}
-  .ev-mem{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin-bottom:8px}.ev-mem .grow{flex:1;min-width:0}.ev-mem small{display:block;font-size:12px;color:var(--sub);margin-top:3px}
+  .ev-mem{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin-bottom:8px}.ev-mem.me{border-color:#4a87e6;box-shadow:0 0 0 2px rgba(74,135,230,.2)}.ev-mem .grow{flex:1;min-width:0}.ev-mem small{display:block;font-size:12px;color:var(--sub);margin-top:3px}
   .ev-mc{flex:none;text-align:right}.ev-mc b{display:block;font-size:16px;font-weight:900;color:var(--gold)}.ev-mc small{font-size:11px}
   .ev-macts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.ev-macts button{padding:4px 10px;font-size:11px}
   .ev-gwc{margin-top:6px}.ev-mem>button{flex:none;align-self:center;padding:8px 14px}

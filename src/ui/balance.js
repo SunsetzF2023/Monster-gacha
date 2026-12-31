@@ -68,8 +68,13 @@ evBal.chaosBoardSheet = async function(wk){
     players.push({ id:x.id, uid:x.uid, name:x.name, dmg:+x.dmg, me:isMe, title:resolveTitle({ ...x, me:isMe }) });
   });
   const C = evChaosState(); if(!players.some(x => x.me) && C.dmg) players.push({ name:S.name, dmg:C.dmg, me:true, title:typeof myTitle === "function" ? myTitle() : "" });
-  const guilds = [];
-  ((r && r.guilds) || []).forEach(x => guilds.push({ name:x.name, badge:x.badge, dmg:+x.dmg }));
+  const gmap = new Map();
+  evBal.npcGuilds(wk).forEach(g => { if(g.chaos > 0) gmap.set(g.name, { name:g.name, badge:g.badge, dmg:g.chaos }); });
+  ((r && r.guilds) || []).forEach(x => {
+    const prev = gmap.get(x.name);
+    gmap.set(x.name, { name:x.name, badge:x.badge || (prev && prev.badge), dmg:(prev ? prev.dmg : 0) + (+x.dmg || 0) });
+  });
+  const guilds = [...gmap.values()];
   const draw = t => { const L = t === "p" ? players : guilds; L.sort((a, b) => b.dmg - a.dmg);
     $("ev-cl").innerHTML = L.slice(0, 40).map((x, i) => {
       const nm = t === "p" ? esc(displayNameOf(x)) : esc(x.name);
