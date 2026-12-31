@@ -5,7 +5,7 @@ import { SFX, vib } from "../core/audio.js";
 import { $, fmt, hms, rng, toast } from "../core/util.js";
 import { PACKS } from "../data/registry.js";
 import { refresh } from "../main.js";
-import { packEl } from "./components.js";
+import { packEl, packRangeText, showPackInfo } from "./components.js";
 import { fateSheet } from "./fate.js";
 
 /* =========================================================
@@ -87,8 +87,9 @@ export function renderMkt(){
     sf.items.forEach(it => {
       const P = PACKS[it.k], d = document.createElement("div");
       d.className = "sh" + (DARK_SHELF.includes(it.k) ? " dk" : "") + (it.got ? " done" : ""); d.style.cssText = `--c1:${P.c[0]};--c2:${P.c[1]}`;
-      d.appendChild(packEl(it.k, 70));
-      d.insertAdjacentHTML("beforeend", `<b>${P.n}</b><button class="pbtn ${it.got ? "" : "gold"}" type="button" ${it.got ? "disabled" : ""}>${it.got ? "已領取" : "領取"}</button>`);
+      const pk = packEl(it.k, 70); pk.style.cursor = "pointer"; pk.title = "點擊查看機率"; pk.addEventListener("click", () => showPackInfo(it.k));
+      d.appendChild(pk);
+      d.insertAdjacentHTML("beforeend", `<b>${P.n}</b><small class="muted" style="font-size:10px;line-height:1.25">${packRangeText(it.k).replace(" · ", "<br>")}</small><button class="pbtn ${it.got ? "" : "gold"}" type="button" ${it.got ? "disabled" : ""}>${it.got ? "已領取" : "領取"}</button>`);
       d.querySelector("button").addEventListener("click", () => { if(it.got) return; it.got = 1; S.packs[it.k] = (S.packs[it.k] || 0) + 1; dAdd("market", 1); save(); SFX.coin(); toast(`獲得 ${P.n} ×1`); refresh(); });
       box.appendChild(d);
     });
@@ -107,8 +108,10 @@ export function renderMkt(){
   if(ex.dataset.d !== String(S.dust)){
     ex.dataset.d = S.dust; ex.innerHTML = "";
     EXCH.forEach(([k, cost]) => {
-      const d = document.createElement("div"); d.className = "panel exch exq"; d.appendChild(packEl(k, 44));
-      d.insertAdjacentHTML("beforeend", `<div class="grow"><b>${PACKS[k].n}</b><p>${PACKS[k].d}</p><small class="exq-p">每個 ${fmt(cost)} 碎片</small>
+      const d = document.createElement("div"); d.className = "panel exch exq";
+      const pk = packEl(k, 44); pk.style.cursor = "pointer"; pk.title = "點擊查看機率"; pk.addEventListener("click", () => showPackInfo(k));
+      d.appendChild(pk);
+      d.insertAdjacentHTML("beforeend", `<div class="grow"><b>${PACKS[k].n}</b><p>${PACKS[k].d}<br><small style="color:var(--sub)">${packRangeText(k)}</small></p><small class="exq-p">每個 ${fmt(cost)} 碎片</small>
         <div class="exq-b">${EXCH_QTY.map(n => `<button class="${n === 1 ? "pbtn gold" : "obtn"}" type="button" data-n="${n}" ${S.dust < cost * n ? "disabled" : ""}>×${n}<small>${fmt(cost * n)}</small></button>`).join("")}</div></div>`);
       d.querySelectorAll("button[data-n]").forEach(bt => bt.addEventListener("click", () => {
         const n = +bt.dataset.n, total = cost * n; if(S.dust < total) return;

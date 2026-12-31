@@ -3,7 +3,7 @@ import { S, save } from "../core/state.js";
 import { $, fmt } from "../core/util.js";
 import { LV_CAP, OPEN_MAX, PITY, XP, baseRates, cardsText, lvReward, xpNeed } from "../core/gacha.js";
 import { go } from "../main.js";
-import { openSheet, packEl, rewardRow, sheetHd } from "./components.js";
+import { openSheet, packEl, packRangeText, rewardRow, sheetHd, showPackInfo } from "./components.js";
 import { startOpen } from "./opening.js";
 import { SFX } from "../core/audio.js";
 import { ENTRIES, M, ORDER, RNAME, rBlank } from "../core/catalog.js";
@@ -68,7 +68,7 @@ export function infoSheet(){
     <p class="muted">抽到怪物後，再決定牠的形態。每隻怪物有 ${VARIANTS.length} 種形態，每種都算一個圖鑑格，圖鑑共 <b>${fmt(ENTRIES.length)}</b> 格。形態只改變外觀和一點點屬性，不會改變稀有度。</p>
     <table class="rt"><tr><th>形態</th><th>機率</th><th>形態</th><th>機率</th></tr>${Array.from({ length:Math.ceil(VARIANTS.length / 2) }, (_, i) => { const a = VARIANTS[i], b = VARIANTS[i + Math.ceil(VARIANTS.length / 2)]; return `<tr><td>${a.label}</td><td>${(a.w / wsum * 100).toFixed(1)}%</td>${b ? `<td>${b.label}</td><td>${(b.w / wsum * 100).toFixed(1)}%</td>` : "<td></td><td></td>"}</tr>`; }).join("")}</table>
     <div class="hd" style="margin-top:14px"><h2 style="font-size:18px">卡包一覽</h2></div><div class="plist" id="pl"></div>`);
-  Object.keys(PACKS).forEach(k => { const d = document.createElement("div"); d.className = "row"; d.appendChild(packEl(k, 40)); d.insertAdjacentHTML("beforeend", `<div><b>${PACKS[k].n}</b><p>${PACKS[k].d}${PACKS[k].name ? "（免費、不限次數）" : "，" + cardsText(PACKS[k])}</p></div>`); $("pl").appendChild(d); });
+  Object.keys(PACKS).forEach(k => { const d = document.createElement("div"); d.className = "row"; d.style.cursor = "pointer"; const pk = packEl(k, 44); d.appendChild(pk); d.insertAdjacentHTML("beforeend", `<div><b>${PACKS[k].n}</b><p>${PACKS[k].d}${PACKS[k].name ? "（免費、不限次數）" : "<br><small style=\"color:var(--sub)\">" + packRangeText(k) + "</small>"}</p></div>`); d.addEventListener("click", () => { if(!PACKS[k].name) showPackInfo(k); }); $("pl").appendChild(d); });
 }
 
 $("chest").addEventListener("click", chestSheet);

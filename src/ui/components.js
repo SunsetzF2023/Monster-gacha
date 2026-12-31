@@ -53,6 +53,23 @@ export function ghostCard(e){ return { m:e.m.id, v:e.v.id, sd:hnum(e.key), no:""
 
 /* 卡包 */
 export function rsList(def){ const r = rateTable(def, 1); return ORDER.filter(k => r[k] > 0); }
+export function packRangeText(key){
+  const P = PACKS[key]; if(!P) return "";
+  const rs = rsList(P), cnt = P.cards || 3;
+  const guar = P.gold ? "含 1 張保底 SSR+" : P.min ? `每張必為 ${P.min}+` : "";
+  return `${cnt} 張 · 可開出：${rs.join(" / ")}${guar ? "（" + guar + "）" : ""}`;
+}
+export function showPackInfo(key){
+  const P = PACKS[key]; if(!P) return;
+  const r = rateTable(P, S.lv || 1), tot = ORDER.reduce((a, k) => a + (r[k] || 0), 0) || 1;
+  const pct = x => { const p = x / tot * 100; return p >= 10 ? p.toFixed(1) + "%" : p >= 1 ? p.toFixed(2) + "%" : p >= .01 ? p.toFixed(3) + "%" : p > 0 ? p.toFixed(4) + "%" : "—"; };
+  const rows = ORDER.filter(k => (r[k] || 0) > 0).map(k => `<tr><th><span class="rbadge ${k}">${k}</span></th><td>${pct(r[k])}</td></tr>`).join("");
+  const sh = openSheet(sheetHd(P.n) + `<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px"><div id="pk-inf-img"></div><div class="grow">
+    <p style="font-size:13.5px;line-height:1.5;margin-bottom:4px">${esc(P.d)}</p>
+    <small class="muted">${esc(packRangeText(key))}</small></div></div>
+    <table class="rt"><tr><th>稀有度</th><th>目前機率（Lv ${S.lv || 1}）</th></tr>${rows}</table>`);
+  const img = sh.querySelector("#pk-inf-img"); if(img) img.appendChild(packEl(key, 72));
+}
 export function packEl(key, w, qtyTxt){
   const P = PACKS[key], d = document.createElement("div");
   d.className = "pack" + (P.look ? " " + P.look : ""); d.style.cssText = `--w:${w}px;--c1:${P.c[0]};--c2:${P.c[1]}`;
