@@ -422,20 +422,35 @@ export function evGuildShop(box){
     $("ev-shop").appendChild(el); });
 }
 export async function evGuildWar(box, me){
-  box.innerHTML = `<p class="muted" style="margin:4px 2px 8px">挑戰其他戰團的守護者：勝 +10、敗 +2 戰團戰積分。每天 ${EV_GWAR_DAY} 次，同一位對手每天一次。本週戰團排名依戰團戰積分。</p><p class="muted">今天剩餘 <b>${Math.max(0, EV_GWAR_DAY - (me.my.war_hits || 0))}</b> 次</p><div id="ev-gw"><p class="muted">尋找對手…</p></div>`;
-  let list = []; try{ list = (await evRpc("mg_gwar_targets")) || []; }catch(e){}
-  const L = $("ev-gw"); if(!L) return; L.innerHTML = "";
+  box.innerHTML = `<p class="muted" style="margin:4px 2px 8px">挑戰其他戰團的守護者：勝 +10、敗 +2 戰團戰積分。每天 ${EV_GWAR_DAY} 次，同一位對手每天一次。本週戰團排名依戰團戰積分。</p><p class="muted">今天剩餘 <b>${Math.max(0, EV_GWAR_DAY - (me.my.war_hits || 0))}</b> 次</p><div id="ev-gw"></div>`;
+  const L = $("ev-gw"); if(!L) return;
   const E = evS(); E.gwarHit = E.gwarHit && E.gwarHit.day === today() ? E.gwarHit : { day:today(), ids:[] };
-  const rows = list.map(t => ({ id:t.id, name:t.name, guild:t.guild, badge:t.badge, power:t.power, cards:(t.showcase || []).map(unsnap).filter(Boolean).slice(0, 3), title:snapTitleSafe(t.showcase), real:true }));
-  npcPick("gwar:" + today() + ":" + me.guild.id, 14, .4).filter(n => npcGuild(n.b.i)).slice(0, 6).forEach(n => { const I = npcInfo(n);
-    rows.push({ id:I.id, name:I.name, guild:I.guild, badge:EV_BADGES[hnum("ngb:" + I.guild) % EV_BADGES.length][0], power:I.power, cards:I.cards, title:I.title }); });
-  rows.filter(x => !E.gwarHit.ids.includes(String(x.id))).forEach(t => { const d = document.createElement("div"); d.className = "panel ev-mem";
+  const mkRow = t => {
+    const d = document.createElement("div"); d.className = "panel ev-mem";
     d.innerHTML = `<div class="grow"><div class="ev-onm"><b>${esc(t.name)}</b>${t.title && typeof ttlHtml === "function" ? ttlHtml(t.title) : ""}</div><small>${evBadge(t.badge)} ${esc(t.guild)} · 戰力 ${fmt(t.power)}</small><div class="ev-gwc"></div></div><button class="pbtn gold" type="button">挑戰</button>`;
     d.querySelector(".ev-gwc").appendChild(btCardRow(t.cards, { owner:`${t.name} 的防守隊` }));
     d.querySelector(":scope > button").addEventListener("click", () => { if((me.my.war_hits || 0) >= EV_GWAR_DAY){ toast("今天的戰團戰次數用完了"); return; } if(!t.cards.length){ toast("對手沒有防守隊"); return; }
       btView("pre", { kind:"gwar", name:t.name, cards:t.cards, scale:1, label:"戰團戰", from:"guild", target:String(t.id), title:t.title || "" }); });
-    L.appendChild(d); });
+    return d;
+  };
+  const instant = [];
+  npcPick("gwar:" + today() + ":" + me.guild.id, 14, .4).filter(n => npcGuild(n.b.i)).slice(0, 6).forEach(n => { const I = npcInfo(n);
+    instant.push({ id:I.id, name:I.name, guild:I.guild, badge:EV_BADGES[hnum("ngb:" + I.guild) % EV_BADGES.length][0], power:I.power, cards:I.cards, title:I.title }); });
+  instant.filter(x => !E.gwarHit.ids.includes(String(x.id))).forEach(t => L.appendChild(mkRow(t)));
   if(!L.children.length) L.innerHTML = `<div class="empty" style="padding:20px 0">今天的對手都打過了，明天再來！</div>`;
+
+  if(Cloud.loggedIn && EV.ok){
+    try{
+      const list = (await Cloud.req("/rest/v1/rpc/mg_gwar_targets", { method:"POST", body:{}, timeoutMs:3500 })) || [];
+      if(!$("ev-gw")) return;
+      const realRows = list.map(t => ({ id:t.id, name:t.name, guild:t.guild, badge:t.badge, power:t.power, cards:(t.showcase || []).map(unsnap).filter(Boolean).slice(0, 3), title:snapTitleSafe(t.showcase), real:true }))
+        .filter(x => x.cards.length && !E.gwarHit.ids.includes(String(x.id)));
+      if(realRows.length){
+        const emp = L.querySelector(".empty"); if(emp) emp.remove();
+        realRows.reverse().forEach(t => L.prepend(mkRow(t)));
+      }
+    }catch(e){}
+  }
 }
 export async function evGuildRank(box, me){
   box.innerHTML = `<p class="muted">讀取中…</p>`;

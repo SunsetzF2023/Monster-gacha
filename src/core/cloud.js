@@ -40,8 +40,11 @@ export const Cloud = {
     const h = { apikey:CLOUD_CONFIG.key, "Content-Type":"application/json", ...(o.headers || {}) };
     if(o.auth !== false && this.sess){ await this.ensureToken(); if(this.sess) h.Authorization = "Bearer " + this.sess.access_token; }
     let res;
-    try{ res = await fetch(CLOUD_CONFIG.url.replace(/\/$/, "") + path, { method:o.method || "GET", headers:h, body:o.body === undefined ? undefined : JSON.stringify(o.body), keepalive:!!o.keepalive }); }
-    catch(e){ throw new Error("連不上伺服器，請檢查網路"); }
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), o.timeoutMs || 8000) : null;
+    try{ res = await fetch(CLOUD_CONFIG.url.replace(/\/$/, "") + path, { method:o.method || "GET", headers:h, body:o.body === undefined ? undefined : JSON.stringify(o.body), keepalive:!!o.keepalive, signal:ctrl ? ctrl.signal : undefined }); }
+    catch(e){ throw new Error(e && e.name === "AbortError" ? "伺服器回應逾時，請稍後再試" : "連不上伺服器，請檢查網路"); }
+    finally{ if(timer) clearTimeout(timer); }
     if(res.status === 540) throw new Error("雲端伺服器暫停中（Supabase 免費專案閒置一週會暫停），請通知管理員到後台按 Resume");
     const txt = await res.text(); let data = null; try{ data = txt ? JSON.parse(txt) : null; }catch(e){ data = txt; }
     if(res.status === 401 && o.auth !== false && !o.retried && this.sess){ if(await this.refresh()) return this.req(path, { ...o, retried:true }); }
