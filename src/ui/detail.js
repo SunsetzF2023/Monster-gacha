@@ -2,7 +2,7 @@ import { S } from "../core/state.js";
 import { RCOL, ce, entryName, kindOf, ownedEntries, place, rIdx } from "../core/catalog.js";
 import { FRAC, POPTXT, TRAIT_TL, fmtAge, fmtLeft, fmtSize, info, rankFrom, statTier, topLog } from "../core/stats.js";
 import { $, esc, fmt, toast } from "../core/util.js";
-import { IC, openSheet, sheetHd, smeltCards, toggleFav, vanishCards } from "./components.js";
+import { IC, M_FX_HTML, openSheet, sheetHd, smeltCards, toggleFav, vanishCards } from "./components.js";
 import { fateBanner, fateSheet, shareFate } from "./fate.js";
 import { DUST, speciesSheet } from "./dex.js";
 import { scene } from "../core/pixel.js";
@@ -47,7 +47,7 @@ export function showDetail(card, o = {}){
     : o.ro ? (o.add ? `<div class="dacts"><button class="pbtn gold" type="button" id="dt-add">加為好友</button></div>` : "")
     : `<div class="dacts"><button class="obtn" type="button" id="dt-share">分享</button><button class="obtn" type="button" id="dt-gift">贈送好友</button><button class="obtn" type="button" id="dt-smelt">熔煉 +${DUST[e.r]}</button></div>`}`;
   const art = $("dt-art"); art.appendChild(scene(card));
-  art.insertAdjacentHTML("beforeend", `<span class="no">NO. ${card.no}</span>` + (rIdx(e.r) >= 2 ? '<i class="holo"></i>' : ""));
+  art.insertAdjacentHTML("beforeend", `<span class="no">NO. ${card.no}</span>` + (rIdx(e.r) >= 2 ? '<i class="holo"></i>' : "") + (e.r === "M" ? M_FX_HTML : ""));
   radar($("dt-radar"), I.st, card);
   /* 戰鬥技能：普攻、物種技、形態技、必殺（說明由效果自動產生） */
   $("dt-sk").innerHTML = skillsOf(card).map(k => `<div class="sk${k.ult ? " ult" : ""}"><div class="sn"><b>${esc(k.n)}</b><span>${k.basic ? "0 AP · 回 +1" : k.ult ? k.cost + " AP · 一場 1 次" : k.cost + " AP"}</span></div><p>${esc(skillDesc(k))}</p></div>`).join("");
