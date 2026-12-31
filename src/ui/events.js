@@ -489,7 +489,16 @@ export async function evGuildJoinView(b){
     L.innerHTML = list.length ? "" : `<p class="muted" style="padding:10px 0">還沒有符合的戰團，自己建立一個吧！</p>`;
     list.forEach(g => { const d = document.createElement("div"); d.className = "ev-row"; d.innerHTML = `${evBadge(g.badge)}<b>${esc(g.name)}<small> Lv ${g.lv} · ${g.members} / ${g.cap} 人${g.notice ? " · " + esc(g.notice.slice(0, 20)) : ""}</small></b><button class="pbtn gold" type="button" ${g.members >= g.cap ? "disabled" : ""}>${g.members >= g.cap ? "已滿" : "加入"}</button>`;
       d.querySelector("button").addEventListener("click", async () => {
-        if(g.world){ toast(`「${g.name}」目前採菁英邀請制，請加入其他開放戰團或自建戰團！`); return; }
+        if(g.world){
+          let r = await evRpc("mg_guild_create", { p_name:g.name, p_badge:g.badge });
+          if(r && r.error === "name_taken"){
+            const found = ((await evRpc("mg_guild_list", { p_q:g.name })) || []).find(x => x.name === g.name);
+            if(found) r = await evRpc("mg_guild_join", { p_gid:found.id });
+          }
+          if(r && r.ok){ SFX.coin(); toast(`已加入「${g.name}」！`); btView("guild"); }
+          else toast({ full:"戰團已滿", in_guild:"你已經在戰團裡了" }[r && r.error] || "加入失敗");
+          return;
+        }
         const r = await evRpc("mg_guild_join", { p_gid:g.id });
         if(r && r.ok){ SFX.coin(); toast(`已加入「${g.name}」`); btView("guild"); }
         else toast({ full:"戰團已滿", in_guild:"你已經在戰團裡了" }[r && r.error] || "加入失敗");
