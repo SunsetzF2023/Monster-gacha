@@ -1,3 +1,5 @@
+import { addMonsters } from "../registry.js";
+
 /* 其他遊戲的更多怪物
    欄位說明見 angry-birds.js */
 

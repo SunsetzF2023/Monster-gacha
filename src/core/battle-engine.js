@@ -1,3 +1,9 @@
+import { info } from "./stats.js";
+import { ce, entryName } from "./catalog.js";
+import { TRAITS } from "../data/flavor.js";
+import { skillsOf } from "../data/skills.js";
+import { rng } from "./util.js";
+
 /* =========================================================
    戰鬥引擎（純邏輯，不碰畫面）
    ・每張卡 4 個技能（見 data/skills.js），有使用次數限制
@@ -6,17 +12,17 @@
    ・btBattle() 是「一步一步」的版本：輪到玩家時會暫停，等外面傳回選擇（手動模式用）
    ・btSimulate() 是「一次打完」的版本：雙方都交給 AI
    ========================================================= */
-const BT_MAX_ROUNDS = 30;      // 超過這個回合數就比剩餘血量
-const BT_AP_START = 3, BT_AP_MAX = 6, BT_AP_REGEN = 1, BT_AP_BASIC = 1;   // 開場 AP、上限、每回合回復、普攻額外回復
-const BT_STYLE = { atk:{ n:"力", c:"#e0533c" }, spd:{ n:"敏", c:"#3fae6a" }, mag:{ n:"智", c:"#9a5ce6" } };
-const BT_BEATS = { atk:"spd", spd:"mag", mag:"atk" };      // 力克敏、敏克智、智克力（傷害 ×1.2，被克 ×0.85）
-const BT_STAT_NAME = { atk:"攻擊", def:"防禦", mag:"魔力", spd:"速度", luck:"運氣", dodge:"迴避" };
+export const BT_MAX_ROUNDS = 30;      // 超過這個回合數就比剩餘血量
+export const BT_AP_START = 3, BT_AP_MAX = 6, BT_AP_REGEN = 1, BT_AP_BASIC = 1;   // 開場 AP、上限、每回合回復、普攻額外回復
+export const BT_STYLE = { atk:{ n:"力", c:"#e0533c" }, spd:{ n:"敏", c:"#3fae6a" }, mag:{ n:"智", c:"#9a5ce6" } };
+export const BT_BEATS = { atk:"spd", spd:"mag", mag:"atk" };      // 力克敏、敏克智、智克力（傷害 ×1.2，被克 ×0.85）
+export const BT_STAT_NAME = { atk:"攻擊", def:"防禦", mag:"魔力", spd:"速度", luck:"運氣", dodge:"迴避" };
 
 /* 這個技能現在能不能用：還活著、還有次數（必殺一場一次）、AP 夠 */
-const canUse = (u, e) => u.alive && e.left > 0 && u.ap >= e.sk.cost;
+export const canUse = (u, e) => u.alive && e.left > 0 && u.ap >= e.sk.cost;
 
-function btStyle(st){ const a = st[1], s = st[5], m = st[3]; return a >= s && a >= m ? "atk" : s >= m ? "spd" : "mag"; }
-function btUnit(card, side, i, scale){
+export function btStyle(st){ const a = st[1], s = st[5], m = st[3]; return a >= s && a >= m ? "atk" : s >= m ? "spd" : "mag"; }
+export function btUnit(card, side, i, scale){
   const I = info(card), e = ce(card), names = new Set(I.traits.map(t => TRAITS[t.t][0]));
   const mult = (1 + I.talent / 255 * .35) * (scale || 1), g = names.has("創世") ? 1.1 : 1, st = I.st.map(v => v * g);
   const hp = Math.round((120 + st[0] * 2.5) * mult);
@@ -27,7 +33,7 @@ function btUnit(card, side, i, scale){
 }
 
 /* ---------- 一場戰鬥 ---------- */
-function btBattle(cardsA, cardsB, seed, opt = {}){
+export function btBattle(cardsA, cardsB, seed, opt = {}){
   const R = rng((seed >>> 0) || 1), A = cardsA.map((c, i) => btUnit(c, "A", i, opt.scaleA)), Bs = cardsB.map((c, i) => btUnit(c, "B", i, opt.scaleB));
   const all = [...A, ...Bs], ev = [], alive = s => all.filter(u => u.alive && u.side === s);
   const foesOf = u => alive(u.side === "A" ? "B" : "A"), alliesOf = u => alive(u.side);
@@ -200,7 +206,7 @@ function btBattle(cardsA, cardsB, seed, opt = {}){
 }
 
 /* 一次打完（雙方都交給 AI） */
-function btSimulate(cardsA, cardsB, seed, opt = {}){
+export function btSimulate(cardsA, cardsB, seed, opt = {}){
   const bt = btBattle(cardsA, cardsB, seed, Object.assign({}, opt, { manual:false }));
   let r = bt.it.next(); while(!r.done) r = bt.it.next(); return r.value;
 }

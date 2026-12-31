@@ -9,7 +9,7 @@
    ✅ 這兩個值本來就是公開的，可以放在 GitHub 上
    ⛔ 絕對不要放 service_role / secret key
    ========================================================= */
-const CLOUD_CONFIG = {
+export const CLOUD_CONFIG = {
   url: "https://gwsggzowjibnwbnllctz.supabase.co",
   key: "sb_publishable_BcOA0WlsmynG3QPYwMozIQ_cymQueNl",                                  // ← 把 publishable / anon key 貼在引號裡
 

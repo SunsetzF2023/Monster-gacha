@@ -1,17 +1,32 @@
+import { S, fresh, migrate, save, setState } from "../core/state.js";
+import { I18N } from "../core/i18n.js";
+import { $, b64d, b64e, esc, toast } from "../core/util.js";
+import { IC, closeSheet, openSheet, sheetHd } from "./components.js";
+import { Cloud } from "../core/cloud.js";
+import { ENTRIES, ORDER, entryName, ownedEntries } from "../core/catalog.js";
+import { SFX, vib } from "../core/audio.js";
+import { showCodes } from "./codes.js";
+import { adOpen } from "./artdev.js";
+import { refresh, refreshLite } from "../main.js";
+import { diagnoseSheet, showAccount } from "./account.js";
+import { entryCanvas } from "../core/pixel.js";
+import { avatarEntry, copyText, showFriends } from "./social.js";
+import { INFO } from "../core/stats.js";
+
 /* =========================================================
    我的 / 設定（夜間模式、音效、震動）/ 存檔管理
    ========================================================= */
-const THEME_TXT = { auto:"跟隨系統", light:"淺色", dark:"深色" };
-const darkMQ = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-function isDark(){ return S.theme === "dark" || (S.theme === "auto" && darkMQ && darkMQ.matches); }
-function applyTheme(){
+export const THEME_TXT = { auto:"跟隨系統", light:"淺色", dark:"深色" };
+export const darkMQ = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+export function isDark(){ return S.theme === "dark" || (S.theme === "auto" && darkMQ && darkMQ.matches); }
+export function applyTheme(){
   document.documentElement.dataset.theme = S.theme;
   const meta = document.querySelector('meta[name="theme-color"]'); if(meta) meta.content = isDark() ? "#15121b" : "#f3efe6";
   const b = $("s-theme"); if(b) b.innerHTML = isDark() ? IC.moon : IC.sun;
 }
 if(darkMQ && darkMQ.addEventListener) darkMQ.addEventListener("change", applyTheme);
 
-function showSettings(){
+export function showSettings(){
   openSheet(sheetHd("設定") + `
     <div class="setrow"><div><b>語言</b><small>介面顯示文字</small></div><div class="seg" id="st-lang" translate="no">${I18N.langs.map(l => `<button type="button" data-v="${l.id}" class="${S.lang === l.id ? "on" : ""}">${l.name}</button>`).join("")}</div></div>
     <div class="setrow"><div><b>外觀</b><small>夜間模式</small></div><div class="seg" id="st-th">${Object.keys(THEME_TXT).map(k => `<button type="button" data-v="${k}" class="${S.theme === k ? "on" : ""}">${THEME_TXT[k]}</button>`).join("")}</div></div>
@@ -33,9 +48,9 @@ function showSettings(){
   $("st-acc").addEventListener("click", () => showAccount());
   $("st-dg").addEventListener("click", diagnoseSheet);
 }
-function cycleTheme(){ S.theme = isDark() ? "light" : "dark"; save(); applyTheme(); SFX.tap(); toast(isDark() ? "已切換深色" : "已切換淺色"); }
+export function cycleTheme(){ S.theme = isDark() ? "light" : "dark"; save(); applyTheme(); SFX.tap(); toast(isDark() ? "已切換深色" : "已切換淺色"); }
 
-function showProfile(){
+export function showProfile(){
   openSheet(sheetHd("我的") + `<div style="display:flex;align-items:center;gap:14px"><div class="frow" style="padding:0;margin:0"><div class="av" id="pf-av" style="width:64px;height:64px"></div></div>
       <div style="flex:1;min-width:0"><input class="io" id="pf-n" maxlength="16" value="${esc(S.name)}" style="margin:0 0 6px;font-weight:900;font-size:16px"><div class="muted">UID <b class="uid" style="font-size:16px">${S.uid}</b></div></div></div>
     <div class="lvbox"><div><b>${S.lv}</b><small>等級</small></div><div><b>${ownedEntries().size}</b><small>圖鑑</small></div><div><b>${S.opened}</b><small>開包</small></div><div><b>${(Cloud.friends ? Cloud.friends.length : 0) + S.friends.length}</b><small>好友</small></div></div>
@@ -48,23 +63,26 @@ function showProfile(){
   $("pf-n").addEventListener("change", e => { const v = e.target.value.trim().slice(0, 16); if(v){ S.name = v; save(); toast("已更新暱稱"); } });
   $("pf-set").addEventListener("click", showSettings);
   const acc = $("pf-acc"); if(acc) acc.addEventListener("click", () => showAccount(Cloud.loggedIn ? "login" : "register")); $("pf-fr").addEventListener("click", showFriends);
+  profileHooks.forEach(fn => { try{ fn(); }catch(e){} });
 }
+const profileHooks = [];
+export function onProfile(fn){ profileHooks.push(fn); }
 
-function showSave(){
+export function showSave(){
   openSheet(sheetHd("存檔") + `<p class="muted">存檔保存在這個瀏覽器裡。換手機時，複製下面的文字，到新裝置貼上並按匯入。</p>
     <textarea class="io" id="io">${b64e(S)}</textarea>
     <div class="acts"><button class="obtn" type="button" id="ic">複製</button><button class="pbtn gold" type="button" id="ii">匯入</button></div>
     <div class="acts"><button class="obtn" type="button" id="ir" style="color:#c0392b">清除全部存檔</button></div>`);
   $("ic").addEventListener("click", () => copyText($("io").value));
-  $("ii").addEventListener("click", () => { try{ const s = b64d($("io").value); if(!Array.isArray(s.cards)) throw 0; S = migrate(Object.assign(fresh(), s)); INFO.clear(); if(s.lang === undefined) S.lang = "zh-Hant"; if(Cloud.loggedIn && Cloud.sess){ /* 帳號的 UID 不變 */ } save(); closeSheet(); applyTheme(); I18N.setLang(S.lang); refresh(); toast("匯入成功"); }catch(e){ toast("存檔格式不正確"); } });
-  $("ir").addEventListener("click", () => { if(confirm("確定清除全部存檔？") && confirm("真的確定？無法復原")){ S = fresh(); save(); closeSheet(); applyTheme(); I18N.setLang(S.lang); refresh(); toast("已重新開始"); } });
+  $("ii").addEventListener("click", () => { try{ const s = b64d($("io").value); if(!Array.isArray(s.cards)) throw 0; setState(migrate(Object.assign(fresh(), s))); INFO.clear(); if(s.lang === undefined) S.lang = "zh-Hant"; if(Cloud.loggedIn && Cloud.sess){ /* 帳號的 UID 不變 */ } save(); closeSheet(); applyTheme(); I18N.setLang(S.lang); refresh(); toast("匯入成功"); }catch(e){ toast("存檔格式不正確"); } });
+  $("ir").addEventListener("click", () => { if(confirm("確定清除全部存檔？") && confirm("真的確定？無法復原")){ setState(fresh()); save(); closeSheet(); applyTheme(); I18N.setLang(S.lang); refresh(); toast("已重新開始"); } });
 }
 
 $("sd-prof").addEventListener("click", showProfile);
 $("s-set").addEventListener("click", showSettings);
 $("s-theme").addEventListener("click", cycleTheme);
 
-function showAvatarLibrary(){
+export function showAvatarLibrary(){
   const owned=ownedEntries(), free=new Set(["dq-slime|base","ter-bunny|base"]);
   const unlocked=e=>owned.has(e.key)||free.has(e.key)||S.avatarChoice===e.key;
   openSheet(sheetHd("頭像收藏")+`<p class="muted">收藏對應生靈或形態即可解鎖，不消耗資源。</p><input class="io" id="av-q" placeholder="搜尋生靈"><select id="av-r" class="io"><option value="">全部稀有度</option>${ORDER.map(r=>`<option>${r}</option>`).join("")}</select><label><input type="checkbox" id="av-own" checked>只顯示已解鎖</label><div class="grid g3" id="av-grid"></div><div class="acts"><button class="obtn" id="av-prev">上一頁</button><span id="av-page"></span><button class="obtn" id="av-next">下一頁</button></div><button class="obtn" id="av-back">返回</button>`);

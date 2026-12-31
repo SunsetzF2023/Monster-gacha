@@ -1,3 +1,5 @@
+import { addMonsters } from "../registry.js";
+
 /* 原神（續）：更多怪物
    欄位說明見 angry-birds.js */
 addMonsters("原神", [

@@ -7,10 +7,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>萬怪之一 · Monster Gacha</title>
 <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/css/base.css?v=360">
-<link rel="stylesheet" href="assets/css/cards.css?v=360">
-<link rel="stylesheet" href="assets/css/pages.css?v=360">
-<link rel="stylesheet" href="assets/css/overlays.css?v=360">
 <script>try{var t=JSON.parse(localStorage.getItem("wanguai-v4")||"{}").theme;if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body>
@@ -152,74 +148,6 @@
 <div class="legend" id="legend"><div class="rays"></div><div class="lgc" id="lg-card"></div><div class="lt"><b id="lg-r">SSR</b><span id="lg-t">傳說降臨</span></div><div class="lg-xp" id="lg-xp"></div><div class="tap">點擊繼續</div></div>
 <div class="toast" id="toast"></div>
 
-<!-- ⓪ 雲端設定 -->
-<script src="src/config.js?v=360"></script>
-<!-- ① 資料（新增遊戲時，在 monsters/ 加一個檔案，並在這裡加一行） -->
-<script src="src/core/util.js?v=360"></script>
-<script src="src/core/i18n.js?v=360"></script>
-<script src="src/data/registry.js?v=360"></script>
-<script src="src/data/sprites.js?v=360"></script>
-<script src="src/data/variants.js?v=360"></script>
-<script src="src/data/flavor.js?v=360"></script>
-<script src="src/data/lines.js?v=360"></script>
-<script src="src/data/skills.js?v=360"></script>
-<script src="src/data/monsters/angry-birds.js?v=360"></script>
-<script src="src/data/monsters/classic-mobile.js?v=360"></script>
-<script src="src/data/monsters/terraria.js?v=360"></script>
-<script src="src/data/monsters/genshin.js?v=360"></script>
-<script src="src/data/monsters/pokemon-go.js?v=360"></script>
-<script src="src/data/monsters/battle-cats.js?v=360"></script>
-<script src="src/data/monsters/kungfu-panda.js?v=360"></script>
-<script src="src/data/monsters/terraria-more.js?v=360"></script>
-<script src="src/data/monsters/minecraft-more.js?v=360"></script>
-<script src="src/data/monsters/pokemon-more.js?v=360"></script>
-<script src="src/data/monsters/genshin-more.js?v=360"></script>
-<script src="src/data/monsters/others-more.js?v=360"></script>
-<script src="src/data/groups.js?v=360"></script>
-<script src="src/data/packs.js?v=360"></script>
-<!-- ② 核心 -->
-<script src="src/core/catalog.js?v=360"></script>
-<script src="src/core/state.js?v=360"></script>
-<script src="src/core/audio.js?v=360"></script>
-<script src="src/core/stats.js?v=360"></script>
-<script src="src/core/pixel.js?v=360"></script>
-<script src="src/core/gacha.js?v=360"></script>
-<script src="src/core/npc.js?v=360"></script>
-<script src="src/core/battle-engine.js?v=360"></script>
-<script src="src/core/cloud.js?v=360"></script>
-<!-- ③ 介面 -->
-<script src="src/ui/components.js?v=360"></script>
-<script src="src/ui/home.js?v=360"></script>
-<script src="src/ui/opening.js?v=360"></script>
-<script src="src/ui/lvup.js?v=360"></script>
-<script src="src/ui/bulk.js?v=360"></script>
-<script src="src/ui/detail.js?v=360"></script>
-<script src="src/ui/dex.js?v=360"></script>
-<script src="src/ui/collection.js?v=360"></script>
-<script src="src/ui/trophies.js?v=360"></script>
-<script src="src/ui/market.js?v=360"></script>
-<script src="src/ui/daily.js?v=360"></script>
-<script src="src/ui/social.js?v=400"></script>
-<script src="src/ui/mailbox.js?v=360"></script>
-<script src="src/ui/fate.js?v=360"></script>
-<script src="src/ui/settings.js?v=400"></script>
-<script src="src/ui/account.js?v=360"></script>
-<!-- ④ 啟動 -->
-<script src="src/ui/battle.js?v=360"></script>
-<script src="src/ui/board.js?v=360"></script>
-<script src="src/ui/arena.js?v=391"></script>
-<script src="src/ui/hall.js?v=360"></script>
-<script src="src/ui/codes.js?v=360"></script>
-<script src="src/ui/artdev.js?v=360"></script>
-<script src="src/ui/chat.js?v=360"></script>
-<script src="src/ui/scroll.js?v=360"></script>
-<script src="src/ui/titles.js?v=391"></script>
-<script src="src/ui/battlefx.js?v=360"></script>
-<script src="src/ui/duel.js?v=360"></script>
-<script src="src/ui/events.js?v=400"></script>
-<script src="src/ui/hallnpc.js?v=391"></script>
-<script src="src/ui/balance.js?v=400"></script>
-<script src="src/main.js?v=360"></script>
-<script src="src/ui/cover.js?v=360"></script>
+<script type="module" src="/src/main.js"></script>
 </body>
 </html>

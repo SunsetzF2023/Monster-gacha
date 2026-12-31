@@ -1,3 +1,5 @@
+import { addMonsters } from "../registry.js";
+
 /* Minecraft（續）：更多生物
    欄位說明見 angry-birds.js */
 addMonsters("Minecraft", [

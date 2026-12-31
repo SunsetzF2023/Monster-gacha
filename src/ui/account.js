@@ -1,12 +1,19 @@
+import { Cloud } from "../core/cloud.js";
+import { closeSheet, openSheet, sheetHd } from "./components.js";
+import { S } from "../core/state.js";
+import { $, esc, toast } from "../core/util.js";
+import { refresh } from "../main.js";
+import { SFX } from "../core/audio.js";
+
 /* =========================================================
    帳號介面：註冊 / 登入 / 同步狀態 / 改密碼 / 存檔衝突 / 連線檢查
    ========================================================= */
-function saveSummary(s){
+export function saveSummary(s){
   return { lv:s.lv || 1, cards:(s.cards || []).length, species:new Set((s.cards || []).map(c => c.m)).size, opened:s.opened || 0, name:s.name || "" };
 }
-function fmtTime(iso){ if(!iso) return "—"; const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
+export function fmtTime(iso){ if(!iso) return "—"; const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
 
-function showAccount(tab = "login"){
+export function showAccount(tab = "login"){
   if(!Cloud.on){
     openSheet(sheetHd("雲端帳號") + `<p class="muted">雲端功能還沒設定。管理員需要在 <b>src/config.js</b> 填入 Supabase 的 key，並執行 <b>supabase/setup.sql</b>。<br><br>目前存檔只保存在這台裝置的瀏覽器裡。</p>`);
     return;
@@ -59,7 +66,7 @@ function showAccount(tab = "login"){
   });
 }
 
-function passwordSheet(){
+export function passwordSheet(){
   openSheet(sheetHd("修改密碼") + `<form id="pw-form"><input class="io" type="password" id="pw1" autocomplete="new-password" placeholder="新密碼（至少 6 個字元）"><input class="io" type="password" id="pw2" autocomplete="new-password" placeholder="再輸入一次" style="margin-top:0">
     <p class="muted" id="pw-err" style="color:#d0453a;min-height:20px" aria-live="polite"></p><div class="acts" style="margin-top:4px"><button class="pbtn gold" type="submit">確認修改</button></div></form>`);
   $("pw-form").addEventListener("submit", async ev => {
@@ -71,7 +78,7 @@ function passwordSheet(){
 }
 
 /* 雲端與本機存檔不同時，讓玩家選 */
-function conflictSheet(row, cb){
+export function conflictSheet(row, cb){
   const c = saveSummary(row.data), l = saveSummary(S);
   const box = (t, s, time) => `<div class="panel" style="flex:1;padding:12px"><b style="font-size:15px">${t}</b><p class="muted" style="margin-top:6px">Lv ${s.lv}<br>${s.cards} 張卡<br>${s.species} 個物種<br>開了 ${s.opened} 包${time ? "<br>" + time : ""}</p></div>`;
   openSheet(sheetHd("選擇存檔", false) + `<p class="muted">雲端和這台裝置上的進度不一樣，要用哪一份？<b>沒選的那份會被覆蓋。</b></p>
@@ -81,7 +88,7 @@ function conflictSheet(row, cb){
   $("cf-l").addEventListener("click", () => { if(!confirm("確定用這台裝置的進度覆蓋雲端存檔？")) return; closeSheet(); cb(false); });
 }
 
-async function diagnoseSheet(){
+export async function diagnoseSheet(){
   if(!Cloud.on){ showAccount(); return; }
   openSheet(sheetHd("雲端連線檢查") + `<div id="dg" class="muted">檢查中…</div>`);
   const r = await Cloud.diagnose();

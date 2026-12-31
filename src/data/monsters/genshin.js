@@ -1,3 +1,5 @@
+import { addGame } from "../registry.js";
+
 /* 原神
    欄位說明見 angry-birds.js；acc 是配件（見 sprites.js 的配件清單） */
 addGame("原神", {

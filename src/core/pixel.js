@@ -1,11 +1,18 @@
+import { hexToHsl, hnum, hsl, ri, rng } from "./util.js";
+import { ACC, TPL } from "../data/registry.js";
+import { refresh } from "../main.js";
+import { MI, VI, ce, memberHas, ownedEntries, ownedSpecies, sceneOf } from "./catalog.js";
+import { Cloud } from "./cloud.js";
+import { FLY_SPRITES } from "../data/sprites.js";
+
 /* =========================================================
    像素繪圖：背景場景、怪物、形態調色、組合橫幅
    ========================================================= */
 /* 背景場景（64×40 像素）
    可用場景：field 草原 / sky 豬島 / lawn 草坪 / village 村莊 / arena 競技場 / blocks 方塊 / space 太空 / jungle 叢林
             ocean 海洋 / cave 洞穴 / corrupt 腐化 / crimson 猩紅 / hell 地獄 / snow 雪原 / desert 沙漠 / dungeon 地牢 / night 夜晚 */
-const SKIES=[["#7cc8ff","#a8dcff","#d9f1ff"],["#f08a5d","#f7b17a","#ffe0b0"],["#1d2b53","#2f3f73","#4a5a8f"],["#e88bb8","#f5b5d3","#ffe3ef"],["#5aa9e6","#8fcaf2","#c9e8fb"]];
-function drawBg(x,s,r){
+export const SKIES=[["#7cc8ff","#a8dcff","#d9f1ff"],["#f08a5d","#f7b17a","#ffe0b0"],["#1d2b53","#2f3f73","#4a5a8f"],["#e88bb8","#f5b5d3","#ffe3ef"],["#5aa9e6","#8fcaf2","#c9e8fb"]];
+export function drawBg(x,s,r){
   const W=64,H=40;
   const P=(px,py,col)=>{x.fillStyle=col;x.fillRect(px,py,1,1);};
   const R=(px,py,w,h,col)=>{x.fillStyle=col;x.fillRect(px,py,w,h);};
@@ -104,11 +111,11 @@ function drawBg(x,s,r){
    怪物像素圖（16×16 合成）
    12×12 模板 + 配件 → 自動加上描邊與明暗 → 依形態調色
    ========================================================= */
-const OX = 2, OY = 3, SZ = 16;   // 模板在 16×16 畫布中的位置
+export const OX = 2, OY = 3, SZ = 16;   // 模板在 16×16 畫布中的位置
 
 /* 形態調色：回傳一個把原色轉成形態色的函式 */
-const TF = new Map();
-function tfOf(m, v){
+export const TF = new Map();
+export function tfOf(m, v){
   const key = m.id + "|" + (v ? v.id : "base"); if(TF.has(key)) return TF.get(key);
   let f = null, k = "#111", w = "#fff";
   switch(v && v.fx){
@@ -135,11 +142,11 @@ function tfOf(m, v){
   const out = { k, w, c: hex => { if(!f) return hex; if(memo[hex]) return memo[hex]; const [h,s,l] = hexToHsl(hex); return memo[hex] = f(h,s,l); } };
   TF.set(key, out); return out;
 }
-const SHADE = {};
-function shade(hex, dl){ const k = hex + dl; if(SHADE[k]) return SHADE[k]; const [h,s,l] = hexToHsl(hex); return SHADE[k] = hsl(h, s, l + dl); }
+export const SHADE = {};
+export function shade(hex, dl){ const k = hex + dl; if(SHADE[k]) return SHADE[k]; const [h,s,l] = hexToHsl(hex); return SHADE[k] = hsl(h, s, l + dl); }
 
 /* 配件字串："crown"、"crown#ff0000"、"crown@3,-2"、"crown#ff0000@3,-2" */
-function parseAcc(str){
+export function parseAcc(str){
   const m = String(str).match(/^([a-z]+)(#[0-9a-fA-F]{3,6})?(?:@(-?\d+),(-?\d+))?$/);
   if(!m || !ACC[m[1]]){ console.warn("⚠ 找不到配件：", str); return null; }
   const A = ACC[m[1]];
@@ -147,17 +154,17 @@ function parseAcc(str){
 }
 
 /* 外部圖片（選填）：怪物資料寫 img:"assets/sprites/xxx.png" 就會用圖片取代像素模板 */
-const IMG = {};
-function imgOf(m){
+export const IMG = {};
+export function imgOf(m){
   if(!m.img) return null;
   if(!IMG[m.id]){ const im = new Image(); im.onload = () => { SPR.clear(); SCACHE.clear(); if(typeof refresh === "function") refresh(); }; im.src = m.img; IMG[m.id] = im; }
   const im = IMG[m.id]; return im.complete && im.naturalWidth ? im : null;
 }
-const IMG_FX = { shiny:"hue-rotate(150deg) saturate(1.3)", shadow:"brightness(.45) saturate(.6) hue-rotate(240deg)", crystal:"saturate(.4) brightness(1.3) hue-rotate(160deg)",
+export const IMG_FX = { shiny:"hue-rotate(150deg) saturate(1.3)", shadow:"brightness(.45) saturate(.6) hue-rotate(240deg)", crystal:"saturate(.4) brightness(1.3) hue-rotate(160deg)",
   gold:"sepia(1) saturate(3) brightness(1.1)", ancient:"sepia(.8) saturate(.4) brightness(.8)", cosmic:"hue-rotate(220deg) brightness(.6) saturate(1.6)",
   fire:"sepia(1) saturate(4) hue-rotate(-20deg) brightness(1.1)", frost:"saturate(.6) hue-rotate(170deg) brightness(1.25)", thunder:"sepia(1) saturate(4) hue-rotate(15deg) brightness(1.2)",
   toxic:"hue-rotate(90deg) saturate(1.4) brightness(.9)", metal:"grayscale(.9) brightness(1.1) contrast(1.2)" };
-function imgFilter(v){ if(!v) return ""; if(IMG_FX[v.fx]) return IMG_FX[v.fx]; if(v.hue !== undefined) return `hue-rotate(${v.hue}deg) saturate(1.4)`; if(v.pale) return "grayscale(1) brightness(1.5)"; if(v.dark) return "brightness(.3) saturate(.6)"; return ""; }
+export function imgFilter(v){ if(!v) return ""; if(IMG_FX[v.fx]) return IMG_FX[v.fx]; if(v.hue !== undefined) return `hue-rotate(${v.hue}deg) saturate(1.4)`; if(v.pale) return "grayscale(1) brightness(1.5)"; if(v.dark) return "brightness(.3) saturate(.6)"; return ""; }
 
 /* =========================================================
    立繪（48×48）：開發者上傳的高細節像素圖，優先於 16×16 的程式像素畫
@@ -165,24 +172,37 @@ function imgFilter(v){ if(!v) return ""; if(IMG_FX[v.fx]) return IMG_FX[v.fx]; i
    ・形態仍然由濾鏡產生，所以上傳一張普通形態，所有形態都會自動套上
    ・舊怪物完全不受影響：沒有立繪的，照舊用程式畫
    ========================================================= */
-const ART = {};            // { 怪物id: { src:"assets/art/xxx.png?v=1", img:Image } }
-const ART_SZ = 48;
-function artOf(m){
+export const ART = {};            // { 怪物id: { src:"assets/art/xxx.png?v=1", img:Image } }
+export const ART_SZ = 48;
+export function refreshArtCanvases(){
+  document.querySelectorAll("canvas[data-art-m]").forEach(cv => {
+    const m = MI[cv.dataset.artM]; if(!m) return;
+    const hd = !!artOf(m);
+    if((cv.dataset.artHd === "1") === hd) return;
+    const next = scene({ m:cv.dataset.artM, v:cv.dataset.artV || "base", sd:Number(cv.dataset.artSd) || 0 }, cv.dataset.artSil === "1");
+    cv.width = next.width; cv.height = next.height;
+    cv.getContext("2d").drawImage(next, 0, 0);
+    cv.dataset.artHd = hd ? "1" : "0";
+  });
+}
+export function artOf(m){
   const a = ART[m.id]; if(!a) return null;
   if(!a.img){ const im = new Image(); im.crossOrigin = "anonymous";   /* 雲端立繪在 Supabase 網域，不加這行畫布會被「污染」，讀像素時整張卡片出錯 */
-    im.onerror = () => { a.bad = 1; SPR.clear(); SCACHE.clear(); if(typeof refresh === "function") refresh(); }; im.onload = () => { SPR.clear(); SCACHE.clear(); if(typeof refresh === "function") refresh(); }; im.src = a.src; a.img = im; }
+    im.onerror = () => { a.bad = 1; SPR.clear(); SCACHE.clear(); refreshArtCanvases(); if(typeof refresh === "function") refresh(); };
+    im.onload = () => { SPR.clear(); SCACHE.clear(); refreshArtCanvases(); if(typeof refresh === "function") refresh(); };
+    im.src = a.src; a.img = im; }
   return !a.bad && a.img.complete && a.img.naturalWidth ? a.img : null;
 }
 /* 形態濾鏡（立繪用）：比舊怪物的濾鏡更保守，保留眼睛、發光處這些細節 */
-const ART_FX = {
+export const ART_FX = {
   shiny:"hue-rotate(150deg) saturate(1.25)", shadow:"brightness(.42) saturate(.55) hue-rotate(240deg) contrast(1.15)", crystal:"saturate(.35) brightness(1.3) hue-rotate(165deg)",
   gold:"sepia(1) saturate(3.2) brightness(1.08) contrast(1.1)", ancient:"sepia(.8) saturate(.45) brightness(.82) contrast(1.05)", cosmic:"hue-rotate(225deg) brightness(.58) saturate(1.7) contrast(1.1)",
   fire:"sepia(1) saturate(4.2) hue-rotate(-22deg) brightness(1.08)", frost:"saturate(.6) hue-rotate(172deg) brightness(1.22)", thunder:"sepia(1) saturate(4.2) hue-rotate(14deg) brightness(1.18)",
   toxic:"hue-rotate(92deg) saturate(1.4) brightness(.88)", metal:"grayscale(.9) brightness(1.1) contrast(1.25)"
 };
-function artFilter(v){ if(!v) return ""; if(ART_FX[v.fx]) return ART_FX[v.fx]; if(v.hue !== undefined) return `hue-rotate(${v.hue}deg) saturate(1.35)`; if(v.pale) return "grayscale(1) brightness(1.45)"; if(v.dark) return "brightness(.3) saturate(.6)"; return ""; }
+export function artFilter(v){ if(!v) return ""; if(ART_FX[v.fx]) return ART_FX[v.fx]; if(v.hue !== undefined) return `hue-rotate(${v.hue}deg) saturate(1.35)`; if(v.pale) return "grayscale(1) brightness(1.45)"; if(v.dark) return "brightness(.3) saturate(.6)"; return ""; }
 /* 立繪的「內容框」：角色實際占用的範圍（x0,y0,x1,y1），載入時掃描一次。卡面依這個框放大置中，空白邊不會浪費卡面 */
-function artBox(m){
+export function artBox(m){
   const a = ART[m.id]; if(!a || !a.img || !a.img.complete) return null; if(a.box) return a.box;
   const c = document.createElement("canvas"); c.width = c.height = ART_SZ; const x = c.getContext("2d"); x.drawImage(a.img, 0, 0, ART_SZ, ART_SZ);
   let d; try{ d = x.getImageData(0, 0, ART_SZ, ART_SZ).data; }catch(e){ return a.box = [0, 0, ART_SZ, ART_SZ]; }   // 讀不到像素就用整張，不讓卡片出錯
@@ -196,7 +216,7 @@ function artBox(m){
    這裡把 CSS 濾鏡（hue-rotate、saturate、sepia、grayscale、brightness、contrast）
    用 W3C 規格的同一套矩陣逐像素計算，任何瀏覽器結果都一樣。
    ========================================================= */
-function fxMatrix(name, a){
+export function fxMatrix(name, a){
   const S = (r1, r2, r3) => [...r1, ...r2, ...r3];
   if(name === "grayscale"){ const s = 1 - Math.min(1, a); return S([.2126 + .7874 * s, .7152 - .7152 * s, .0722 - .0722 * s], [.2126 - .2126 * s, .7152 + .2848 * s, .0722 - .0722 * s], [.2126 - .2126 * s, .7152 - .7152 * s, .0722 + .9278 * s]); }
   if(name === "sepia"){ const s = 1 - Math.min(1, a); return S([.393 + .607 * s, .769 - .769 * s, .189 - .189 * s], [.349 - .349 * s, .686 + .314 * s, .168 - .168 * s], [.272 - .272 * s, .534 - .534 * s, .131 + .869 * s]); }
@@ -205,13 +225,13 @@ function fxMatrix(name, a){
     return S([.213 + c * .787 - n * .213, .715 - c * .715 - n * .715, .072 - c * .072 + n * .928], [.213 - c * .213 + n * .143, .715 + c * .285 + n * .140, .072 - c * .072 - n * .283], [.213 - c * .213 - n * .787, .715 - c * .715 + n * .715, .072 + c * .928 + n * .072]); }
   return null;
 }
-function fxParse(str){
+export function fxParse(str){
   const out = [], re = /([a-z-]+)\(\s*([-\d.]+)(deg|%)?\s*\)/g; let m;
   while((m = re.exec(str || ""))){ let v = parseFloat(m[2]); if(m[3] === "%") v /= 100; if(isFinite(v)) out.push([m[1], v]); }
   return out;
 }
 /* 在已經畫好的畫布上套用濾鏡；讀不到像素（跨網域）就回傳 false */
-function fxApply(ctx, w, h, str){
+export function fxApply(ctx, w, h, str){
   const ops = fxParse(str); if(!ops.length) return true;
   let im; try{ im = ctx.getImageData(0, 0, w, h); }catch(e){ return false; }
   const d = im.data, mats = ops.map(([n, a]) => ({ n, a, m:fxMatrix(n, a) }));
@@ -229,14 +249,14 @@ function fxApply(ctx, w, h, str){
   ctx.putImageData(im, 0, 0); return true;
 }
 /* 畫圖片並套用濾鏡：優先手動計算（各瀏覽器一致），讀不到像素時才退回 ctx.filter */
-function fxDraw(x, im, w, h, str){
+export function fxDraw(x, im, w, h, str){
   if(!str){ x.drawImage(im, 0, 0, w, h); return; }
   x.drawImage(im, 0, 0, w, h);
   if(fxApply(x, w, h, str)) return;
   x.clearRect(0, 0, w, h); x.filter = str; x.drawImage(im, 0, 0, w, h); x.filter = "none";
 }
 
-function artCanvas(m, v, sil){
+export function artCanvas(m, v, sil){
   const im = artOf(m); if(!im) return null;
   const c = document.createElement("canvas"); c.width = c.height = ART_SZ; const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
   fxDraw(x, im, ART_SZ, ART_SZ, sil ? "" : artFilter(v));
@@ -247,7 +267,7 @@ function artCanvas(m, v, sil){
    ① 雲端（Supabase）：開發者在遊戲裡按「發布」的，優先使用；沒網路或沒啟用時自動略過
    ② assets/art/art.json：放在專案裡的檔案，當備援（原本推上 GitHub 的立繪仍然有效）
    兩個都沒有，就當作沒有立繪，照舊顯示 16×16 像素圖 */
-async function loadArt(){
+export async function loadArt(){
   let n = 0;
   try{   // ② 專案裡的檔案
     const r = await fetch("assets/art/art.json?t=" + Math.floor(Date.now() / 600000), { cache:"no-cache" });
@@ -259,11 +279,11 @@ async function loadArt(){
       for(const x of list){ if(MI[x.mid] && x.file){ const old = ART[x.mid]; ART[x.mid] = { src:Cloud.artUrl(x.file, x.ver), from:"cloud" }; if(!old) n++; } }
     }
   }catch(e){ if(typeof Cloud !== "undefined") Cloud.noArt(e); }
-  if(n){ SPR.clear(); SCACHE.clear(); if(typeof refresh === "function") refresh(); }
+  if(n){ SPR.clear(); SCACHE.clear(); for(const id in ART) if(MI[id]) artOf(MI[id]); refreshArtCanvases(); if(typeof refresh === "function") refresh(); }
 }
 
-const SPR = new Map();
-function composite(m, v, sil){
+export const SPR = new Map();
+export function composite(m, v, sil){
   const key = m.id + "|" + (v ? v.id : "base") + (sil ? "|s" : ""); if(SPR.has(key)) return SPR.get(key);
   const art = artCanvas(m, v, sil); if(art){ SPR.set(key, art); return art; }
   const c = document.createElement("canvas"); c.width = c.height = SZ; const x = c.getContext("2d");
@@ -326,7 +346,7 @@ function composite(m, v, sil){
 }
 
 /* 把怪物畫到 (ox, oy)；ox、oy 是 12×12 模板左上角的位置，sc 是放大倍數 */
-function drawSprite(x, m, ox, oy, sc, sil, v){
+export function drawSprite(x, m, ox, oy, sc, sil, v){
   x.imageSmoothingEnabled = false;
   const c = composite(m, v, sil);
   if(c.width > SZ){   // 立繪：48×48 畫布，角色約占 44 格；換算成和 12×12 模板差不多的「站位」，腳底對齊、水平置中
@@ -335,12 +355,12 @@ function drawSprite(x, m, ox, oy, sc, sil, v){
   }
   x.drawImage(c, ox - OX * sc, oy - OY * sc, SZ * sc, SZ * sc);
 }
-function spriteCanvas(m, sil, v){ const s = composite(m, v, sil), c = document.createElement("canvas"); c.width = c.height = s.width; c.getContext("2d").drawImage(s, 0, 0); return c; }
-function entryCanvas(e, sil){ return spriteCanvas(e.m, sil, e.v); }
-function paintTo(cv, e){ const s = composite(e.m, e.v, false); cv.width = cv.height = s.width; const x = cv.getContext("2d"); x.clearRect(0, 0, s.width, s.width); x.drawImage(s, 0, 0); }
+export function spriteCanvas(m, sil, v){ const s = composite(m, v, sil), c = document.createElement("canvas"); c.width = c.height = s.width; c.getContext("2d").drawImage(s, 0, 0); return c; }
+export function entryCanvas(e, sil){ return spriteCanvas(e.m, sil, e.v); }
+export function paintTo(cv, e){ const s = composite(e.m, e.v, false); cv.width = cv.height = s.width; const x = cv.getContext("2d"); x.clearRect(0, 0, s.width, s.width); x.drawImage(s, 0, 0); }
 
 /* 形態的額外光效 */
-function drawFx(x, fx, ox, oy, size, r, gold){
+export function drawFx(x, fx, ox, oy, size, r, gold){
   const dot = (px, py, col) => { x.fillStyle = col; x.fillRect(px, py, 1, 1); };
   const star = (px, py, col) => { x.fillStyle = col; x.fillRect(px, py, 1, 1); x.fillRect(px - 1, py, 3, 1); x.fillRect(px, py - 1, 1, 3); };
   if(gold || fx === "gold") for(let k = 0; k < 6; k++) star(ri(r, ox - 4, ox + size + 2), ri(r, oy - 2, oy + size - 2), "#fff6c8");
@@ -355,11 +375,13 @@ function drawFx(x, fx, ox, oy, size, r, gold){
 }
 
 /* 卡面：背景 + 怪物 + 光效（舊怪物 64×40；有立繪的怪物用 3 倍解析度 192×120，背景放大 3 倍維持原本的像素感，立繪保留細節） */
-const SCACHE = new Map();
-function scene(card, sil){
+export const SCACHE = new Map();
+function cacheSet(k, v){ if(SCACHE.size >= 400) SCACHE.delete(SCACHE.keys().next().value); SCACHE.set(k, v); }
+export function scene(card, sil){
   const e = ce(card), m = e.m, v = e.v, ck = e.key + ":" + card.sd + ":" + (sil ? 1 : 0);
   const hd = !!artOf(m), K = hd ? 3 : 1, W = 64 * K, H = 40 * K;           // 立繪還沒載入完之前，先用舊的畫法，載入完 refresh 時會自動換
   const out = document.createElement("canvas"); out.width = W; out.height = H;
+  out.dataset.artM = m.id; out.dataset.artV = v.id; out.dataset.artSd = String(card.sd || 0); out.dataset.artSil = sil ? "1" : "0"; out.dataset.artHd = hd ? "1" : "0";
   const cacheKey = ck + (hd ? ":hd" : "");
   if(SCACHE.has(cacheKey)){ out.getContext("2d").drawImage(SCACHE.get(cacheKey), 0, 0); return out; }
   const c = document.createElement("canvas"); c.width = 64; c.height = 40; const x = c.getContext("2d");
@@ -374,7 +396,7 @@ function scene(card, sil){
     drawSprite(x, m, ox, oy, sc, sil, v);
     if(!sil) drawFx(x, v.fx, ox, oy, size, r, m.gold);
     if(sil){ x.fillStyle = "rgba(40,30,50,.35)"; x.fillRect(0, 0, 64, 40); }
-    SCACHE.set(cacheKey, c); out.getContext("2d").drawImage(c, 0, 0); return out;
+    cacheSet(cacheKey, c); out.getContext("2d").drawImage(c, 0, 0); return out;
   }
   /* ---- 立繪版本 ---- */
   const big = document.createElement("canvas"); big.width = W; big.height = H; const g = big.getContext("2d"); g.imageSmoothingEnabled = false;
@@ -391,17 +413,17 @@ function scene(card, sil){
   if(!sil){ const fxc = document.createElement("canvas"); fxc.width = 64; fxc.height = 40; const fx2 = fxc.getContext("2d");
     const hw = Math.round(dw / K), hh = Math.round(dh / K); drawFx(fx2, v.fx, Math.round((64 - hw) / 2), Math.round(40 - hh - 2), Math.max(hw, hh), r, m.gold); g.drawImage(fxc, 0, 0, W, H); }   // 形態光效依立繪的實際大小定位   // 形態光效維持原本的樣子（放大 3 倍）
   if(sil){ g.fillStyle = "rgba(40,30,50,.35)"; g.fillRect(0, 0, W, H); }
-  SCACHE.set(cacheKey, big); out.getContext("2d").drawImage(big, 0, 0); return out;
+  cacheSet(cacheKey, big); out.getContext("2d").drawImage(big, 0, 0); return out;
 }
 
 /* 組合橫幅（128×80）：背景 + 成員站位；沒收集到的顯示剪影 */
-function memberPos(n){
+export function memberPos(n){
   return Array.from({ length:n }, (_, i) => {
     const fx = (i + 1) / (n + 1), mid = 1 - Math.abs(fx - .5) * 2;
     return { x:Math.round(fx * 128), y: n > 5 ? (i % 2 ? 74 : 58) : Math.round(58 + mid * 14) };
   });
 }
-function groupBanner(g, done){
+export function groupBanner(g, done){
   const c = document.createElement("canvas"); c.width = 128; c.height = 80; const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
   const bg = document.createElement("canvas"); bg.width = 64; bg.height = 40;
   drawBg(bg.getContext("2d"), g.scene || sceneOf(g.mem[0].m), rng(hnum(g.id)));

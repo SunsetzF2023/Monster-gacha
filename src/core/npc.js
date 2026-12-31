@@ -1,3 +1,9 @@
+import { LV_CAP, XP, baseRates, cardFrom, pickForm, poolOf, xpNeed } from "./gacha.js";
+import { ORDER, ce, rIdx } from "./catalog.js";
+import { hnum, rng } from "./util.js";
+import { PACKS } from "../data/registry.js";
+import { info } from "./stats.js";
+
 /* =========================================================
    人機召喚師（NPC）
    讓榜單和對戰不會冷清。NPC 沒有存在資料庫裡，全部由「現在的時間」算出來：
@@ -6,14 +12,14 @@
    ・陣容是用「開了多少包」照真實機率算出來的，所以 Lv100 的 NPC 打起來就像 Lv100 的玩家
    ・NPC 在榜單上會標示「人機」，不會冒充真人
    ========================================================= */
-const NPC_COUNT = 40;
-const NPC_EPOCH = Date.UTC(2026, 11, 28, 16, 0, 0);      // 基準時間（上線當天）：所有 NPC 的年齡都從這裡算起
-const NPC_PACE = 1;                           // 成長速度倍率：想讓 NPC 練得更快／更慢，改這個（0.5 = 慢一半）
-const NPC_SHOW_TAG = false;                   // 要不要在榜單上顯示「人機」小標籤：false = 不顯示（預設，維持沉浸感）；想標示時改成 true
-const NPC_TAG = "人機";
+export const NPC_COUNT = 40;
+export const NPC_EPOCH = Date.UTC(2026, 11, 28, 16, 0, 0);      // 基準時間（上線當天）：所有 NPC 的年齡都從這裡算起
+export const NPC_PACE = 1;                           // 成長速度倍率：想讓 NPC 練得更快／更慢，改這個（0.5 = 慢一半）
+export const NPC_SHOW_TAG = false;                   // 要不要在榜單上顯示「人機」小標籤：false = 不顯示（預設，維持沉浸感）；想標示時改成 true
+export const NPC_TAG = "人機";
 
 /* ---------- 名字：模仿真人網名（預設名、拼音、英文、廣東話、迷因、火星文……） ---------- */
-const NPC_NAMES = (function(){
+export const NPC_NAMES = (function(){
   const P = (r, a) => a[Math.floor(r() * a.length)];
   const digits = (r, n) => { let s = ""; for(let i = 0; i < n; i++) s += Math.floor(r() * 10); return s; };
   const year = r => P(r, ["98","99","00","01","02","03","04","05","1998","1999","2000","2001","2002","2003"]);
@@ -59,7 +65,7 @@ const NPC_NAMES = (function(){
 })();
 
 /* ---------- 個性：決定成長速度、作息、玩法 ---------- */
-const NPC_TYPES = [
+export const NPC_TYPES = [
   // n 名稱 | pk 每個活躍小時開幾包 | act 平均上線比例 | duel 每個活躍小時打幾場 | wr 基礎勝率 | peak 最活躍的香港時間 | week 週末加成（0~1）
   { n:"肝帝",   pk:16, act:.55, duel:6, wr:.62, peak:23, week:.1 },
   { n:"上班族", pk:9,  act:.30, duel:3, wr:.55, peak:22, week:.2 },
@@ -69,12 +75,12 @@ const NPC_TYPES = [
   { n:"週末戰士", pk:12, act:.20, duel:5, wr:.58, peak:15, week:.95 },
   { n:"新手",   pk:6,  act:.30, duel:2, wr:.45, peak:19, week:.4 }
 ];
-const NPC_TYPE_W = [10, 22, 22, 14, 16, 8, 8];
+export const NPC_TYPE_W = [10, 22, 22, 14, 16, 8, 8];
 
 /* ---------- 工具：可重現的亂數與等級換算 ---------- */
-const npcSlot = () => Math.floor(Date.now() / 300000);        // 每 5 分鐘一格（榜單刷新的節奏）
-let LVP = null;   // LVP[l] = 升到 l 級總共大約要開幾包
-function lvPacks(){
+export const npcSlot = () => Math.floor(Date.now() / 300000);        // 每 5 分鐘一格（榜單刷新的節奏）
+export let LVP = null;   // LVP[l] = 升到 l 級總共大約要開幾包
+export function lvPacks(){
   if(LVP) return LVP;
   LVP = [0, 0]; let acc = 0;
   for(let l = 1; l < LV_CAP; l++){
@@ -84,12 +90,12 @@ function lvPacks(){
   }
   return LVP;
 }
-function lvFromPacks(p){ const t = lvPacks(); let lo = 1, hi = t.length - 1; while(lo < hi){ const m = (lo + hi + 1) >> 1; if(t[m] <= p) lo = m; else hi = m - 1; } return lo; }
-function packsFromLv(l){ return lvPacks()[Math.max(1, Math.min(l, LV_CAP))] || 0; }
+export function lvFromPacks(p){ const t = lvPacks(); let lo = 1, hi = t.length - 1; while(lo < hi){ const m = (lo + hi + 1) >> 1; if(t[m] <= p) lo = m; else hi = m - 1; } return lo; }
+export function packsFromLv(l){ return lvPacks()[Math.max(1, Math.min(l, LV_CAP))] || 0; }
 
 /* 40 個 NPC 的名字依序產生，遇到重複就換一個（真人榜單上不太會有兩個一模一樣的名字） */
-let NPC_NAME_LIST = null;
-function npcNameList(){
+export let NPC_NAME_LIST = null;
+export function npcNameList(){
   if(NPC_NAME_LIST) return NPC_NAME_LIST;
   const used = new Set(), out = [];
   for(let i = 0; i < NPC_COUNT; i++){ let nm, k = 0; do{ nm = NPC_NAMES(rng(hnum("npc-name-" + i + "-" + k++))); }while(used.has(nm.toLowerCase()) && k < 30); used.add(nm.toLowerCase()); out.push(nm); }
@@ -97,8 +103,8 @@ function npcNameList(){
 }
 
 /* ---------- 一個 NPC 的資料（只和 id 有關，固定不變） ---------- */
-const NPC_CACHE = {};
-function npcBase(i){
+export const NPC_CACHE = {};
+export function npcBase(i){
   if(NPC_CACHE[i]) return NPC_CACHE[i];
   const seed = hnum("npc-v1-" + i), r = rng(seed);
   let x = r() * NPC_TYPE_W.reduce((a, b) => a + b, 0), ti = 0; for(; ti < NPC_TYPES.length - 1; ti++){ if((x -= NPC_TYPE_W[ti]) < 0) break; }
@@ -107,12 +113,12 @@ function npcBase(i){
   return NPC_CACHE[i] = { i, seed, T, name:nm, age0, skill, phase:r() * 6.28, born:NPC_EPOCH - age0 * 3600000 };
 }
 /* 累計「活躍小時數」：有日夜節奏（香港時間的高峰時段成長比較快）和週末加成；導數永遠為正，所以只增不減 */
-function npcActiveHours(n, t = Date.now()){
+export function npcActiveHours(n, t = Date.now()){
   const D = 6.2832 / 24, W = 6.2832 / 168, T = n.T, x = t / 3600000, x0 = n.born / 3600000;
   const day = x => Math.sin(D * (x + 8 - T.peak)), week = x => Math.sin(W * (x - 55));   // 55 = 星期六香港時間下午 3 點（距 1970 年 1 月 1 日的小時數 mod 168）
   return Math.max(0, T.act * ((x - x0) + 2 * (day(x) - day(x0)) + T.week * 8 * (week(x) - week(x0))));
 }
-function npcState(i, t = Date.now()){
+export function npcState(i, t = Date.now()){
   const n = npcBase(i), H = npcActiveHours(n, t), T = n.T;
   const packs = H * T.pk * n.skill * NPC_PACE, lv = Math.min(LV_CAP, lvFromPacks(packs));
   const duels = H * T.duel * NPC_PACE, wr = Math.min(.8, Math.max(.3, T.wr * n.skill - .05 + Math.min(.12, lv / 1500)));
@@ -121,10 +127,10 @@ function npcState(i, t = Date.now()){
 }
 
 /* ---------- 陣容：用「開了多少包」照真實機率算，之後不隨時間亂跳 ---------- */
-const NPC_TEAM = {};
-function npcRates(lv){ return baseRates(lv); }
-function drawR(rates, u){ let x = u * ORDER.reduce((a, k) => a + rates[k], 0); for(const k of ORDER){ if((x -= rates[k]) < 0) return k; } return "N"; }
-function npcTeam(i, lv){
+export const NPC_TEAM = {};
+export function npcRates(lv){ return baseRates(lv); }
+export function drawR(rates, u){ let x = u * ORDER.reduce((a, k) => a + rates[k], 0); for(const k of ORDER){ if((x -= rates[k]) < 0) return k; } return "N"; }
+export function npcTeam(i, lv){
   const key = i + ":" + lv; if(NPC_TEAM[key]) return NPC_TEAM[key];
   const n = npcBase(i), packs = Math.max(2, Math.round(packsFromLv(lv) + 2)), total = Math.min(900, packs * 3), start = Math.max(0, packs * 3 - total);
   const cache = {}, cand = [];
@@ -146,13 +152,13 @@ function npcTeam(i, lv){
 }
 
 /* ---------- 在線作息：用 5 分鐘一格的偽隨機判斷，高峰時段比較容易在線 ---------- */
-function npcOnlineAt(n, slot){
+export function npcOnlineAt(n, slot){
   const t = slot * 300000, hk = ((new Date(t).getUTCHours() + 8) % 24) + new Date(t).getUTCMinutes() / 60, d = Math.min(Math.abs(hk - n.T.peak), 24 - Math.abs(hk - n.T.peak));
   const wk = [0, 6].includes(new Date(t + 8 * 3600000).getUTCDay()) ? 1 + n.T.week * .8 : 1;
   const p = Math.min(.92, Math.max(.03, (.62 * Math.exp(-d * d / 24) + .05) * (n.T.act / .35) * wk));
   return rng(hnum(n.seed + ":o" + slot))() < p;
 }
-function npcSeenAgo(n){
+export function npcSeenAgo(n){
   const slot = npcSlot();
   if(npcOnlineAt(n, slot)) return 5 + Math.floor(rng(hnum(n.seed + ":x" + slot))() * 80);
   for(let k = 1; k <= 288; k++){ if(npcOnlineAt(n, slot - k)) return k * 300 + Math.floor(rng(hnum(n.seed + ":y" + slot))() * 120); }
@@ -160,7 +166,7 @@ function npcSeenAgo(n){
 }
 
 /* ---------- 給介面用：現在所有 NPC 的榜單資料 ---------- */
-function npcRoster(){
+export function npcRoster(){
   const out = [];
   for(let i = 0; i < NPC_COUNT; i++){
     const s = npcState(i), team = npcTeam(i, s.lv), best = team.length ? ce(team.reduce((a, c) => info(c).pw > info(a).pw ? c : a)) : null;

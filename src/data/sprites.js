@@ -1,3 +1,5 @@
+import { addAccessories, addSprites } from "./registry.js";
+
 /* =========================================================
    像素模板（12×12）
    每一行 12 個字元：. 透明 / 1 主色 / 2 副色 / 3 點綴色 / k 黑 / w 白
@@ -97,4 +99,4 @@ addAccessories({
 });
 
 /* 這些模板的怪物會「飛在空中」而不是站在地上 */
-const FLY_SPRITES = new Set(["bat","eye","bee","butterfly","ghost","fish","ghast","wither"]);
+export const FLY_SPRITES = new Set(["bat","eye","bee","butterfly","ghost","fish","ghast","wither"]);

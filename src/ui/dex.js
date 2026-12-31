@@ -1,16 +1,28 @@
+import { ENTRIES, ORDER, ce, entryName, kindOf, ownedEntries, rIdx } from "../core/catalog.js";
+import { I18N } from "../core/i18n.js";
+import { info } from "../core/stats.js";
+import { $, esc, toast } from "../core/util.js";
+import { S, save } from "../core/state.js";
+import { GAMES } from "../data/registry.js";
+import { cardEl, closeSheet, ghostCard, openSheet, sheetHd, smeltCards } from "./components.js";
+import { addPacksTo, rwText } from "../core/gacha.js";
+import { showDetail } from "./detail.js";
+import { SFX } from "../core/audio.js";
+import { go, refresh } from "../main.js";
+
 /* =========================================================
    圖鑑：我的卡片 / 已收藏 / 全圖鑑（含剪影）、搜尋、熔爐、形態一覽
    ========================================================= */
-const DUST = { N:1, R:3, SR:8, SSR:25, E:80, L:250, UR:800, M:3000 };
-const SP_REWARD = { gold:1, lucky:1 };   // 集齊一隻怪物的全部形態
-let dView = "all", dSort = "new", dR = new Set(ORDER), dG = "全部", dQ = "", dLimit = 40;
+export const DUST = { N:1, R:3, SR:8, SSR:25, E:80, L:250, UR:800, M:3000 };
+export const SP_REWARD = { gold:1, lucky:1 };   // 集齊一隻怪物的全部形態
+export let dView = "all", dSort = "new", dR = new Set(ORDER), dG = "全部", dQ = "", dLimit = 40;
 
-function bestOf(list){ return list.reduce((a, c) => info(c).pw > info(a).pw ? c : a); }
-function matchG(m){ return dG === "全部" || (dG === "小動物" ? m.k === "critter" : dG === "頭目" ? m.k === "boss" : m.g === dG); }
+export function bestOf(list){ return list.reduce((a, c) => info(c).pw > info(a).pw ? c : a); }
+export function matchG(m){ return dG === "全部" || (dG === "小動物" ? m.k === "critter" : dG === "頭目" ? m.k === "boss" : m.g === dG); }
 /* 搜尋：兩邊都轉成簡體再比，簡體或繁體輸入都搜得到 */
-function matchQ(e){ if(!dQ) return true; const q = I18N.norm(dQ); return I18N.norm(entryName(e)).includes(q) || I18N.norm(e.m.g).includes(q) || I18N.norm(e.v.label).includes(q); }
+export function matchQ(e){ if(!dQ) return true; const q = I18N.norm(dQ); return I18N.norm(entryName(e)).includes(q) || I18N.norm(e.m.g).includes(q) || I18N.norm(e.v.label).includes(q); }
 
-function renderDex(){
+export function renderDex(){
   const own = ownedEntries();
   $("d-sum").textContent = `已收錄 ${S.cards.length} 張卡 · ${S.cards.filter(c => c.f).length} 張已收藏 · 圖鑑 ${own.size} / ${ENTRIES.length}`;
   $("d-rfil").innerHTML = ORDER.map(r => `<button type="button" class="${r}${dR.has(r) ? " on" : ""}" data-r="${r}">${r}</button>`).join("");
@@ -40,7 +52,7 @@ function renderDex(){
 }
 
 /* 形態一覽：某隻怪物的全部形態 */
-function speciesSheet(m){
+export function speciesSheet(m){
   const own = ownedEntries(), got = m.forms.filter(f => own.has(f.key)).length, done = got === m.forms.length, claimed = S.claimedS.includes(m.id);
   openSheet(sheetHd(esc(m.n)) + `<p class="muted">《${esc(m.g)}》· ${kindOf(m)} · 形態 <b>${got} / ${m.forms.length}</b><br>集齊全部形態可領取：${rwText(SP_REWARD)}</p>
     <div class="bar" style="margin:10px 0"><i style="width:${got / m.forms.length * 100}%"></i></div>
@@ -55,8 +67,8 @@ function speciesSheet(m){
 }
 
 /* 熔爐：每個圖鑑格保留戰力最高的一張，其餘（未收藏）熔成碎片 */
-function smeltable(){ const keep = new Map(); S.cards.forEach(c => { const k = c.m + "|" + c.v, b = keep.get(k); if(!b || info(c).pw > info(b).pw) keep.set(k, c); }); return S.cards.filter(c => !c.f && keep.get(c.m + "|" + c.v) !== c); }
-function showFurnace(){
+export function smeltable(){ const keep = new Map(); S.cards.forEach(c => { const k = c.m + "|" + c.v, b = keep.get(k); if(!b || info(c).pw > info(b).pw) keep.set(k, c); }); return S.cards.filter(c => !c.f && keep.get(c.m + "|" + c.v) !== c); }
+export function showFurnace(){
   const list = smeltable(), dust = list.reduce((a, c) => a + DUST[ce(c).r], 0), by = {}; list.forEach(c => { const r = ce(c).r; by[r] = (by[r] || 0) + 1; });
   openSheet(sheetHd("熔爐") + `<p class="muted" style="margin:6px 0 14px">每個圖鑑格保留戰力最高的一張，已收藏的卡不會被熔煉。碎片可以在市場兌換卡包。</p>
     <div class="panel"><div class="goal">可熔煉<span>${list.length} 張</span></div><p class="muted" style="margin:6px 0">${ORDER.filter(r => by[r]).map(r => r + " ×" + by[r]).join(" · ") || "沒有重複的卡"}</p>

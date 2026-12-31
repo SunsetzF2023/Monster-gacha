@@ -1,3 +1,5 @@
+import { addGame } from "../registry.js";
+
 /* 功夫熊貓
    欄位說明見 angry-birds.js */
 addGame("功夫熊貓", {

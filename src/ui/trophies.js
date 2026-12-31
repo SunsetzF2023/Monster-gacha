@@ -1,7 +1,14 @@
+import { ENTRIES, M, ORDER, ce, groupDone, ownedEntries, ownedSpecies, rIdx } from "../core/catalog.js";
+import { S } from "../core/state.js";
+import { STAT_AT, TRAIT_SRPLUS_N, info } from "../core/stats.js";
+import { GROUPS } from "../data/registry.js";
+import { Cloud } from "../core/cloud.js";
+import { $, esc } from "../core/util.js";
+
 /* =========================================================
    獎盃：每項有多個階段，達成越多階段獎盃顏色越高級
    ========================================================= */
-function trophies(){
+export function trophies(){
   const ownS = ownedSpecies(), ownE = ownedEntries(), rset = new Set(S.cards.map(c => ce(c).r)), tset = new Set();
   const T = S.tot || {}, B = S.battle || {};
   S.cards.forEach(c => info(c).traits.forEach(t => { if(rIdx(t.r) >= 2) tset.add(t.t); }));
@@ -13,7 +20,7 @@ function trophies(){
   const nUp = r => S.cards.filter(c => rIdx(ce(c).r) >= rIdx(r)).length;
   const infos = S.cards.map(info);
   const top = M.filter(m => m.k === "boss").length;
-  return [
+  const out = [
     { n:"收藏",       d:v => `擁有 ${v} 張卡`, v:S.cards.length, t:[20,100,300,800,2000] },
     { n:"開箱手",     d:v => `開啟 ${v} 包`, v:S.opened, t:[30,150,500,1200,3000] },
     { n:"等級",       d:v => `升到 ${v} 級`, v:S.lv, t:[20,100,300,1000,3000] },
@@ -51,9 +58,13 @@ function trophies(){
     { n:"差一點是主角", d:v => `擁有 ${v} 張 SSR 單項屬性卻只有 N 稀有度的卡`, v:S.cards.filter(c => ce(c).r === "N" && info(c).st.some(x => x >= STAT_AT.SSR)).length, t:[1], hid:1, hint:"距離傳奇，只有一步之遙。" },
     { n:"三連歐",     d:v => `同一包開出 ${v} 張 SR 以上`, v:S.tot && S.tot.triple ? 3 : 0, t:[3], hid:1, hint:"一包三張，張張精彩。" }
   ];
+  trophiesHooks.forEach(fn => { try{ fn(out); }catch(e){} });
+  return out;
 }
-const TCOL = ["#d8cfbf","#b9875a","#a8b4c4","#e0a630","#7fd3e8","#ff6b9d"];
-function renderTro(){
+const trophiesHooks = [];
+export function onTrophies(fn){ trophiesHooks.push(fn); }
+export const TCOL = ["#d8cfbf","#b9875a","#a8b4c4","#e0a630","#7fd3e8","#ff6b9d"];
+export function renderTro(){
   const L = trophies(); let got = 0, tot = 0;
   $("t-list").innerHTML = L.map(t => {
     const lv = t.t.filter(x => t.v >= x).length; got += lv; tot += t.t.length;

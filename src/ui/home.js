@@ -1,10 +1,20 @@
+import { PACKS, VARIANTS } from "../data/registry.js";
+import { S, save } from "../core/state.js";
+import { $, fmt } from "../core/util.js";
+import { LV_CAP, OPEN_MAX, PITY, XP, baseRates, cardsText, lvReward, xpNeed } from "../core/gacha.js";
+import { go } from "../main.js";
+import { openSheet, packEl, rewardRow, sheetHd } from "./components.js";
+import { startOpen } from "./opening.js";
+import { SFX } from "../core/audio.js";
+import { ENTRIES, M, ORDER, RNAME, rBlank } from "../core/catalog.js";
+
 /* =========================================================
    主頁：等級條、懸浮卡包、連開、卡包托盤、機率說明
    ========================================================= */
-function ownedKeys(){ return Object.keys(PACKS).filter(k => (S.packs[k] || 0) > 0); }
-function totalPacks(){ return Object.keys(S.packs).reduce((a, k) => a + (PACKS[k] ? S.packs[k] : 0), 0); }
+export function ownedKeys(){ return Object.keys(PACKS).filter(k => (S.packs[k] || 0) > 0); }
+export function totalPacks(){ return Object.keys(S.packs).reduce((a, k) => a + (PACKS[k] ? S.packs[k] : 0), 0); }
 
-function renderHome(){
+export function renderHome(){
   $("lvtxt").textContent = S.lv + " 級";
   const need = xpNeed(S.lv), on = S.lv >= LV_CAP ? 10 : Math.min(10, Math.floor((S.xp || 0) / need * 10));
   $("segs").innerHTML = Array.from({ length:10 }, (_, i) => `<i class="${i < on ? "xp" : ""}"></i>`).join("");
@@ -37,13 +47,13 @@ function renderHome(){
   });
 }
 
-function chestSheet(){
+export function chestSheet(){
   const rw = S.lv >= LV_CAP ? {} : lvReward(S.lv + 1);
   const sh = openSheet(sheetHd("升級寶箱") + `<p class="muted">${S.lv >= LV_CAP ? `你已經達到最高等級 Lv ${LV_CAP}！` : `還差 <b>${xpNeed(S.lv) - (S.xp || 0)}</b> exp 升到 Lv ${S.lv + 1}。`}每張卡依稀有度給經驗：${ORDER.map(k => RNAME[k] + " +" + XP[k]).join("、")}。</p><div class="rwds" id="ch-rw"></div>`);
   rewardRow($("ch-rw"), rw);
 }
 
-function infoSheet(){
+export function infoSheet(){
   const r0 = baseRates(S.lv), r1 = baseRates(S.lv + 1), rM = baseRates(LV_CAP);
   const byR = rBlank(), spR = rBlank(); ENTRIES.forEach(e => byR[e.r]++); M.forEach(m => spR[m.r]++);
   const pct = x => x >= 10 ? x.toFixed(1) + "%" : x >= 1 ? x.toFixed(2) + "%" : x >= .01 ? x.toFixed(3) + "%" : x.toFixed(4) + "%";

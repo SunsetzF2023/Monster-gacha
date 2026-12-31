@@ -1,3 +1,20 @@
+import { S, save } from "../core/state.js";
+import { $, esc, fmt, hnum, rng, toast, today } from "../core/util.js";
+import { evGameList, npcGuild, npcInfo, npcList, npcPick } from "./events.js";
+import { ENTRIES, ce, entryName } from "../core/catalog.js";
+import { cardFrom } from "../core/gacha.js";
+import { HALL, cardTags, fmtStars, hallHooks, hallLeft, hallLoad, hallStars } from "./hall.js";
+import { myTitle, npcTitle, ttlHtml } from "./titles.js";
+import { Cloud } from "../core/cloud.js";
+import { CLOUD_CONFIG } from "../config.js";
+import { SFX } from "../core/audio.js";
+import { cardEl, closeSheet, openSheet, sheetHd } from "./components.js";
+import { arBadgeFor } from "./arena.js";
+import { btCardRow } from "./battle.js";
+import { info } from "../core/stats.js";
+import { showDetail } from "./detail.js";
+import { refresh } from "../main.js";
+
 /* =========================================================
    大廳的人機召喚師（v35：接入 AI）
    ・人機名冊（天梯那 999 位）會在大廳上架卡片，每 4 小時換一批，用流星碎片就能買，買到直接放進收藏
@@ -5,16 +22,16 @@
    ・AI 還沒設定、沒登入、或伺服器還沒更新時，自動改用預先寫好的台詞，畫面不會空
    ・管理員打開大廳時，會自動把人機名冊同步到資料庫（mg_npcs，每天一次），AI 就知道每位人機是誰、什麼個性
    ========================================================= */
-const HN_MS = 4 * 3600e3, HN_N = 24;
-const HN_RAR = [["N", 22], ["R", 26], ["SR", 22], ["SSR", 16], ["E", 8], ["L", 4], ["UR", 1.6], ["M", .4]];
-const HN_PRICE = { N:[1, 20], R:[10, 100], SR:[50, 500], SSR:[300, 3000], E:[1000, 10000], L:[5000, 50000], UR:[20000, 200000], M:[100000, 600000] };
-const HN_STYLES = ["hot", "cool", "show", "newbie", "funny", "zen", "trader", "fan"];
-const HN_TICK = 45000, HN_POLL = 12000;
-let HN = { ok:true, ai:true, msgs:[], last:0, tickAt:0, sending:false, polling:false };
-const hnPeriod = () => Math.floor(Date.now() / HN_MS);
-const hnNoSql = e => /mg_hall_feed|mg_hall_say|mg_npc_sync|PGRST202|42883|42P01/i.test(((e && e.message) || "") + ((e && e.code) || ""));
-function hnBought(P){ S.hallNpc = S.hallNpc && typeof S.hallNpc === "object" ? S.hallNpc : {}; Object.keys(S.hallNpc).forEach(k => { if(+k < P - 2) delete S.hallNpc[k]; }); return S.hallNpc[P] = S.hallNpc[P] || []; }
-function hnListings(){
+export const HN_MS = 4 * 3600e3, HN_N = 24;
+export const HN_RAR = [["N", 22], ["R", 26], ["SR", 22], ["SSR", 16], ["E", 8], ["L", 4], ["UR", 1.6], ["M", .4]];
+export const HN_PRICE = { N:[1, 20], R:[10, 100], SR:[50, 500], SSR:[300, 3000], E:[1000, 10000], L:[5000, 50000], UR:[20000, 200000], M:[100000, 600000] };
+export const HN_STYLES = ["hot", "cool", "show", "newbie", "funny", "zen", "trader", "fan"];
+export const HN_TICK = 45000, HN_POLL = 12000;
+export let HN = { ok:true, ai:true, msgs:[], last:0, tickAt:0, sending:false, polling:false };
+export const hnPeriod = () => Math.floor(Date.now() / HN_MS);
+export const hnNoSql = e => /mg_hall_feed|mg_hall_say|mg_npc_sync|PGRST202|42883|42P01/i.test(((e && e.message) || "") + ((e && e.code) || ""));
+export function hnBought(P){ S.hallNpc = S.hallNpc && typeof S.hallNpc === "object" ? S.hallNpc : {}; Object.keys(S.hallNpc).forEach(k => { if(+k < P - 2) delete S.hallNpc[k]; }); return S.hallNpc[P] = S.hallNpc[P] || []; }
+export function hnListings(){
   const P = hnPeriod(), r = rng(hnum("hall-npc:" + P)), sellers = npcPick("hall:" + P, 18, .5), bought = new Set(hnBought(P)), out = [];
   const tot = HN_RAR.reduce((a, x) => a + x[1], 0), byR = {}; ENTRIES.forEach(e => { (byR[e.r] = byR[e.r] || []).push(e); });
   for(let k = 0; k < HN_N; k++){
@@ -31,14 +48,14 @@ function hnListings(){
 }
 
 /* ---------- 預設台詞（AI 沒設定時使用） ---------- */
-const HN_LINES = [
+export const HN_LINES = [
   "有人收 {rar} 嗎？價格好商量", "剛上架了「{card}」，先到先得", "今天的試煉規則好難，誰有《{game}》的卡？", "混沌之主也太硬了吧，打了五次都打不贏",
   "{b} 你的「{card}」賣不賣？", "恭喜 {b} 抽到「{card}」！", "{guild} 招人中，每天建設就好，歡迎加入", "天梯又掉分了……", "一鍵開包開到手軟",
   "求組隊討伐混沌，傷害排行衝一下", "有沒有人跟我換「{card}」", "這期開包爭鋒好卷，前幾名都開了好幾千包", "{b} 是不是又上天梯前十了？", "流星碎片不夠用啊",
   "新來的朋友可以先玩試煉，不用花卡包", "我的「{card}」終於練好了", "誰知道「{card}」是哪個遊戲的？", "{guild} 本週戰團戰衝第一！", "今天運氣好，十連出了兩張 {rar}",
   "大廳的 {rar} 怎麼都這麼貴", "收 SSR 以上，私聊", "{b} 剛剛那場打得好漂亮", "有人知道污染（X）的卡能不能收服嗎", "等混沌之主的血條打到一半再衝傷害", "賣卡賣卡，便宜出清"
 ];
-function hnLine(slot){
+export function hnLine(slot){
   const r = rng(hnum("hall-chat:" + slot)), ppl = npcPick("chat:" + Math.floor(slot / 12), 24, .5), a = ppl[Math.floor(r() * ppl.length)], b = ppl[Math.floor(r() * ppl.length)];
   const e = ENTRIES[Math.floor(r() * ENTRIES.length)], games = typeof evGameList === "function" ? evGameList() : ["泰拉瑞亞"];
   const txt = HN_LINES[Math.floor(r() * HN_LINES.length)].replace("{rar}", ["SSR", "E", "L", "UR"][Math.floor(r() * 4)]).replace("{card}", entryName(e)).replace("{game}", games[Math.floor(r() * games.length)])
@@ -47,7 +64,7 @@ function hnLine(slot){
 }
 
 /* ---------- 雲端：讀聊天、發言、叫 AI 說話、同步名冊 ---------- */
-async function hnFetch(){
+export async function hnFetch(){
   if(!Cloud.loggedIn || !HN.ok || HN.polling) return;
   HN.polling = true;
   try{
@@ -56,7 +73,7 @@ async function hnFetch(){
   }catch(e){ if(hnNoSql(e)) HN.ok = false; }
   HN.polling = false; hnFeed();
 }
-async function hnAiTick(force){
+export async function hnAiTick(force){
   if(!Cloud.loggedIn || !HN.ok || HN.running || document.hidden) return;
   if(!force && Date.now() - HN.tickAt < 12000) return;
   HN.tickAt = Date.now(); HN.running = true;
@@ -70,7 +87,7 @@ async function hnAiTick(force){
     if(j && j.ok){ HN.status = "AI 已回覆"; await hnFetch(); } else { HN.status = "AI: " + (j?.error || r.status); hnFeed(); }
   }catch(e){ HN.status = "AI 連線失敗"; } finally { HN.running = false; }
 }
-async function hnSay(){
+export async function hnSay(){
   const inp = $("hn-in"); if(!inp || HN.sending) return;
   const t = inp.value.trim(); if(!t) return;
   if(!Cloud.loggedIn){ toast("登入雲端帳號後才能在大廳發言"); return; }
@@ -83,7 +100,7 @@ async function hnSay(){
   HN.sending = false;
 }
 /* 管理員：把人機名冊同步到資料庫（每天一次），讓 AI 知道每位人機的名字、稱號、戰團、個性 */
-async function hnSync(){
+export async function hnSync(){
   if(!Cloud.loggedIn || !Cloud.isAdmin || !HN.ok) return;
   const day = today(); if(S.npcSync === day) return;
   try{
@@ -95,8 +112,8 @@ async function hnSync(){
 }
 
 /* ---------- 畫面 ---------- */
-function hnAgo(t){ const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 45 ? "剛剛" : s < 3600 ? Math.round(s / 60) + " 分鐘前" : Math.round(s / 3600) + " 小時前"; }
-function hnFeed(){
+export function hnAgo(t){ const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 45 ? "剛剛" : s < 3600 ? Math.round(s / 60) + " 分鐘前" : Math.round(s / 3600) + " 小時前"; }
+export function hnFeed(){
   const box = $("hn-feed"); if(!box) return;
   const rows = HN.msgs.slice(-20);
   const keep = $("hn-in") ? $("hn-in").value : "";
@@ -116,7 +133,7 @@ function hnFeed(){
 }
 
 /* ---------- 買人機的商品 ---------- */
-function hnDetail(it, c){
+export function hnDetail(it, c){
   const e = ce(c), P = hnPeriod();
   openSheet(sheetHd(esc(entryName(e))) + `<div id="hd-card" style="max-width:220px;margin:6px auto 10px"></div>
     <div class="panel" style="padding:12px 14px"><div class="goal">價格<span style="font-size:18px;color:var(--gold)">${fmtStars(it.price)}</span></div>
@@ -147,21 +164,22 @@ function hnDetail(it, c){
 
 /* ---------- 接上大廳（包裝，不改 hall.js） ---------- */
 (function(){
-  if(typeof hallDetail !== "function" || !Cloud.browseListings) return;
-  const _br = Cloud.browseListings; Cloud.browseListings = async function(){ const real = await _br.apply(this, arguments) || []; let npc = []; try{ npc = hnListings(); }catch(e){ console.error(e); } return [...real, ...npc]; };
-  const _hd = hallDetail; hallDetail = function(it, c){ return it && it.npc ? hnDetail(it, c) : _hd.apply(this, arguments); };
-  const _lc = listingCard; listingCard = function(it){ const w = _lc.apply(this, arguments); if(w && it.npc) w.classList.add("hn-ls"); return w; };
-  const _bw = hallBrowse; hallBrowse = function(){ const r = _bw.apply(this, arguments); const b = $("hall-body"); if(b && !$("hn-feed")){ b.insertAdjacentHTML("afterbegin", '<div class="hn-feed" id="hn-feed"></div>'); hnFeed(); hnFetch(); hnSync().then(() => hnAiTick()); } return r; };
+  hallHooks.detailOverride = (it, c) => hnDetail(it, c);
+  hallHooks.onListingCard.push((w, it) => { if(w && it.npc) w.classList.add("hn-ls"); });
+  hallHooks.onBrowse.push(() => { const b = $("hall-body"); if(b && !$("hn-feed")){ b.insertAdjacentHTML("afterbegin", '<div class="hn-feed" id="hn-feed"></div>'); hnFeed(); hnFetch(); hnSync().then(() => hnAiTick()); } });
   const open = () => $("hall") && $("hall").classList.contains("on") && $("hn-feed");
   setInterval(() => { if(!open()) return; if(HN.ok && Cloud.loggedIn){ hnFetch(); hnAiTick(); } else hnFeed(); }, HN_POLL);
-  if(Cloud.diagnose){ const _dg = Cloud.diagnose; Cloud.diagnose = async function(){ const out = await _dg.apply(this, arguments);
-    try{ await this.rpc("mg_hall_feed", { p_after:0 }); out.push(["大廳聊天", true, "已啟用"]); }catch(e){ out.push(["大廳聊天", false, "請執行 supabase/ai.sql（" + e.message + "）"]); }
-    try{ await this.ensureToken(); const r = await fetch(CLOUD_CONFIG.url.replace(/\/$/, "") + "/functions/v1/npc-chat", { method:"POST", headers:{ apikey:CLOUD_CONFIG.key, Authorization:"Bearer " + (this.sess ? this.sess.access_token : CLOUD_CONFIG.key), "Content-Type":"application/json" }, body:"{}" });
-      const j = await r.json().catch(() => ({}));
-      out.push(["AI 人機", r.ok && j.error !== "not_configured" && j.error !== "ai_failed" && j.error !== "no_npcs",
-        r.status === 404 ? "還沒部署 Edge Function npc-chat" : j.error === "not_configured" ? "還沒設定 AI_KEY / AI_MODEL" : j.error === "no_npcs" ? "人機名冊是空的（用管理員帳號打開一次大廳）" : j.error === "ai_failed" ? "AI 服務回應錯誤：" + (j.detail || j.status) : j.ok ? "已啟用（剛剛讓 " + j.who + " 說了一句）" : "已啟用（" + (j.error || "冷卻中") + "）"]); }
-    catch(e){ out.push(["AI 人機", false, "連不上 Edge Function：" + e.message]); }
-    return out; }; }
+  setTimeout(() => {
+    if(Cloud && Cloud.browseListings){ const _br = Cloud.browseListings; Cloud.browseListings = async function(){ const real = await _br.apply(this, arguments) || []; let npc = []; try{ npc = hnListings(); }catch(e){ console.error(e); } return [...real, ...npc]; }; }
+    if(Cloud && Cloud.diagnose){ const _dg = Cloud.diagnose; Cloud.diagnose = async function(){ const out = await _dg.apply(this, arguments);
+      try{ await this.rpc("mg_hall_feed", { p_after:0 }); out.push(["大廳聊天", true, "已啟用"]); }catch(e){ out.push(["大廳聊天", false, "請執行 supabase/ai.sql（" + e.message + "）"]); }
+      try{ await this.ensureToken(); const r = await fetch(CLOUD_CONFIG.url.replace(/\/$/, "") + "/functions/v1/npc-chat", { method:"POST", headers:{ apikey:CLOUD_CONFIG.key, Authorization:"Bearer " + (this.sess ? this.sess.access_token : CLOUD_CONFIG.key), "Content-Type":"application/json" }, body:"{}" });
+        const j = await r.json().catch(() => ({}));
+        out.push(["AI 人機", r.ok && j.error !== "not_configured" && j.error !== "ai_failed" && j.error !== "no_npcs",
+          r.status === 404 ? "還沒部署 Edge Function npc-chat" : j.error === "not_configured" ? "還沒設定 AI_KEY / AI_MODEL" : j.error === "no_npcs" ? "人機名冊是空的（用管理員帳號打開一次大廳）" : j.error === "ai_failed" ? "AI 服務回應錯誤：" + (j.detail || j.status) : j.ok ? "已啟用（剛剛讓 " + j.who + " 說了一句）" : "已啟用（" + (j.error || "冷卻中") + "）"]); }
+      catch(e){ out.push(["AI 人機", false, "連不上 Edge Function：" + e.message]); }
+      return out; }; }
+  }, 0);
   const css = `
   .hn-feed{margin:0 0 10px;padding:10px 12px;border-radius:14px;background:linear-gradient(180deg,var(--p1),var(--p2));border:1.5px solid var(--line)}
   .hn-hd{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}.hn-hd b{font-size:14px;font-weight:900}.hn-hd small{font-size:11px;color:var(--sub)}

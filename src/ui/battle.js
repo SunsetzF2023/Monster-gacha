@@ -1,3 +1,19 @@
+import { S, save } from "../core/state.js";
+import { info } from "../core/stats.js";
+import { $, esc, hnum, rng, toast, today } from "../core/util.js";
+import { M, MI, ORDER, ce, rIdx, sceneOf } from "../core/catalog.js";
+import { addPacksTo, cardFrom, rwText } from "../core/gacha.js";
+import { dAdd } from "./daily.js";
+import { refresh } from "../main.js";
+import { BD, btBoard } from "./board.js";
+import { cardEl } from "./components.js";
+import { SFX, vib } from "../core/audio.js";
+import { allFriends, defaultName, friendAva, showFriends, unsnap } from "./social.js";
+import { drawBg, entryCanvas } from "../core/pixel.js";
+import { BT_AP_MAX, BT_STAT_NAME, BT_STYLE, btBattle, canUse } from "../core/battle-engine.js";
+import { skillDesc } from "../data/skills.js";
+import { Cloud } from "../core/cloud.js";
+
 /* =========================================================
    放置對決（異步對戰）
    ・配將：選 3 張卡組成「防守隊」。登入雲端後，好友挑戰你時打的就是這支隊伍，你不用在線
@@ -7,13 +23,13 @@
    ========================================================= */
 
 /* ---------- 規則 ---------- */
-const BT_TOWER_MAX = 50;
-const BT_DAILY_REWARD = 5;     // 每天前幾場有獎勵
+export const BT_TOWER_MAX = 50;
+export const BT_DAILY_REWARD = 5;     // 每天前幾場有獎勵
 /* 怪物塔：每層的敵人強度。f 是層數 */
-const btScale = f => .8 + f * .006;      // 第 1 層 ×0.8，第 50 層 ×1.1
+export const btScale = f => .8 + f * .006;      // 第 1 層 ×0.8，第 50 層 ×1.1
 /* 敵人的稀有度會隨層數平順上升：第 1 層是 N，第 50 層是 UR（t 介於 0~6） */
 /* 首次通關獎勵 */
-function btFloorReward(f){
+export function btFloorReward(f){
   if(f === BT_TOWER_MAX) return { gold:1, legend:1 };
   if(f % 10 === 0) return { super:1, lucky:1 };
   if(f % 5 === 0) return { lucky:1 };
@@ -23,13 +39,14 @@ function btFloorReward(f){
 /* 戰鬥引擎（技能、出手順序、傷害計算）在 src/core/battle-engine.js */
 
 /* ---------- 隊伍 ---------- */
-function teamCards(){ return (S.team || []).map(u => S.cards.find(c => c.u === u)).filter(Boolean); }
-function teamPower(cards){ return cards.reduce((a, c) => a + info(c).pw, 0); }
-function bestTeam(){ return [...S.cards].sort((a, b) => info(b).pw - info(a).pw).slice(0, 3); }
-function btEnsureTeam(){ let t = teamCards(); if(!t.length && S.cards.length){ S.team = bestTeam().map(c => c.u); save(); t = teamCards(); } return t; }
+export const btHooks = { onView:[], onReward:[], onPre:[], onClose:[], onFight:[], teamOverride:null, unitEl:null, setHp:null, play:null };
+export function teamCards(){ if(btHooks.teamOverride){ const r = btHooks.teamOverride(); if(r) return r; } return (S.team || []).map(u => S.cards.find(c => c.u === u)).filter(Boolean); }
+export function teamPower(cards){ return cards.reduce((a, c) => a + info(c).pw, 0); }
+export function bestTeam(){ return [...S.cards].sort((a, b) => info(b).pw - info(a).pw).slice(0, 3); }
+export function btEnsureTeam(){ let t = teamCards(); if(!t.length && S.cards.length){ S.team = bestTeam().map(c => c.u); save(); t = teamCards(); } return t; }
 
 /* 怪物塔每層的敵人（固定） */
-function btTowerTeam(f){
+export function btTowerTeam(f){
   const r = rng(hnum("tower:" + f)), t = (f - 1) / (BT_TOWER_MAX - 1) * 6, lo = Math.floor(t), used = new Set(), cards = [];
   for(let i = 0; i < 3; i++){
     let tier = f === BT_TOWER_MAX ? 6 : Math.min(6, lo + (r() < t - lo ? 1 : 0));
@@ -43,16 +60,17 @@ function btTowerTeam(f){
 }
 
 /* ---------- 戰績與獎勵 ---------- */
-function btDay(){ if(!S.btDay || S.btDay.date !== today()) S.btDay = { date:today(), duels:0, wins:0 }; return S.btDay; }
-function btRecord(win, who){
+export function btDay(){ if(!S.btDay || S.btDay.date !== today()) S.btDay = { date:today(), duels:0, wins:0 }; return S.btDay; }
+export function btRecord(win, who){
   const B = S.battle = S.battle || { w:0, l:0, streak:0, best:0, hist:[] };
   if(win){ B.w++; B.streak++; B.best = Math.max(B.best, B.streak); } else { B.l++; B.streak = 0; }
   B.hist = [{ t:Date.now(), who, win:win ? 1 : 0 }, ...(B.hist || [])].slice(0, 20);
   dAdd("duel", 1); if(win) dAdd("duelwin", 1);
 }
-function btReward(kind, win, floor){
+export function btReward(kind, win, floor){
+  const effKind = kind === "arena" ? "friend" : kind;
   const rw = {}, txt = [];
-  if(kind === "tower"){
+  if(effKind === "tower"){
     if(win && floor === (S.tower || 0) + 1){ S.tower = floor; const p = btFloorReward(floor); addPacksTo(p); txt.push("首次通關：" + rwText(p)); }
     else if(win) txt.push("這層已經通關過了");
   } else {
@@ -61,25 +79,30 @@ function btReward(kind, win, floor){
     if(win){ d.wins++; if(d.wins <= BT_DAILY_REWARD){ addPacksTo({ basic:1 }); txt.push("基礎包 ×1"); } }
     if(d.duels > 10) txt.push("今天的對戰獎勵已經領完了");
   }
-  save(); return txt;
+  save();
+  btHooks.onReward.forEach(fn => { try{ fn(kind, win, floor, txt); }catch(e){} });
+  return txt;
 }
 
 /* =========================================================
    畫面
    ========================================================= */
-let BT = { view:"hub", speed:1, skip:false, run:0 };
-function btBody(){ return $("bt-body"); }
-function btOpen(view = "hub", arg){ $("btl").classList.add("on"); btView(view, arg); }
-function btClose(){ BT.run++; $("btl").classList.remove("on"); refresh(); }
-function btView(view, arg){
+export let BT = { view:"hub", speed:1, skip:false, run:0, returnTo:null };
+export function btBody(){ return $("bt-body"); }
+export function btOpen(view = "hub", arg){ BT.returnTo = arg && arg.returnTo ? arg.returnTo : null; $("btl").classList.add("on"); btView(view, arg); }
+export function btClose(){ BT.run++; const ret = BT.returnTo; BT.returnTo = null; $("btl").classList.remove("on"); btHooks.onClose.forEach(fn => { try{ fn(ret); }catch(e){} }); refresh(); if(typeof ret === "function") ret(); }
+export const btViews = { hub:btHub, team:btTeamView, friends:btFriends, tower:btTower, pre:btPre, rec:btRecView, board:btBoard };
+export const btTitles = { hub:"放置對決", team:"配將", friends:"好友挑戰", tower:"怪物塔", pre:"戰前", rec:"戰績", board:"勝場榜" };
+export function btView(view, arg){
   BT.view = view; BT.run++; const b = btBody(); b.innerHTML = ""; b.scrollTop = 0; $("bt-rec").style.display = view === "hub" ? "" : "none";
-  ({ hub:btHub, team:btTeamView, friends:btFriends, tower:btTower, pre:btPre, rec:btRecView, board:btBoard })[view](b, arg);
-  $("bt-title").textContent = { hub:"放置對決", team:"配將", friends:"好友挑戰", tower:"怪物塔", pre:"戰前", rec:"戰績", board:"勝場榜" }[view] || "放置對決";
+  btViews[view](b, arg);
+  $("bt-title").textContent = btTitles[view] || "放置對決";
+  btHooks.onView.forEach(fn => { try{ fn(view, arg); }catch(e){} });
 }
-const btCardRow = (cards, o = {}) => { const d = document.createElement("div"); d.className = "grid g3"; cards.forEach(c => { try{ d.appendChild(cardEl(c, { mini:1, ro:1, ...o })); }catch(e){ console.error("卡片顯示失敗", c, e); } }); return d; };
+export const btCardRow = (cards, o = {}) => { const d = document.createElement("div"); d.className = "grid g3"; cards.forEach(c => { try{ d.appendChild(cardEl(c, { mini:1, ro:1, ...o })); }catch(e){ console.error("卡片顯示失敗", c, e); } }); return d; };
 
 /* ---------- 主畫面 ---------- */
-function btHub(b){
+export function btHub(b){
   const t = btEnsureTeam(), B = S.battle || {}, d = btDay(), left = Math.max(0, BT_DAILY_REWARD - d.wins);
   b.innerHTML = `<div class="panel bt-hero"><div class="bt-h1"><div><b>我的防守隊</b><small class="muted" id="bt-pw"></small></div><button class="obtn" type="button" id="bt-team">配將</button></div><div id="bt-myteam"></div></div>
     <div class="bt-modes">
@@ -100,7 +123,7 @@ function btHub(b){
 }
 
 /* ---------- 配將 ---------- */
-function btTeamView(b){
+export function btTeamView(b){
   let sel = teamCards().map(c => c.u), sort = "pow", lim = 60;
   b.innerHTML = `<p class="muted">選 1~3 張卡。這支隊伍就是你的「防守隊」，好友挑戰你時打的就是它。</p>
     <div class="panel" style="margin:10px 0"><div id="tm-slots" class="grid g3"></div><div class="goal" style="margin-top:10px">隊伍戰力<span id="tm-pw" style="color:var(--gold);font-size:16px"></span></div>
@@ -125,7 +148,7 @@ function btTeamView(b){
 }
 
 /* ---------- 好友挑戰 ---------- */
-async function btFriends(b){
+export async function btFriends(b){
   b.innerHTML = `<p class="muted">挑戰好友設定好的防守隊。對方不用在線，結果也不會影響對方。<br>登入雲端帳號的好友，才看得到他最新的防守隊。</p><div id="bf-list"><p class="muted" style="padding:14px 0">載入中…</p></div>`;
   const list = await allFriends(), box = $("bf-list"); if(!box || BT.view !== "friends") return;
   box.innerHTML = "";
@@ -144,7 +167,7 @@ async function btFriends(b){
 }
 
 /* ---------- 怪物塔 ---------- */
-function btTower(b){
+export function btTower(b){
   const cur = Math.min(BT_TOWER_MAX, (S.tower || 0) + 1), done = (S.tower || 0) >= BT_TOWER_MAX, tm = btTowerTeam(cur), mine = btEnsureTeam();
   b.innerHTML = `<div class="panel bt-hero"><div class="bt-h1"><div><b>${done ? "已登頂" : tm.name}</b><small class="muted"> · 已通關 ${S.tower || 0} / ${BT_TOWER_MAX}</small></div></div><div id="bt-foe"></div>
     <div class="goal" style="margin-top:10px">敵方戰力<span style="color:var(--gold);font-size:16px">約 ${Math.round(teamPower(tm.cards) * tm.scale)}</span></div>
@@ -159,7 +182,7 @@ function btTower(b){
 }
 
 /* ---------- 戰績 ---------- */
-function btRecView(b){
+export function btRecView(b){
   const B = S.battle || {}, h = B.hist || [];
   b.innerHTML = `<div class="bt-stats"><div><b>${B.w || 0}</b><small>勝</small></div><div><b>${B.l || 0}</b><small>敗</small></div><div><b>${B.best || 0}</b><small>最高連勝</small></div><div><b>${S.tower || 0}</b><small>塔層</small></div></div>
     <div class="hd" style="margin-top:16px"><h2 style="font-size:18px">最近 20 場</h2></div><div id="bt-hist"></div>`;
@@ -168,7 +191,7 @@ function btRecView(b){
 }
 
 /* ---------- 戰前 ---------- */
-function btPre(b, o){
+export function btPre(b, o){
   BT.from = o.from || (o.kind === "tower" ? "tower" : "friends");
   const mine = btEnsureTeam(); if(!mine.length){ toast("你還沒有卡片"); btView("hub"); return; }
   b.innerHTML = `<div class="panel"><div class="goal">${esc(o.name)}<span>戰力 ${Math.round(teamPower(o.cards) * (o.scale || 1))}</span></div><div id="pr-foe"></div></div>
@@ -176,23 +199,27 @@ function btPre(b, o){
     <div class="panel"><div class="goal">我的隊伍<span>戰力 ${teamPower(mine)}</span></div><div id="pr-me"></div><div class="acts"><button class="obtn" type="button" id="pr-team">換隊伍</button></div></div>
     <div class="acts"><button class="obtn" type="button" id="pr-back">返回</button><button class="pbtn gold" type="button" id="pr-go">開戰！</button></div>`;
   $("pr-foe").appendChild(btCardRow(o.cards)); $("pr-me").appendChild(btCardRow(mine));
-  $("pr-team").addEventListener("click", () => btView("team")); $("pr-back").addEventListener("click", () => btView(o.from || (o.kind === "tower" ? "tower" : "friends")));
+  $("pr-team").addEventListener("click", () => btView("team"));
+  $("pr-back").addEventListener("click", () => { if(BT.returnTo) btClose(); else btView(o.from || (o.kind === "tower" ? "tower" : "friends")); });
   $("pr-go").addEventListener("click", () => btFight(o));
+  btHooks.onPre.forEach(fn => { try{ fn(b, o); }catch(e){} });
 }
 
 /* ---------- 戰鬥回放 ---------- */
-function btUnitEl(u, side){
+export function _btUnitEl(u, side){
   const d = document.createElement("div"); d.className = "bt-u " + side; d.dataset.id = u.id;
   d.innerHTML = `<div class="bt-fl"></div><div class="bt-spr"></div><div class="bt-nm">${esc(u.name)}</div><div class="bt-hpb"><i></i></div><div class="bt-ap"></div><div class="bt-tags"><span class="rbadge ${u.r}">${u.r}</span><span class="sty" style="background:${BT_STYLE[u.style].c}">${BT_STYLE[u.style].n}</span></div>`;
   const cv = entryCanvas(u.e); d.querySelector(".bt-spr").appendChild(cv); return d;
 }
-const btEl = id => document.querySelector(`.bt-u[data-id="${id}"]`);
-function btFloat(id, text, cls){ const u = btEl(id); if(!u) return; const f = document.createElement("i"); f.className = "bt-num " + (cls || ""); f.textContent = text; u.querySelector(".bt-fl").appendChild(f); setTimeout(() => f.remove(), 1000); }
-function btSetHp(id, hp){ const u = btEl(id); if(!u) return; const max = +u.dataset.max, p = Math.max(0, hp / max * 100); const i = u.querySelector(".bt-hpb i"); i.style.width = p + "%"; i.style.background = p > 50 ? "linear-gradient(90deg,#4cd37b,#9be07b)" : p > 25 ? "linear-gradient(90deg,#f0b43a,#ffe08a)" : "linear-gradient(90deg,#e0533c,#ff8a6a)"; }
-const btWait = ms => new Promise(r => setTimeout(r, BT.skip ? 0 : ms / BT.speed));
+export function btUnitEl(u, side){ return btHooks.unitEl ? btHooks.unitEl(u, side, _btUnitEl) : _btUnitEl(u, side); }
+export const btEl = id => document.querySelector(`.bt-u[data-id="${id}"]`);
+export function btFloat(id, text, cls){ const u = btEl(id); if(!u) return; const f = document.createElement("i"); f.className = "bt-num " + (cls || ""); f.textContent = text; u.querySelector(".bt-fl").appendChild(f); setTimeout(() => f.remove(), 1000); }
+export function _btSetHp(id, hp){ const u = btEl(id); if(!u) return; const max = +u.dataset.max, p = Math.max(0, hp / max * 100); const i = u.querySelector(".bt-hpb i"); i.style.width = p + "%"; i.style.background = p > 50 ? "linear-gradient(90deg,#4cd37b,#9be07b)" : p > 25 ? "linear-gradient(90deg,#f0b43a,#ffe08a)" : "linear-gradient(90deg,#e0533c,#ff8a6a)"; }
+export function btSetHp(id, hp){ return btHooks.setHp ? btHooks.setHp(id, hp, _btSetHp) : _btSetHp(id, hp); }
+export const btWait = ms => new Promise(r => setTimeout(r, BT.skip ? 0 : ms / BT.speed));
 
 /* ---------- 播放一個事件（自動與手動共用） ---------- */
-async function btPlay(e, init){
+export async function _btPlay(e, init){
     if(e.k === "round"){ $("bt-round").textContent = `第 ${e.n} 回合`; $("bt-line").textContent = ""; await btWait(280); }
     else if(e.k === "use"){
       const el = btEl(e.u), who = init.find(x => x.id === e.u);
@@ -222,10 +249,11 @@ async function btPlay(e, init){
   if(e.k === "use") btSetAp(e.u, e.ap);
   if(e.k === "round") for(const u of BT.units || []) if(u.alive) btSetAp(u.id, u.ap);
 }
-function btSetAp(id, ap){ const u = btEl(id); if(!u) return; const el = u.querySelector(".bt-ap"); if(!el) return; el.innerHTML = Array.from({ length:BT_AP_MAX }, (_, i) => `<i class="${i < ap ? "on" : ""}"></i>`).join(""); }
+export async function btPlay(e, init){ return btHooks.play ? btHooks.play(e, init, _btPlay) : _btPlay(e, init); }
+export function btSetAp(id, ap){ const u = btEl(id); if(!u) return; const el = u.querySelector(".bt-ap"); if(!el) return; el.innerHTML = Array.from({ length:BT_AP_MAX }, (_, i) => `<i class="${i < ap ? "on" : ""}"></i>`).join(""); }
 
 /* ---------- 手動選技能的面板 ---------- */
-function btChoose(req){
+export function btChoose(req){
   return new Promise(resolve => {
     const bt = BT.bt, u = req.unit, panel = $("bt-pick"); BT.picking = true;
     const foes = req.foes, mark = id => { document.querySelectorAll(".bt-u.foe").forEach(e => e.classList.toggle("tgt", id === true || e.dataset.id === id)); };
@@ -259,7 +287,7 @@ function btChoose(req){
   });
 }
 
-async function btFight(o){
+export async function btFight(o){
   const mine = teamCards(), seed = (Math.random() * 4294967296) >>> 0;
   const run = ++BT.run; BT.skip = false; BT.speed = BT.speed || 1; BT.view = "fight"; BT.from = o.from || (o.kind === "tower" ? "tower" : "friends"); BT.picking = false;
   if(S.btManual === undefined) S.btManual = false;
@@ -270,6 +298,7 @@ async function btFight(o){
     <div class="acts bt-ctl"><button class="obtn" type="button" id="bt-manual">${S.btManual ? "手動選技能" : "自動戰鬥"}</button><button class="obtn" type="button" id="bt-spd">速度 ×${BT.speed}</button><button class="obtn" type="button" id="bt-skip">跳過</button></div><div id="bt-res"></div>`;
   const mon = o.cards[0] ? MI[o.cards[0].m] : null; drawBg($("bt-bg").getContext("2d"), mon ? sceneOf(mon) : "field", rng(seed));
   init.forEach(u => { const el = btUnitEl(u, u.side === "A" ? "me" : "foe"); el.dataset.max = u.max; $(u.side === "A" ? "bt-mine" : "bt-foes").appendChild(el); btSetHp(u.id, u.hp); btSetAp(u.id, u.ap); });
+  btHooks.onFight.forEach(fn => { try{ fn(o); }catch(e){} });
   $("bt-spd").addEventListener("click", () => { BT.speed = BT.speed === 1 ? 2 : 1; $("bt-spd").textContent = "速度 ×" + BT.speed; });
   $("bt-skip").addEventListener("click", () => { BT.skip = true; });
   $("bt-manual").addEventListener("click", () => { S.btManual = !S.btManual; bt.setManual(S.btManual); $("bt-manual").textContent = S.btManual ? "手動選技能" : "自動戰鬥"; save(); SFX.tap(); });
@@ -292,7 +321,7 @@ async function btFight(o){
   $("bt-res").innerHTML = `<div class="bt-result ${win ? "win" : "lose"}"><b>${win ? "勝利！" : "敗北"}</b><small>${res.rounds} 回合 · 我方剩餘血量 ${Math.round(res.left.A * 100)}%</small>${rw.map(t => `<p>${esc(t)}</p>`).join("")}
     <div class="acts"><button class="obtn" type="button" id="rs-back">返回</button><button class="pbtn gold" type="button" id="rs-again">${win && o.kind === "tower" && o.floor < BT_TOWER_MAX ? "下一層" : "再打一次"}</button></div></div>`;
   $("bt-res").scrollIntoView({ behavior:"smooth", block:"end" });
-  $("rs-back").addEventListener("click", () => btView(o.from || (o.kind === "tower" ? "tower" : "friends")));
+  $("rs-back").addEventListener("click", () => { if(BT.returnTo) btClose(); else btView(o.from || (o.kind === "tower" ? "tower" : "friends")); });
   $("rs-again").addEventListener("click", () => {
     if(o.kind === "tower"){ const n = win && o.floor === S.tower && o.floor < BT_TOWER_MAX ? o.floor + 1 : o.floor, tm = btTowerTeam(n); btView("pre", { kind:"tower", floor:n, name:tm.name, cards:tm.cards, scale:tm.scale, label:"怪物塔" }); }
     else btView("pre", o);
@@ -301,5 +330,5 @@ async function btFight(o){
 
 /* ---------- 啟動 ---------- */
 $("sd-battle").addEventListener("click", () => btOpen("hub"));
-$("bt-back").addEventListener("click", () => { if(BT.view === "hub") btClose(); else if(BT.view === "pre" || BT.view === "fight") btView(BT.from || "hub"); else btView("hub"); });
+$("bt-back").addEventListener("click", () => { if(BT.view === "hub" || (BT.returnTo && (BT.view === "pre" || BT.view === "fight"))) btClose(); else if(BT.view === "pre" || BT.view === "fight") btView(BT.from || "hub"); else btView("hub"); });
 $("bt-rec").addEventListener("click", () => btView("rec"));

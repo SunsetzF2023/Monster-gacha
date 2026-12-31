@@ -1,3 +1,5 @@
+import { addMonsters } from "../registry.js";
+
 /* 寶可夢GO（續）：更多精靈
    欄位說明見 angry-birds.js */
 addMonsters("寶可夢GO", [

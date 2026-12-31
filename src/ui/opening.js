@@ -1,9 +1,22 @@
+import { S } from "../core/state.js";
+import { $, sleep, toast } from "../core/util.js";
+import { PACKS } from "../data/registry.js";
+import { SFX, vib } from "../core/audio.js";
+import { OPEN_MAX, XP, XP_NAME, baseRates, openPacks, pendingLv } from "../core/gacha.js";
+import { ORDER, RCOL, ce, rIdx } from "../core/catalog.js";
+import { refresh } from "../main.js";
+import { cardEl, openSheet, packEl, rewardRow, sheetHd } from "./components.js";
+import { showDetail } from "./detail.js";
+import { fateLine, fateOpts, fateSheet, shareFate } from "./fate.js";
+import { playLevelUps } from "./lvup.js";
+
 /* =========================================================
    開包演出：蓄力 → 撕開 → 發牌 → 翻牌 → 傳說降臨 → 升級
    ========================================================= */
-let OP = null, revealing = false;
+export let OP = null, revealing = false;
+export function setOP(v){ OP = v; }
 
-function startOpen(key, n){
+export function startOpen(key, n){
   const have = S.packs[key] || 0;
   if(!have){ toast(`沒有${PACKS[key].n}了，去市場領取吧`); return; }
   SFX.init(); n = Math.max(1, Math.min(n, have, OPEN_MAX));
@@ -13,7 +26,7 @@ function startOpen(key, n){
   refresh();
 }
 
-function setupOpen(key, title, qty, best){
+export function setupOpen(key, title, qty, best){
   $("o-title").textContent = title;
   $("o-hint").textContent = "點擊撕開卡包";
   const pk = $("o-pack"); pk.innerHTML = ""; pk.appendChild(packEl(key, Math.min(230, window.innerWidth * .56), qty));
@@ -23,7 +36,7 @@ function setupOpen(key, title, qty, best){
   $("open").classList.toggle("fate", !!(OP && OP.fate)); $("open").classList.add("on"); $("open").scrollTop = 0;
 }
 
-async function tearOpen(){
+export async function tearOpen(){
   if(!OP || OP.stage !== 0) return; const op = OP; op.stage = 1;
   const opk = $("opk"); $("o-hint").textContent = op.best >= 3 ? "感覺到強大的氣息……" : op.best >= 2 ? "有光芒在閃爍……" : "……";
   SFX.charge(op.best); opk.classList.add("charge"); if(op.best >= 3) vib([30,40,30,40,60]);
@@ -33,7 +46,7 @@ async function tearOpen(){
   opk.style.display = "none"; dealCards();
 }
 
-function dealCards(){
+export function dealCards(){
   OP.stage = 2; const box = $("o-slots"), n = OP.all.length;
   box.className = "slots " + (n === 1 ? "c1" : n === 2 ? "c2" : (n <= 6 || n === 9) ? "c3" : "c5");
   $("o-hint").textContent = n > 1 ? "點擊卡片翻開" : "點擊翻開";
@@ -51,7 +64,7 @@ function dealCards(){
   renderOpenBtns();
 }
 
-function renderOpenBtns(){
+export function renderOpenBtns(){
   if(!OP) return;
   const b = $("o-btns"), left = [...$("o-slots").children].some(s => !s.classList.contains("flip")), more = S.packs[OP.key] || 0;
   if(OP.fate && !left){
@@ -72,7 +85,7 @@ function renderOpenBtns(){
   const g = $("o-again"); if(g) g.addEventListener("click", () => { const k = OP.key; closeOpen(true); startOpen(k, 1); });
 }
 
-async function reveal(s, quick){
+export async function reveal(s, quick){
   if(s.classList.contains("flip") || s._busy) return; s._busy = 1;
   const e = ce(s._c); s.classList.add("flip"); SFX.flip();
   await sleep(quick ? 120 : 220); if(!OP) return; SFX.reveal(e.r);
@@ -80,15 +93,15 @@ async function reveal(s, quick){
   if(rIdx(e.r) >= 3) await legend(s._c); else if(gives) expPop(e.r);
   if(!quick) renderOpenBtns();
 }
-async function revealAll(){
+export async function revealAll(){
   if(revealing) return; revealing = true;
   for(const s of [...$("o-slots").children]){ if(!OP) break; if(!s.classList.contains("flip")){ await reveal(s, true); await sleep(110); } }
   revealing = false; renderOpenBtns();
 }
-function closeOpen(silent){ $("open").classList.remove("on", "fate"); OP = null; refresh(); if(silent !== true) setTimeout(playLevelUps, 120); }
+export function closeOpen(silent){ $("open").classList.remove("on", "fate"); OP = null; refresh(); if(silent !== true) setTimeout(playLevelUps, 120); }
 
 /* SSR / UR 全螢幕演出 */
-function legend(card){
+export function legend(card){
   return new Promise(res => {
     const e = ce(card), lg = $("legend");
     lg.className = "legend on " + e.r; lg.style.setProperty("--lc", RCOL[e.r]);
@@ -109,7 +122,7 @@ function legend(card){
   });
 }
 
-function showLevelUps(){
+export function showLevelUps(){
   if(!pendingLv.length) return;
   const L = pendingLv.splice(0), last = L[L.length - 1], tot = {};
   L.forEach(x => { for(const k in x.rw) tot[k] = (tot[k] || 0) + x.rw[k]; });
@@ -125,7 +138,7 @@ $("o-back").addEventListener("click", () => { SFX.tap(); closeOpen(true); });
 $("o-skip").addEventListener("click", () => { if(!OP) return; if(OP.stage === 0){ OP.stage = 1; $("opk").style.display = "none"; dealCards(); } revealAll(); });
 
 /* 翻牌時飄出「普通卡 exp+1」 */
-function expPop(r){
+export function expPop(r){
   let box = document.getElementById("xpfx");
   if(!box){ box = document.createElement("div"); box.id = "xpfx"; box.className = "xpfx"; document.body.appendChild(box); }
   const c = document.createElement("div"); c.className = "xpchip"; c.style.setProperty("--xc", RCOL[r]);

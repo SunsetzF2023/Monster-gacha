@@ -1,3 +1,16 @@
+import { EI, ENTRIES, ce, rIdx } from "../core/catalog.js";
+import { entryCanvas } from "../core/pixel.js";
+import { avatarEntry, unsnap } from "./social.js";
+import { info } from "../core/stats.js";
+import { BT, btBody, btEnsureTeam, btHooks, btTitles, btView, btViews, teamCards } from "./battle.js";
+import { cardEl, openSheet, sheetHd } from "./components.js";
+import { TTL, myTitle, npcTitle, showTitles, ttlHtml } from "./titles.js";
+import { $, hnum, rng, toast } from "../core/util.js";
+import { cardFrom } from "../core/gacha.js";
+import { S, save } from "../core/state.js";
+import { Cloud } from "../core/cloud.js";
+import { SFX } from "../core/audio.js";
+
 /* =========================================================
    召喚師天梯（v31.2）：取代原本的「勝場榜」
    ・積分天梯：新玩家 0 分，排在第 1000 名左右。打「排名附近」的對手：
@@ -13,56 +26,56 @@
              畫面任何一段出錯都會直接顯示錯誤訊息，不會變成一片空白
    ・v31.2：殿堂列的 class 改叫 ar-hall（原本的 hall 和「召喚師大廳」全螢幕畫面的 .hall 撞名，每一列都變成全螢幕蓋住畫面）
    ========================================================= */
-const AR_NPC = 999, AR_TOP = 30, AR_PICK = 5, AR_RECENT = 5, AR_DAY = 100, AR_GAP = 3000, AR_FULL = .995;
-const AR_TITLES = [[1,1,"混沌召喚師","t1"],[2,2,"鴻蒙召喚師","t2"],[3,3,"太初召喚師","t3"],[4,4,"無極召喚師","t4"],[5,10,"主宰召喚師","t5"],[11,20,"至尊召喚師","t6"],[21,25,"巔峰召喚師","t7"],[26,30,"殿堂召喚師","t8"]];
+export const AR_NPC = 999, AR_TOP = 30, AR_PICK = 5, AR_RECENT = 5, AR_DAY = 100, AR_GAP = 3000, AR_FULL = .995;
+export const AR_TITLES = [[1,1,"混沌召喚師","t1"],[2,2,"鴻蒙召喚師","t2"],[3,3,"太初召喚師","t3"],[4,4,"無極召喚師","t4"],[5,10,"主宰召喚師","t5"],[11,20,"至尊召喚師","t6"],[21,25,"巔峰召喚師","t7"],[26,30,"殿堂召喚師","t8"]];
 /* 人機召喚師的陣容稀有度（依排名）：前 30 名以 UR / M 為主 */
-const AR_BANDS = [[30,{ UR:60, M:40 }],[100,{ L:40, UR:50, M:10 }],[250,{ E:40, L:45, UR:15 }],[450,{ SSR:40, E:45, L:15 }],[700,{ SR:35, SSR:45, E:20 }],[900,{ R:30, SR:45, SSR:25 }],[AR_NPC,{ N:25, R:45, SR:30 }]];
-let ARX = { tab:"arena", seed:1, t:0, at:0, npcs:null, bases:null, names:null, pools:{}, cache:new Map(), real:{ top:[], pow:[], near:[] }, me:null, err:"", cloudOk:true, cur:null, lastPow:-1, dirty:true, loading:null, bug:null };
+export const AR_BANDS = [[30,{ UR:60, M:40 }],[100,{ L:40, UR:50, M:10 }],[250,{ E:40, L:45, UR:15 }],[450,{ SSR:40, E:45, L:15 }],[700,{ SR:35, SSR:45, E:20 }],[900,{ R:30, SR:45, SSR:25 }],[AR_NPC,{ N:25, R:45, SR:30 }]];
+export let ARX = { tab:"arena", seed:1, t:0, at:0, npcs:null, bases:null, names:null, pools:{}, cache:new Map(), real:{ top:[], pow:[], near:[] }, me:null, err:"", cloudOk:true, cur:null, lastPow:-1, dirty:true, loading:null, bug:null };
 
 /* ---------- 自帶的小工具（不依賴其他檔案的實作細節） ---------- */
-const arFmt = n => { const v = Math.round(Number(n) || 0); return v.toLocaleString("en-US"); };
-const arEsc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-function arToday(){ const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
-function arMedal(n){ return n <= 3 ? `<span class="mdl m${n}">${n}</span>` : String(n); }
-function arPresence(s){
+export const arFmt = n => { const v = Math.round(Number(n) || 0); return v.toLocaleString("en-US"); };
+export const arEsc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+export function arToday(){ const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+export function arMedal(n){ return n <= 3 ? `<span class="mdl m${n}">${n}</span>` : String(n); }
+export function arPresence(s){
   if(s === undefined || s === null) return { on:false, text:"" };
   if(s < 100) return { on:true, text:"在線" };
   if(s < 3600) return { on:false, text:`${Math.max(1, Math.round(s / 60))} 分鐘前在線` };
   if(s < 86400) return { on:false, text:`${Math.round(s / 3600)} 小時前在線` };
   return { on:false, text:`${Math.round(s / 86400)} 天前在線` };
 }
-function arAvaEl(key){
+export function arAvaEl(key){
   try{ const e = (key && EI[key]) || ENTRIES[0]; return entryCanvas(e); }
   catch(err){ const s = document.createElement("span"); s.textContent = "?"; return s; }
 }
-function arMyAvatarKey(){ try{ const e = avatarEntry(); if(e && e.key) return e.key; }catch(err){} const t = arMine(); return t.length ? ce(t[0]).key : null; }
-function arPw(c){ try{ return info(c).pw || 0; }catch(err){ return 0; } }
-const arTeamPow = cards => (cards || []).reduce((a, c) => a + arPw(c), 0);
-function arMine(){ try{ return (typeof btEnsureTeam === "function" ? btEnsureTeam() : teamCards()) || []; }catch(err){ return []; } }
-function arCardRow(cards, owner){
+export function arMyAvatarKey(){ try{ const e = avatarEntry(); if(e && e.key) return e.key; }catch(err){} const t = arMine(); return t.length ? ce(t[0]).key : null; }
+export function arPw(c){ try{ return info(c).pw || 0; }catch(err){ return 0; } }
+export const arTeamPow = cards => (cards || []).reduce((a, c) => a + arPw(c), 0);
+export function arMine(){ try{ return (typeof btEnsureTeam === "function" ? btEnsureTeam() : teamCards()) || []; }catch(err){ return []; } }
+export function arCardRow(cards, owner){
   const d = document.createElement("div"); d.className = "grid g3";
   (cards || []).forEach(c => { try{ d.appendChild(cardEl(c, { mini:1, ro:1, owner })); }catch(err){} });
   return d;
 }
-function arBugBox(where, err){
+export function arBugBox(where, err){
   const msg = (err && err.message) || String(err), st = ((err && err.stack) || "").split("\n").slice(1, 3).join(" | ");
   return `<div class="ar-bug"><b>天梯畫面出錯（${arEsc(where)}）</b><br>${arEsc(msg)}<br><small>${arEsc(st)}</small><br><small>請截圖這個紅框給開發者</small></div>`;
 }
 
 /* ---------- 稱號 ---------- */
-function arTitle(rank){ const t = AR_TITLES.find(x => rank >= x[0] && rank <= x[1]); return t ? { n:t[2], c:t[3] } : null; }
-function arTitleHtml(rank){ const t = arTitle(rank); return t ? `<span class="ar-tt ${t.c}" data-rk="${rank}" role="button" tabindex="0">${t.n}</span>` : ""; }
+export function arTitle(rank){ const t = AR_TITLES.find(x => rank >= x[0] && rank <= x[1]); return t ? { n:t[2], c:t[3] } : null; }
+export function arTitleHtml(rank){ const t = arTitle(rank); return t ? `<span class="ar-tt ${t.c}" data-rk="${rank}" role="button" tabindex="0">${t.n}</span>` : ""; }
 /* 名字旁邊只放「一個」稱號：前 30 名的榮耀稱號是自帶的；第 31 名以後，裝配的成就稱號會取代預設的排名稱號 */
-function arBadgeFor(rank, tid){
+export function arBadgeFor(rank, tid){
   if(tid && typeof TTL !== "undefined" && TTL[tid] && typeof ttlHtml === "function") return ttlHtml(tid);
   return arTitleHtml(rank);
 }
-function arTitleIdOf(r){
+export function arTitleIdOf(r){
   try{ if(r.me) return typeof myTitle === "function" ? myTitle() : ""; if(r.npc) return typeof npcTitle === "function" ? npcTitle(r.b.i) : ""; return r.title || ""; }catch(e){ return ""; }
 }
 
 /* ---------- 人機召喚師：名字（固定 999 個，不重複） ---------- */
-const AR_NM = {
+export const AR_NM = {
   pre:["小","阿","老","大","萌","夜","星","風","月","雲","冰","火","雷","影","墨","白","黑","紅","藍","金"],
   core:["貓","龍","熊","兔","狐","魚","狼","鷹","鯨","喵","虎","豬","鹿","羊","鴨","蛇","鼠","獅","豹","鴉"],
   suf:["","仔","君","醬","大王","本尊","不睡覺","愛抽卡","歐皇","非酋","在此","去哪了","二號","Max","吃飽了"],
@@ -72,7 +85,7 @@ const AR_NM = {
   meme:["一抽UR","抽卡人生","從不氪金","史萊姆之父","抽到神話再睡","今天也沒出金","歐氣滿滿","非洲酋長","單抽出奇蹟","十連保底","佛系召喚師","肝帝本帝","摸魚大師","塔頂見"],
   pin:["xiaoming","dawei","linlin","haha","chenchen","yaya","tiantian","feifei","lele","kiki","mumu","dudu"]
 };
-function arNames(){
+export function arNames(){
   if(ARX.names) return ARX.names;
   const r = rng(hnum("arena-names-v1")), pick = a => a[Math.floor(r() * a.length)], seen = new Set(), out = [];
   const make = () => { const k = r();
@@ -93,16 +106,16 @@ function arNames(){
 }
 
 /* ---------- 人機召喚師：積分、陣容（由時間算出來，每個人看到的都一樣） ---------- */
-function arBase(i){
+export function arBase(i){
   const h = hnum("arena:" + i), f = i / (AR_NPC - 1);
   return { i, id:"npc:" + i, f, base:Math.max(3, Math.round(1200 / Math.pow(1 + i / 8, .6) - 60)) + (h % 7), period:6 + (h % 67), phase:(h >>> 8) % 72,
     lv:Math.max(1, Math.round(10 + 2400 * Math.pow(1 - f, 2.4))) };
 }
-const arEpoch = (b, t) => Math.floor((t / 36e5 + b.phase) / b.period);                 // 每位人機各自的「重新組隊」週期（6~72 小時）
-function arPoints(b, t){ const r = rng(hnum(b.id + ":p:" + arEpoch(b, t))); return Math.max(1, Math.round(b.base + (r() * 2 - 1) * (.02 * b.base + 3))); }
+export const arEpoch = (b, t) => Math.floor((t / 36e5 + b.phase) / b.period);                 // 每位人機各自的「重新組隊」週期（6~72 小時）
+export function arPoints(b, t){ const r = rng(hnum(b.id + ":p:" + arEpoch(b, t))); return Math.max(1, Math.round(b.base + (r() * 2 - 1) * (.02 * b.base + 3))); }
 /* 依「圖鑑格」的稀有度直接挑（形態本身就有稀有度），不經過開包流程 */
-function arPool(rar){ if(!ARX.pools[rar]) ARX.pools[rar] = ENTRIES.filter(e => e.r === rar); return ARX.pools[rar].length ? ARX.pools[rar] : ENTRIES; }
-function arTeam(n){
+export function arPool(rar){ if(!ARX.pools[rar]) ARX.pools[rar] = ENTRIES.filter(e => e.r === rar); return ARX.pools[rar].length ? ARX.pools[rar] : ENTRIES; }
+export function arTeam(n){
   const b = n.b, key = b.id + ":" + arEpoch(b, ARX.t || Date.now());
   if(ARX.cache.has(key)) return ARX.cache.get(key);
   const r = rng(hnum(key + ":team")), w = AR_BANDS.find(x => b.i < x[0])[1], tot = Object.values(w).reduce((a, v) => a + v, 0), cards = [], used = new Set();
@@ -119,38 +132,38 @@ function arTeam(n){
   if(ARX.cache.size > 4000) ARX.cache.clear();
   ARX.cache.set(key, v); return v;
 }
-function arNpcSeen(b, t){ const slot = Math.floor(t / 6e5), h = hnum(b.id + ":on:" + slot); return h % 100 < 28 ? 20 : 300 + (h >>> 7) % 172800; }
+export function arNpcSeen(b, t){ const slot = Math.floor(t / 6e5), h = hnum(b.id + ":on:" + slot); return h % 100 < 28 ? 20 : 300 + (h >>> 7) % 172800; }
 
 /* 每一列的共用取值（人機與真人） */
-const arPow = r => r.npc ? arTeam(r).power : (r.power || 0);
-const arCards = r => r.npc ? arTeam(r).cards : (r.cards || []);
-const arAva = r => r.npc ? arTeam(r).avatar : r.avatar;
-const arLv = r => r.npc ? r.b.lv : (r.lv || 1);
-const arSeen = r => r.me ? 0 : r.npc ? arNpcSeen(r.b, ARX.t) : r.seen_ago;
+export const arPow = r => r.npc ? arTeam(r).power : (r.power || 0);
+export const arCards = r => r.npc ? arTeam(r).cards : (r.cards || []);
+export const arAva = r => r.npc ? arTeam(r).avatar : r.avatar;
+export const arLv = r => r.npc ? r.b.lv : (r.lv || 1);
+export const arSeen = r => r.me ? 0 : r.npc ? arNpcSeen(r.b, ARX.t) : r.seen_ago;
 
 /* ---------- 本機紀錄（沒登入時的積分；登入時也用來記「最近打過誰」） ---------- */
-function arLocal(){
+export function arLocal(){
   const A = S.arena = (S.arena && typeof S.arena === "object") ? S.arena : { pts:0, recent:[], day:"", n:0, last:0 };
   if(!Array.isArray(A.recent)) A.recent = [];
   if(typeof A.pts !== "number") A.pts = 0;
   if(A.day !== arToday()){ A.day = arToday(); A.n = 0; }
   return A;
 }
-function arRecent(){ const s = new Set(arLocal().recent.map(String)); ((ARX.me && ARX.me.recent) || []).forEach(x => s.add(String(x))); return s; }
-function arRemember(id){ const A = arLocal(); A.recent = [String(id), ...A.recent.filter(x => x !== String(id))].slice(0, AR_RECENT); save(); }
-const arUseCloud = () => Cloud.loggedIn && ARX.cloudOk;
-const arMyPts = () => arUseCloud() && ARX.me ? (ARX.me.points || 0) : arLocal().pts;
-const arMyPow = () => arTeamPow(arMine());
-const arNoSql = e => /mg_arena|PGRST202|42883|42P01|42703/i.test(((e && e.message) || "") + ((e && e.code) || ""));
+export function arRecent(){ const s = new Set(arLocal().recent.map(String)); ((ARX.me && ARX.me.recent) || []).forEach(x => s.add(String(x))); return s; }
+export function arRemember(id){ const A = arLocal(); A.recent = [String(id), ...A.recent.filter(x => x !== String(id))].slice(0, AR_RECENT); save(); }
+export const arUseCloud = () => Cloud.loggedIn && ARX.cloudOk;
+export const arMyPts = () => arUseCloud() && ARX.me ? (ARX.me.points || 0) : arLocal().pts;
+export const arMyPow = () => arTeamPow(arMine());
+export const arNoSql = e => /mg_arena|PGRST202|42883|42P01|42703/i.test(((e && e.message) || "") + ((e && e.code) || ""));
 
 /* ---------- 計分（和 supabase/arena.sql 完全同一套規則；登入時以伺服器為準） ---------- */
-function arMult(ratio){ return ratio >= 1.2 ? 1.3 : 1; }   // v34：對手比你弱不再減分；比你強 20% 以上多給 30%
-function arDelta(win, hp, ehp, ratio, rnd){
+export function arMult(ratio){ return ratio >= 1.2 ? 1.3 : 1; }   // v34：對手比你弱不再減分；比你強 20% 以上多給 30%
+export function arDelta(win, hp, ehp, ratio, rnd){
   if(win){ const base = hp >= AR_FULL ? 50 : hp >= .75 ? 30 : hp >= .5 ? 20 : 15; return Math.round(base * arMult(ratio)); }
   const perf = 1 - Math.min(1, Math.max(0, ehp)), base = 30 - Math.round(20 * perf) + Math.floor(rnd * 7) - 3;
   return -Math.min(30, Math.max(10, Math.round(base * (ratio >= 1.2 ? .7 : ratio < .8 ? 1.3 : 1))));
 }
-function arGainText(myPow, oppPow){
+export function arGainText(myPow, oppPow){
   const ratio = oppPow / Math.max(1, myPow), m = arMult(ratio);
   const lose = ratio >= 1.2 ? "10~21" : ratio < .8 ? "13~30" : "10~30";
   const hint = ratio >= 1.2 ? "（對手比你強，多給 30%）" : "";
@@ -158,19 +171,26 @@ function arGainText(myPow, oppPow){
 }
 
 /* ---------- 讀取 ---------- */
-function arNpcList(t){
+export function arNpcList(t){
   if(!ARX.bases) ARX.bases = Array.from({ length:AR_NPC }, (_, i) => arBase(i));
   const names = arNames();
   if(!ARX.npcs) ARX.npcs = ARX.bases.map(b => ({ npc:true, id:b.id, b, name:names[b.i], points:0 }));
   ARX.npcs.forEach(n => { n.points = arPoints(n.b, t); });
   return ARX.npcs;
 }
-async function arSyncPower(force){
+export async function arSyncPower(force){
   if(!arUseCloud()) return;
   const pw = arMyPow(); if(!force && pw === ARX.lastPow) return;
-  try{ await Cloud.rpc("mg_arena_set_power", { p_power:pw }); ARX.lastPow = pw; }catch(e){ if(arNoSql(e)) ARX.cloudOk = false; }
+  const tc = teamCards(), cids = tc.map(c => c.cid).filter(Boolean);
+  try{
+    if(tc.length && cids.length === tc.length){
+      try{ await Cloud.rpc("mg_arena_set_team_v2", { p_card_ids:cids, p_power:pw }); ARX.lastPow = pw; return; }
+      catch(e){ if(!/PGRST202|42883/i.test((e && e.message) || "")) throw e; }
+    }
+    await Cloud.rpc("mg_arena_set_power", { p_power:pw }); ARX.lastPow = pw;
+  }catch(e){ if(arNoSql(e)) ARX.cloudOk = false; }
 }
-function arLoad(force){
+export function arLoad(force){
   if(ARX.loading) return ARX.loading;
   if(!force && !ARX.dirty && Date.now() - ARX.at < 20000) return Promise.resolve();
   ARX.loading = (async () => {
@@ -194,14 +214,16 @@ function arLoad(force){
       }
     } else ARX.me = null;
     ARX.at = Date.now(); ARX.dirty = false;
-  })().finally(() => { ARX.loading = null; });
+  })().finally(() => { ARX.loading = null; arLoadHooks.forEach(fn => { try{ fn(); }catch(e){} }); });
   return ARX.loading;
 }
+const arLoadHooks = [];
+export function onArLoad(fn){ arLoadHooks.push(fn); }
 
 /* ---------- 排名（人機 + 真人 + 自己合在一起排） ---------- */
-function arReals(){ const m = new Map(); [...ARX.real.top, ...ARX.real.near, ...ARX.real.pow].forEach(r => { if(!r.isMe && !m.has(r.id)) m.set(r.id, r); }); return [...m.values()]; }
-function arMe(){ const t = arMine(); return { me:true, id:"me", name:S.name || "召喚師", points:arMyPts(), power:arTeamPow(t), cards:t, avatar:arMyAvatarKey(), lv:S.lv || 1, seen_ago:0 }; }
-function arLadder(){
+export function arReals(){ const m = new Map(); [...ARX.real.top, ...ARX.real.near, ...ARX.real.pow].forEach(r => { if(!r.isMe && !m.has(r.id)) m.set(r.id, r); }); return [...m.values()]; }
+export function arMe(){ const t = arMine(); return { me:true, id:"me", name:S.name || "召喚師", points:arMyPts(), power:arTeamPow(t), cards:t, avatar:arMyAvatarKey(), lv:S.lv || 1, seen_ago:0 }; }
+export function arLadder(){
   const me = arMe(), all = [...(ARX.npcs || []), ...arReals(), me];
   all.sort((a, b) => b.points - a.points || (a.me ? 1 : 0) - (b.me ? 1 : 0) || (a.npc ? 0 : 1) - (b.npc ? 0 : 1) || String(a.id).localeCompare(String(b.id)));
   all.forEach((r, i) => { r.rank = i + 1; });
@@ -209,7 +231,7 @@ function arLadder(){
 }
 /* 挑戰名單：排名附近、不是前 30 名、不是最近 5 場打過的、戰力不低於你的 60%；
    優先找「戰力是你 80% 以上」的對手，排名範圍由近到遠慢慢放寬；每次換一批都重新抽 */
-function arCandidates(all, me){
+export function arCandidates(all, me){
   const myPow = me.power, recent = arRecent(), out = [], r = rng(hnum("arpick:" + ARX.seed + ":" + S.uid));
   const ok = x => !x.me && x.rank > AR_TOP && !recent.has(String(x.id)) && arCards(x).length && arPow(x) >= myPow * .6;
   const byDist = (a, b) => Math.abs(a.rank - me.rank) - Math.abs(b.rank - me.rank) || a.rank - b.rank;
@@ -226,7 +248,7 @@ function arCandidates(all, me){
 }
 
 /* ---------- 畫面 ---------- */
-function arBoard(b){
+export function arBoard(b){
   const run = BT.run, alive = () => BT.view === "board" && BT.run === run && $("ar-body");
   b.innerHTML = `<div class="ar-head"><div class="seg ar-seg" id="ar-seg"><button type="button" data-t="arena">積分天梯</button><button type="button" data-t="power">最強戰力</button></div><button class="obtn" type="button" id="ar-rule">規則</button></div>
     <div class="panel ar-me" id="ar-me"><p class="muted" style="padding:6px 0">載入中…</p></div><div id="ar-note"></div><div id="ar-body"></div>`;
@@ -241,7 +263,7 @@ function arBoard(b){
   };
   arLoad().then(draw, err => { console.error("[天梯] 讀取", err); const box = $("ar-body"); if(box) box.innerHTML = arBugBox("讀取", err); });
 }
-async function arDraw(alive){
+export async function arDraw(alive){
   const { all, me } = arLadder(), noTeam = !me.cards.length;
   $("ar-note").innerHTML = (ARX.err ? `<p class="muted ar-note">${arEsc(ARX.err)}</p>` : (!Cloud.loggedIn && Cloud.on ? `<p class="muted ar-note">目前沒登入：積分只記在這台裝置。登入雲端帳號後，積分由伺服器結算，真人玩家也看得到你。</p>` : ""))
     + (noTeam ? `<p class="muted ar-note ar-warn">你還沒有卡片／防守隊，可以先觀摩；開幾包並配將之後就能挑戰。</p>` : "");
@@ -262,17 +284,17 @@ async function arDraw(alive){
   box.insertAdjacentHTML("beforeend", `<p class="muted" style="text-align:center;margin:10px 0 4px">天梯共 ${arFmt(all.length)} 位召喚師</p>`);
 }
 /* 每一列各自保護：一列出錯只影響那一列，並把錯誤顯示出來 */
-function arPut(box, r, o){
+export function arPut(box, r, o){
   try{ box.appendChild(arRow(r, o)); }
   catch(err){ console.error("[天梯] 列", err); if(!ARX.bug){ ARX.bug = err; box.insertAdjacentHTML("beforeend", arBugBox("第 " + o.rank + " 名", err)); } }
 }
-function arMeCard(rank, me, label, extra){
+export function arMeCard(rank, me, label, extra){
   const local = !(arUseCloud() && ARX.me), n = local ? arLocal().n : (ARX.me.today || 0);
   $("ar-me").innerHTML = `<div class="ar-rk"><small>${label}</small><b>第 ${arFmt(rank)} 名</b></div><div class="grow"><b>${arEsc(me.name)}</b>${arBadgeFor(rank, arTitleIdOf(me))}${typeof showTitles === "function" ? '<button class="ar-ttl-btn" type="button" id="ar-ttl">稱號 ›</button>' : ""}
     <small class="muted">積分 <b>${arFmt(me.points)}</b> · 戰力 <b>${arFmt(me.power)}</b> · 今天計分 ${n} / ${AR_DAY}${local ? " · 本機" : ""}</small>${extra || ""}</div>`;
   const tb = $("ar-ttl"); if(tb) tb.addEventListener("click", () => showTitles());
 }
-async function arDrawPower(all, me, alive){
+export async function arDrawPower(all, me, alive){
   const box = $("ar-body"); box.innerHTML = `<p class="muted" style="text-align:center;padding:24px 0">計算戰力中…</p>`;
   for(let i = 0; i < ARX.npcs.length; i += 150){ ARX.npcs.slice(i, i + 150).forEach(n => arTeam(n)); await new Promise(r => setTimeout(r, 0)); if(!alive() || ARX.tab !== "power") return; }
   const list = [...all].sort((a, b) => arPow(b) - arPow(a) || b.points - a.points || (a.me ? 1 : 0) - (b.me ? 1 : 0));
@@ -281,7 +303,7 @@ async function arDrawPower(all, me, alive){
   box.innerHTML = `<div class="ar-h ar-hall"><div><b>最強戰力 · 前 ${AR_TOP} 名</b><small>依防守隊總戰力排名，只能觀摩</small></div></div>`;
   list.slice(0, AR_TOP).forEach((r, i) => arPut(box, r, { rank:i + 1, mode:"view", powFirst:true }));
 }
-function arRow(r, o){
+export function arRow(r, o){
   const d = document.createElement("div"), tr = o.titleRank || o.rank;
   d.className = "panel ar-r" + (r.me ? " me" : "") + (o.rank <= 3 ? " ar-top" + o.rank : "") + (tr <= AR_TOP ? " ar-hall" : "");
   const pr = arPresence(arSeen(r)), cards = arCards(r), pw = arPow(r);
@@ -299,19 +321,19 @@ function arRow(r, o){
   if(btn) btn.addEventListener("click", () => o.mode === "fight" ? arChallenge(r) : arWatch(r, tr));
   return d;
 }
-function arWatch(r, rank){
+export function arWatch(r, rank){
   openSheet(sheetHd("觀摩陣容") + `<div style="text-align:center;margin:4px 0 10px"><b style="font-size:18px">${arEsc(r.name)}</b><div>${arBadgeFor(rank, arTitleIdOf(r))}</div>
     <p class="muted">${ARX.tab === "power" ? "戰力" : "天梯"}第 ${arFmt(rank)} 名 · ${arFmt(r.points)} 分 · 戰力 ${arFmt(arPow(r))} · Lv ${arFmt(arLv(r))}</p></div><div id="ar-w"></div>
     <p class="muted" style="margin-top:10px">榮耀殿堂的召喚師只能觀摩，不能直接挑戰。想和他們交手，就靠積分爬上來吧！點卡片可以看完整資料。</p>`);
   $("ar-w").appendChild(arCardRow(arCards(r), `${r.name} 的防守隊`));
 }
-function arChallenge(r){
+export function arChallenge(r){
   if(!arMine().length){ toast("你還沒有卡片，先去開包並設定防守隊"); return; }
   if(r.rank <= AR_TOP){ toast("榮耀殿堂的召喚師只能觀摩"); return; }
   if(arRecent().has(String(r.id))){ toast("最近 5 場打過這位對手，換一位吧"); return; }
   btView("pre", { kind:"arena", name:r.name, cards:arCards(r), scale:1, label:"天梯", from:"board", arena:{ id:String(r.id), power:arPow(r), rank:r.rank, points:r.points, npc:!!r.npc, title:arTitleIdOf(r) } });
 }
-function arRules(){
+export function arRules(){
   openSheet(sheetHd("天梯規則") + `<div class="ar-rules">
     <p><b>起點</b>：新召喚師 0 分，排在第 1000 名左右。積分最低是 0。</p>
     <p><b>勝利加分</b>（看我方剩餘血量）：滿血 +50、75% 以上 +30、50%~75% +20、50% 以下 +15。</p>
@@ -324,19 +346,19 @@ function arRules(){
 }
 
 /* ---------- 戰前畫面：顯示這場的計分 ---------- */
-function arPreInfo(o){
+export function arPreInfo(o){
   try{ const box = btBody(), p = box && box.querySelector(".panel"); if(!p) return;
     p.insertAdjacentHTML("beforeend", `<p class="muted ar-pre">天梯第 ${arFmt(o.arena.rank)} 名 · ${arFmt(o.arena.points)} 分<br>${arGainText(arMyPow(), o.arena.power)}</p>`); }catch(err){}
 }
 
 /* ---------- 結算 ---------- */
-function arLeft(){
+export function arLeft(){
   const u = BT.units || [], part = side => { const a = u.filter(x => x.side === side), mx = a.reduce((s, x) => s + (x.max || 0), 0); return mx ? a.reduce((s, x) => s + Math.max(0, x.hp || 0), 0) / mx : 0; };
   return { A:part("A"), B:part("B") };
 }
-const AR_ERR = { too_fast:"兩場之間至少要隔 3 秒，這場不計分", daily_cap:`今天已經計分 ${AR_DAY} 場，這場不計分（明天再來）`, repeat:"最近 5 場打過這位對手，這場不計分",
+export const AR_ERR = { too_fast:"兩場之間至少要隔 3 秒，這場不計分", daily_cap:`今天已經計分 ${AR_DAY} 場，這場不計分（明天再來）`, repeat:"最近 5 場打過這位對手，這場不計分",
   bad_opp:"對手資料有誤，這場不計分", not_logged_in:"登入已過期，這場不計分", no_profile:"找不到你的玩家資料，這場不計分", unknown:"結算失敗，這場不計分" };
-async function arSettle(win, left, o, myPow){
+export async function arSettle(win, left, o, myPow){
   const id = String(o.arena.id), oppPow = Math.max(1, Math.round(o.arena.power || 1)), ratio = oppPow / Math.max(1, myPow);
   const wasRecent = arRecent().has(id); ARX.dirty = true; ARX.seed++;          // 只有「真的計分」的場次才記進最近 5 場（和伺服器一致）
   if(arUseCloud()){
@@ -354,7 +376,7 @@ async function arSettle(win, left, o, myPow){
   A.pts = Math.max(0, A.pts + d); A.n++; A.last = Date.now(); arRemember(id);
   return { ok:true, delta:A.pts - before, points:A.pts, local:true, why:win && d === 0 ? "weak" : "" };
 }
-async function arPatchResult(job){
+export async function arPatchResult(job){
   const box = $("bt-res"), line = box && box.querySelector(".bt-result p"); if(!box) return;
   if(line) line.classList.add("ar-line");
   const again = $("rs-again"); if(again){ const nb = again.cloneNode(true); nb.textContent = "下一位對手"; nb.addEventListener("click", () => btView("board")); again.replaceWith(nb); }
@@ -367,31 +389,28 @@ async function arPatchResult(job){
   } else el.textContent = r.error === "net" ? "天梯積分：連線失敗，這場沒有計分（" + (r.msg || "") + "）" : "天梯積分：" + (AR_ERR[r.error] || AR_ERR.unknown);
 }
 
-/* ---------- 接上原本的對戰系統（包裝，不改原檔） ---------- */
-(function(){
-  const _view = btView, _reward = btReward;
-  btBoard = arBoard;                                     // 「勝場榜」畫面換成天梯
-  btView = function(view, arg){
-    _view(view, arg);
-    if(view === "board"){ const t = $("bt-title"); if(t) t.textContent = "召喚師天梯"; }
-    if(view === "hub"){ const m3 = $("bt-m3"); if(m3) m3.innerHTML = `<b>召喚師天梯</b><small>積分天梯 · 前 ${AR_TOP} 名殿堂 · 匹配排名附近的對手</small>`; arSyncPower(); }
-    if(view === "pre" && arg && arg.kind === "arena"){ ARX.cur = arg; arPreInfo(arg); }
-  };
-  btReward = function(kind, win, floor){
-    if(kind !== "arena") return _reward(kind, win, floor);
-    const txt = _reward("friend", win, floor), o = ARX.cur;               // 每日對戰獎勵和好友挑戰共用
-    if(!o || !o.arena) return txt;
-    const job = arSettle(win, arLeft(), o, arMyPow());
-    txt.unshift("天梯積分結算中…");
-    setTimeout(() => arPatchResult(job), 0);                              // 等結果畫面畫好，再填入積分、把「再打一次」換成「下一位對手」
-    return txt;
-  };
-  if(Cloud.diagnose){ const _dg = Cloud.diagnose; Cloud.diagnose = async function(){ const out = await _dg.apply(this, arguments);
+/* ---------- 接上原本的對戰系統 ---------- */
+btViews.board = arBoard;
+btTitles.board = "召喚師天梯";
+btHooks.onView.push((view, arg) => {
+  if(view === "hub"){ const m3 = $("bt-m3"); if(m3) m3.innerHTML = `<b>召喚師天梯</b><small>積分天梯 · 前 ${AR_TOP} 名殿堂 · 匹配排名附近的對手</small>`; arSyncPower(); }
+  if(view === "pre" && arg && arg.kind === "arena"){ ARX.cur = arg; arPreInfo(arg); }
+});
+btHooks.onReward.push((kind, win, floor, txt) => {
+  if(kind !== "arena") return;
+  const o = ARX.cur;
+  if(!o || !o.arena) return;
+  const job = arSettle(win, arLeft(), o, arMyPow());
+  txt.unshift("天梯積分結算中…");
+  setTimeout(() => arPatchResult(job), 0);
+});
+setTimeout(() => {
+  if(Cloud && Cloud.diagnose){ const _dg = Cloud.diagnose; Cloud.diagnose = async function(){ const out = await _dg.apply(this, arguments);
     try{ await this.rpc("mg_arena_me"); out.push(["召喚師天梯", true, "已啟用"]); }
     catch(e){ const ok = /JWT|401|not_logged/i.test(e.message); out.push(["召喚師天梯", ok, ok ? "需要登入才能檢查" : "請執行 supabase/arena.sql（" + e.message + "）"]); }
     return out; }; }
-  if(Cloud.upload){ const _up = Cloud.upload; Cloud.upload = async function(){ const r = await _up.apply(this, arguments); arSyncPower(); return r; }; }   // 換防守隊後，同步戰力到伺服器
-})();
+  if(Cloud && Cloud.upload){ const _up = Cloud.upload; Cloud.upload = async function(){ const r = await _up.apply(this, arguments); arSyncPower(); return r; }; }
+}, 0);
 
 /* ---------- 樣式（全部用 ar- 開頭，不沿用其他畫面的樣式，避免互相影響） ---------- */
 (function(){

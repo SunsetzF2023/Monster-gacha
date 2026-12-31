@@ -1,3 +1,13 @@
+import { PACKS } from "../data/registry.js";
+import { addPacksTo, rwText } from "../core/gacha.js";
+import { Cloud } from "../core/cloud.js";
+import { $, esc, fmt, toast } from "../core/util.js";
+import { showAccount } from "./account.js";
+import { openSheet, rewardRow, sheetHd } from "./components.js";
+import { save } from "../core/state.js";
+import { SFX, vib } from "../core/audio.js";
+import { refresh } from "../main.js";
+
 /* =========================================================
    兌換碼
    ・一定要登入雲端帳號。碼的檢查、次數、「註冊 N 天內才能領」都在資料庫裡判斷，手機上改不了
@@ -5,20 +15,20 @@
      伺服器記了、手機沒收到，下次開遊戲會自動補發（settleCodes），不會讓玩家白白用掉一次
    ・開發者在 Supabase 的 mg_codes 表新增兌換碼（見 README），獎勵格式：{"basic":1000,"gold":10}
    ========================================================= */
-const CODE_ERR = {
+export const CODE_ERR = {
   not_logged_in:"登入已過期，請重新登入", empty:"請輸入兌換碼", invalid:"兌換碼不存在或已失效", not_started:"這組兌換碼還沒開始，請稍後再試",
   expired:"這組兌換碼已經過期", sold_out:"這組兌換碼已經被領完了", already:"你已經兌換過這組兌換碼了", unknown:"兌換失敗，請再試一次"
 };
-let CD_BUSY = false;
+export let CD_BUSY = false;
 
 /* 把伺服器回傳的獎勵加進存檔；只接受遊戲裡真的有的卡包，數量取整數並設上限，避免異常資料 */
-function applyCodeRewards(rw){
+export function applyCodeRewards(rw){
   const got = {};
   for(const k in rw || {}){ if(!PACKS[k]) continue; const n = Math.floor(+rw[k]); if(!(n > 0)) continue; got[k] = Math.min(n, 1000000); }
   addPacksTo(got); return got;
 }
 
-function showCodes(){
+export function showCodes(){
   if(!Cloud.on){ toast("雲端功能還沒設定"); return; }
   if(!Cloud.loggedIn){ toast("登入雲端帳號後才能兌換"); showAccount("login"); return; }
   openSheet(sheetHd("兌換碼") + `<p class="muted">輸入兌換碼領取卡包。每組兌換碼有自己的規則（有些只限新帳號、有些限時）。</p>
@@ -30,7 +40,7 @@ function showCodes(){
   codeLog();
 }
 
-async function redeemNow(){
+export async function redeemNow(){
   if(CD_BUSY) return; const raw = $("cd-in").value, msg = $("cd-msg"), btn = $("cd-go");
   if(!raw.trim()){ msg.style.color = "#d0453a"; msg.textContent = CODE_ERR.empty; return; }
   CD_BUSY = true; btn.disabled = true; msg.style.color = ""; msg.textContent = "兌換中…";
@@ -55,7 +65,7 @@ async function redeemNow(){
 }
 
 /* 成功畫面：列出獲得的卡包 */
-function showCodeResult(title, got){
+export function showCodeResult(title, got){
   const total = Object.values(got).reduce((a, b) => a + b, 0);
   openSheet(sheetHd("兌換成功 🎉", false) + `<p style="text-align:center;font-size:15px;margin:4px 0 2px"><b>${esc(title || "兌換獎勵")}</b></p>
     <p class="muted" style="text-align:center">共 <b>${fmt(total)}</b> 個卡包，已放進你的卡包托盤</p><div class="rwds" id="cd-rw"></div>
@@ -64,7 +74,7 @@ function showCodeResult(title, got){
 }
 
 /* 兌換紀錄 */
-async function codeLog(){
+export async function codeLog(){
   const box = $("cd-log"); if(!box) return;
   try{
     const list = await Cloud.myCodes(); if(!$("cd-log")) return;
@@ -75,8 +85,8 @@ async function codeLog(){
 }
 
 /* 開遊戲時：把「伺服器記了、手機沒收到」的獎勵補發 */
-let CD_SETTLING = false;
-async function settleCodes(){
+export let CD_SETTLING = false;
+export async function settleCodes(){
   if(CD_SETTLING || !Cloud.loggedIn || !Cloud.codesOk) return; CD_SETTLING = true;
   try{
     const list = await Cloud.codePending(); let n = 0, tot = {};

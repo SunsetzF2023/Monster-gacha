@@ -1,3 +1,10 @@
+import { BT, btHooks } from "./battle.js";
+import { Cloud } from "../core/cloud.js";
+import { $, esc, toast } from "../core/util.js";
+import { CH, onChHeader, onCloseChat } from "./chat.js";
+import { S } from "../core/state.js";
+import { defaultName } from "./social.js";
+
 /* =========================================================
    玩家對戰紀錄（v33）
    ・真人玩家之間的天梯對戰、好友挑戰，每一場都會記到伺服器（supabase/duel.sql），就算還不是好友也一樣
@@ -5,22 +12,22 @@
    ・聊天室上方有七彩動態的戰績看板：兩人總勝敗、最近一場「你 勝／敗 對方」、最近 10 場
    ・人機召喚師、怪物塔不記錄；沒登入或還沒執行 SQL 時，這個功能自動略過，不影響對戰
    ========================================================= */
-let DUEL = { cur:null, ok:true, cache:{} };
-const DUEL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const duelNoSql = e => /mg_duel|PGRST202|42883|42P01/i.test(((e && e.message) || "") + ((e && e.code) || ""));
+export let DUEL = { cur:null, ok:true, cache:{} };
+export const DUEL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const duelNoSql = e => /mg_duel|PGRST202|42883|42P01/i.test(((e && e.message) || "") + ((e && e.code) || ""));
 
 /* 這一場的對手是不是真人？是的話記下對手 id */
-function duelTarget(o){
+export function duelTarget(o){
   if(!o) return null;
   if(o.kind === "arena" && o.arena && DUEL_UUID.test(String(o.arena.id))) return { id:String(o.arena.id), kind:"arena", name:o.name };
   if(o.kind === "friend" && o.fid && DUEL_UUID.test(String(o.fid))) return { id:String(o.fid), kind:"friend", name:o.name };
   return null;
 }
-function duelHp(){
+export function duelHp(){
   const u = BT.units || [], part = s => { const a = u.filter(x => x.side === s), mx = a.reduce((t, x) => t + (x.max || 0), 0); return mx ? a.reduce((t, x) => t + Math.max(0, x.hp || 0), 0) / mx : 0; };
   return { A:part("A"), B:part("B") };
 }
-async function duelRecord(t, win){
+export async function duelRecord(t, win){
   if(!Cloud.loggedIn || !DUEL.ok) return null;
   const hp = duelHp();
   try{
@@ -35,19 +42,19 @@ async function duelRecord(t, win){
 }
 
 /* 結果畫面上「對戰紀錄保存中…」那一行，改成實際結果 */
-function duelLine(text){ const p = [...document.querySelectorAll("#bt-res .bt-result p")].find(x => /對戰紀錄/.test(x.textContent)); if(p){ if(text === null) p.remove(); else p.textContent = text; } }   // null = 伺服器還沒啟用這個功能，直接拿掉這一行
+export function duelLine(text){ const p = [...document.querySelectorAll("#bt-res .bt-result p")].find(x => /對戰紀錄/.test(x.textContent)); if(p){ if(text === null) p.remove(); else p.textContent = text; } }   // null = 伺服器還沒啟用這個功能，直接拿掉這一行
 
 /* ---------- 聊天室的七彩戰績看板 ---------- */
-async function duelVs(uid, force){
+export async function duelVs(uid, force){
   const c = DUEL.cache[uid]; if(!force && c && Date.now() - c.t < 15000) return c.v;
   const v = await Cloud.rpc("mg_duel_vs", { p_uid:String(uid) }); DUEL.cache[uid] = { t:Date.now(), v }; return v;
 }
-function duelBox(){
+export function duelBox(){
   let b = $("ch-duel");
   if(!b){ b = document.createElement("div"); b.id = "ch-duel"; b.className = "dv"; const list = $("ch-list"); list.parentNode.insertBefore(b, list); }
   return b;
 }
-async function duelShow(){
+export async function duelShow(){
   if(typeof CH === "undefined" || !CH || !CH.f) return;
   const f = CH.f, box = duelBox();
   if(!Cloud.loggedIn || !DUEL.ok || !f.uid){ box.style.display = "none"; return; }
@@ -67,25 +74,23 @@ async function duelShow(){
     </div>${Array.from({ length:8 }, (_, i) => `<em class="dv-sp" style="left:${8 + i * 12}%;animation-delay:${(i * .37).toFixed(2)}s"></em>`).join("")}`;
 }
 
-/* ---------- 接上原本的程式（包裝，不改原檔） ---------- */
-(function(){
-  const _view = btView, _reward = btReward;
-  btView = function(view, arg){ if(view === "pre") DUEL.cur = duelTarget(arg); return _view.apply(this, arguments); };
-  btReward = function(kind, win, floor){
-    const txt = _reward.apply(this, arguments), t = (kind === "arena" || kind === "friend") ? DUEL.cur : null;
-    if(t && Cloud.loggedIn && DUEL.ok){
-      txt.push("對戰紀錄保存中…");
-      setTimeout(() => duelRecord(t, win).then(r => { if(!DUEL.ok) duelLine(null); else if(!r || !r.ok) duelLine(r && r.error === "too_fast" ? "對戰太頻繁，這場沒有記錄" : "對戰紀錄沒有保存成功"); }), 0);
-    }
-    return txt;
-  };
-  if(typeof chHeader === "function"){ const _ch = chHeader; chHeader = function(){ _ch.apply(this, arguments); duelShow(); }; }
-  if(typeof closeChat === "function"){ const _cc = closeChat; closeChat = function(){ const b = $("ch-duel"); if(b){ b.style.display = "none"; b.innerHTML = ""; } return _cc.apply(this, arguments); }; }
-  if(Cloud.diagnose){ const _dg = Cloud.diagnose; Cloud.diagnose = async function(){ const out = await _dg.apply(this, arguments);
+/* ---------- 接上原本的程式 ---------- */
+btHooks.onView.push((view, arg) => { if(view === "pre") DUEL.cur = duelTarget(arg); });
+btHooks.onReward.push((kind, win, floor, txt) => {
+  const t = (kind === "arena" || kind === "friend") ? DUEL.cur : null;
+  if(t && Cloud.loggedIn && DUEL.ok){
+    txt.push("對戰紀錄保存中…");
+    setTimeout(() => duelRecord(t, win).then(r => { if(!DUEL.ok) duelLine(null); else if(!r || !r.ok) duelLine(r && r.error === "too_fast" ? "對戰太頻繁，這場沒有記錄" : "對戰紀錄沒有保存成功"); }), 0);
+  }
+});
+onChHeader(() => duelShow());
+onCloseChat(() => { const b = $("ch-duel"); if(b){ b.style.display = "none"; b.innerHTML = ""; } });
+setTimeout(() => {
+  if(Cloud && Cloud.diagnose){ const _dg = Cloud.diagnose; Cloud.diagnose = async function(){ const out = await _dg.apply(this, arguments);
     try{ await this.rpc("mg_duel_vs", { p_uid:"00000000" }); out.push(["對戰紀錄", true, "已啟用"]); }
     catch(e){ const ok = /JWT|401|not_logged/i.test(e.message); out.push(["對戰紀錄", ok, ok ? "需要登入才能檢查" : "請執行 supabase/duel.sql（" + e.message + "）"]); }
     return out; }; }
-})();
+}, 0);
 
 /* ---------- 樣式：七彩流動邊框、彩虹文字、閃光粒子 ---------- */
 (function(){

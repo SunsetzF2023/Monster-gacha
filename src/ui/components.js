@@ -1,7 +1,22 @@
+import { EI, ENTRIES, ORDER, RCOL, ce, entryName, place, rIdx } from "../core/catalog.js";
+import { entryCanvas, scene } from "../core/pixel.js";
+import { info } from "../core/stats.js";
+import { $, esc, hnum } from "../core/util.js";
+import { showDetail } from "./detail.js";
+import { cardsText, rateTable } from "../core/gacha.js";
+import { PACKS } from "../data/registry.js";
+import { dAdd } from "./daily.js";
+import { Cloud } from "../core/cloud.js";
+import { SFX } from "../core/audio.js";
+import { S, save } from "../core/state.js";
+import { refreshLite } from "../main.js";
+import { DUST } from "./dex.js";
+import { OP, renderOpenBtns } from "./opening.js";
+
 /* =========================================================
    共用介面元件：圖示、小卡、卡包、底部彈窗
    ========================================================= */
-const IC = {
+export const IC = {
   heart:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8.3 3.3 5 6.6 5c2 0 3.4 1.1 4.4 2.5C12 6.1 13.4 5 15.4 5 18.7 5 21 8.3 19.5 11.8 17.5 16.4 12 21 12 21z"/></svg>',
   snd:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
   mute:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/></svg>',
@@ -10,7 +25,7 @@ const IC = {
 };
 
 /* 小卡 */
-function cardEl(card, o = {}){
+export function cardEl(card, o = {}){
   const e = ce(card), m = e.m, sil = o.sil;
   const d = document.createElement("div"); d.className = "mc " + (sil ? "lock" : e.r) + (o.mini ? " mini" : "") + (o.tiny ? " tiny" : "");
   if(card.u) d.dataset.u = card.u;
@@ -28,14 +43,17 @@ function cardEl(card, o = {}){
   if(h) h.addEventListener("click", ev => { ev.stopPropagation(); toggleFav(card); h.classList.toggle("on", !!card.f); });
   if(o.onClick) d.addEventListener("click", o.onClick);
   else if(!sil && o.click !== false) d.addEventListener("click", () => showDetail(card, o.ro ? { ro:1, owner:o.owner } : {}));
+  cardElHooks.forEach(fn => { try{ fn(d, card, o); }catch(e){} });
   return d;
 }
+const cardElHooks = [];
+export function onCardEl(fn){ cardElHooks.push(fn); }
 /* 某個圖鑑條目的剪影卡（還沒收集到） */
-function ghostCard(e){ return { m:e.m.id, v:e.v.id, sd:hnum(e.key), no:"" }; }
+export function ghostCard(e){ return { m:e.m.id, v:e.v.id, sd:hnum(e.key), no:"" }; }
 
 /* 卡包 */
-function rsList(def){ const r = rateTable(def, 1); return ORDER.filter(k => r[k] > 0); }
-function packEl(key, w, qtyTxt){
+export function rsList(def){ const r = rateTable(def, 1); return ORDER.filter(k => r[k] > 0); }
+export function packEl(key, w, qtyTxt){
   const P = PACKS[key], d = document.createElement("div");
   d.className = "pack" + (P.look ? " " + P.look : ""); d.style.cssText = `--w:${w}px;--c1:${P.c[0]};--c2:${P.c[1]}`;
   d.innerHTML = `<div class="cr t"></div><div class="bd"><i class="pat"></i><div class="emb"></div><div class="lab">${P.n}</div><div class="qty">${qtyTxt || cardsText(P).replace(" ", "")}</div><div class="rs">${rsList(P).map(k => `<i class="${k}">${k}</i>`).join("")}</div><i class="sheen"></i><i class="shade"></i></div><div class="cr b"></div>`;
@@ -43,34 +61,35 @@ function packEl(key, w, qtyTxt){
   d.querySelector(".emb").appendChild(entryCanvas(e));
   return d;
 }
-function rewardRow(box, rw, w = 60){
+export function rewardRow(box, rw, w = 60){
   for(const k in rw){ const d = document.createElement("div"); d.appendChild(packEl(k, w, "×" + rw[k])); d.insertAdjacentHTML("beforeend", `<div style="margin-top:4px">${PACKS[k].n} ×${rw[k]}</div>`); box.appendChild(d); }
 }
 
 /* 底部彈窗 */
-function openSheet(html){ const sh = $("sheet"); sh.innerHTML = html; $("mask").classList.add("on"); sh.scrollTop = 0; wireClose(sh); return sh; }
-function closeSheet(){ $("mask").classList.remove("on"); }
-function sheetHd(t, close = true){ return `<div class="hd"><h2>${t}</h2>${close ? '<button class="obtn" type="button" data-x style="margin-left:auto;order:2;padding:6px 14px">關閉</button>' : ""}</div>`; }
-function wireClose(sh){ sh.querySelectorAll("[data-x]").forEach(b => b.addEventListener("click", closeSheet)); }
+export function openSheet(html){ const sh = $("sheet"); sh.innerHTML = html; $("mask").classList.add("on"); sh.scrollTop = 0; wireClose(sh); return sh; }
+export function closeSheet(){ $("mask").classList.remove("on"); }
+export function sheetHd(t, close = true){ return `<div class="hd"><h2>${t}</h2>${close ? '<button class="obtn" type="button" data-x style="margin-left:auto;order:2;padding:6px 14px">關閉</button>' : ""}</div>`; }
+export function wireClose(sh){ sh.querySelectorAll("[data-x]").forEach(b => b.addEventListener("click", closeSheet)); }
 $("mask").addEventListener("click", e => { if(e.target.id === "mask") closeSheet(); });
 
-function toggleFav(card){ card.f = card.f ? 0 : 1; if(card.f) dAdd("fav", 1); SFX.tap(); save(); refreshLite(); }
+export function toggleFav(card){ card.f = card.f ? 0 : 1; if(card.f) dAdd("fav", 1); SFX.tap(); save(); refreshLite(); }
 
 /* =========================================================
    熔煉：唯一的入口。只有「現在還在圖鑑裡、沒有收藏」的卡才會被處理並給碎片，
    所以不管從哪裡、點幾次，同一張卡都只會熔煉一次。
    ========================================================= */
-function smeltCards(list){
-  const byU = new Map(S.cards.map(c => [c.u, c])), ids = new Set(), rars = new Map(); let dust = 0;
-  list.forEach(c => { const x = byU.get(c.u); if(!x || x.f || ids.has(x.u)) return; ids.add(x.u); rars.set(x.u, ce(x).r); dust += DUST[ce(x).r]; });
+export function smeltCards(list){
+  const byU = new Map(S.cards.map(c => [c.u, c])), ids = new Set(), rars = new Map(), cids = []; let dust = 0;
+  list.forEach(c => { const x = byU.get(c.u); if(!x || x.f || ids.has(x.u)) return; ids.add(x.u); if(x.cid) cids.push(x.cid); rars.set(x.u, ce(x).r); dust += DUST[ce(x).r]; });
   if(!ids.size) return { n:0, dust:0, ids, rars };
   S.cards = S.cards.filter(c => !ids.has(c.u)); S.dust += dust; S.smelted += ids.size; dAdd("smelt", ids.size); save();
+  if(Cloud.loggedIn && cids.length) Cloud.smeltServerCards(cids);
   ids.rars = rars; return { n:ids.size, dust, ids, rars };
 }
 
 /* 卡片化成稀有度顏色的光點後消失 */
-const MELT_COLS = ["#ff6b9d","#ffe66b","#7be07b","#5cc8ff","#b07cff","#ffffff"];
-function meltEl(el, rar){
+export const MELT_COLS = ["#ff6b9d","#ffe66b","#7be07b","#5cc8ff","#b07cff","#ffffff"];
+export function meltEl(el, rar){
   const b = el.getBoundingClientRect(), col = RCOL[rar] || "#fff", cols = rar === "UR" ? MELT_COLS : rar === "M" ? ["#ff4a3a","#ff9a3a","#ffd060","#fff"] : [col, "#ffffff", col, col];
   const n = Math.min(44, 18 + Math.round(b.width * b.height / 1400));
   for(let i = 0; i < n; i++){
@@ -82,7 +101,7 @@ function meltEl(el, rar){
   return new Promise(res => setTimeout(() => { el.remove(); res(); }, 700));
 }
 /* 讓翻牌頁、一鍵開包總結頁裡的這些卡消失 */
-async function vanishCards(ids){
+export async function vanishCards(ids){
   const jobs = [];
   document.querySelectorAll(".slot").forEach(s => { if(s._c && ids.has(s._c.u) && !s._gone){ s._gone = 1; jobs.push(meltEl(s, ids.rars ? ids.rars.get(s._c.u) : ce(s._c).r)); } });
   document.querySelectorAll("#bk-grid .mc[data-u]").forEach(el => { if(ids.has(+el.dataset.u)) jobs.push(meltEl(el, [...el.classList].find(c => ORDER.includes(c)) || "N")); });

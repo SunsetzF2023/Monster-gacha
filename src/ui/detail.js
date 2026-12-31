@@ -1,7 +1,24 @@
+import { S } from "../core/state.js";
+import { RCOL, ce, entryName, kindOf, ownedEntries, place, rIdx } from "../core/catalog.js";
+import { FRAC, POPTXT, TRAIT_TL, fmtAge, fmtLeft, fmtSize, info, rankFrom, statTier, topLog } from "../core/stats.js";
+import { $, esc, fmt, toast } from "../core/util.js";
+import { IC, openSheet, sheetHd, smeltCards, toggleFav, vanishCards } from "./components.js";
+import { fateBanner, fateSheet, shareFate } from "./fate.js";
+import { DUST, speciesSheet } from "./dex.js";
+import { scene } from "../core/pixel.js";
+import { skillDesc, skillsOf } from "../data/skills.js";
+import { refresh } from "../main.js";
+import { addFriend, giftPick, shareCard } from "./social.js";
+import { SFX } from "../core/audio.js";
+import { closeOpen } from "./opening.js";
+import { STATS, TRAITS } from "../data/flavor.js";
+
 /* =========================================================
    卡片詳情頁：大卡、雷達圖、排名、特性、形態
    ========================================================= */
-function showDetail(card, o = {}){
+const showDetailHooks = [];
+export function onShowDetail(fn){ showDetailHooks.push(fn); }
+export function showDetail(card, o = {}){
   /* 這張卡已經被熔煉或送出了：只能看，不能再操作（防止重複熔煉、重複贈送） */
   if(!o.ro && !o.fate && card.u && !S.cards.some(c => c.u === card.u)) o = Object.assign({}, o, { ro:1, owner:"這張卡已經不在你的圖鑑裡了" });
   const e = ce(card), m = e.m, v = e.v, I = info(card), dt = $("detail");
@@ -13,6 +30,7 @@ function showDetail(card, o = {}){
     <div class="dart" id="dt-art"></div>
     <div class="dbody">
       <div class="dname"><span class="rbadge ${e.r}">${e.r}</span><b>${esc(entryName(e))}</b><em class="pw">${I.pw}</em></div>
+      <div class="dmeta">戰力構成：物種基礎 ${I.breakdown.base} ${I.breakdown.variant >= 0 ? "+" : ""}${I.breakdown.variant} 形態 ${I.breakdown.iv >= 0 ? "+" : ""}${I.breakdown.iv} 個體值(IV) + ${I.breakdown.talent} 天賦</div>
       <div class="dmeta">《${esc(m.g)}》· 出沒於${esc(place(m))} · ${kindOf(m)} · ${v.label}形態<br>${I.sex} · 性格${I.pers} · 身長 ${fmtSize(I.size)}</div>
       ${o.ro ? "" : `<button class="formbtn" type="button" id="dt-forms">形態收集 ${got} / ${m.forms.length} ›</button>`}
       <div class="cells"><div><small>抽到時</small><b>${fmtAge(I.age)}</b></div><div><small>還能活</small><b>${fmtLeft(I.life - I.age)}</b></div><div><small>一生壽命</small><b>${fmtAge(I.life)}</b></div></div>
@@ -36,6 +54,7 @@ function showDetail(card, o = {}){
   const tr = $("dt-tr"); I.traits.slice(0, 3).forEach(t => tr.appendChild(traitChip(t)));
   if(I.traits.length > 3){ const b = document.createElement("button"); b.type = "button"; b.className = "tchip more"; b.innerHTML = `查看更多 <i>${I.traits.length}</i>`; b.addEventListener("click", () => traitsSheet(card)); tr.appendChild(b); }
   dt.classList.add("on"); dt.scrollTop = 0;
+  showDetailHooks.forEach(fn => { try{ fn(card, o); }catch(e){} });
 
   $("dt-back").addEventListener("click", () => { dt.classList.remove("on"); refresh(); });
   const fv = $("dt-fav"); if(fv) fv.addEventListener("click", () => { toggleFav(card); fv.classList.toggle("on", !!card.f); });
@@ -66,7 +85,7 @@ function showDetail(card, o = {}){
   dc.addEventListener("pointerleave", () => { dc.style.setProperty("--rx", "0deg"); dc.style.setProperty("--ry", "0deg"); });
 }
 
-function radar(box, st, card){
+export function radar(box, st, card){
   const C = 100, Rr = 78, pt = (i, v) => { const a = -Math.PI / 2 + i * Math.PI / 3, k = Math.min(v, 200) / 200; return [C + Math.cos(a) * Rr * k, C + Math.sin(a) * Rr * k]; };
   let svg = `<svg viewBox="0 0 200 200">`;
   [.25,.5,.75,1].forEach(f => { svg += `<polygon points="${[0,1,2,3,4,5].map(i => pt(i, 200 * f).join(",")).join(" ")}" fill="${f === 1 ? "rgba(120,90,40,.06)" : "none"}" stroke="#c9b48a" stroke-width="${f === 1 ? 1.2 : .7}" opacity=".8"/>`; });
@@ -81,17 +100,17 @@ function radar(box, st, card){
     b.addEventListener("click", () => statSheet(STATS[i], v, card.sd + i * 7919)); box.appendChild(b);
   });
 }
-function statSheet(name, v, seed){
+export function statSheet(name, v, seed){
   const t = statTier(v), tl = topLog(v), rank = rankFrom(tl, seed), beat = (1 - Math.pow(10, tl)) * 100;
   openSheet(sheetHd(name) + `<div class="rankbox ${t}">${t !== "N" ? `<div class="rt"><span class="rbadge ${t}">${t}</span>全怪物排名前${FRAC[t]}分之一</div>` : `<div class="rt">普通水準</div>`}
     <div class="big">${v} 分</div><small>第 ${fmt(rank)} 名 / ${POPTXT} 隻</small></div><p class="muted" style="font-size:14px">超越了 ${beat >= 99.995 ? beat.toFixed(4) : beat.toFixed(2)}% 的怪物。</p>`);
   SFX.tap();
 }
-function traitChip(t){ const b = document.createElement("button"); b.type = "button"; b.className = "tchip " + t.r; b.innerHTML = `<span class="fxd"></span><span class="rbadge">${t.r}</span>${TRAITS[t.t][0]}`; b.addEventListener("click", () => traitSheet(t)); return b; }
-function traitSheet(t){
+export function traitChip(t){ const b = document.createElement("button"); b.type = "button"; b.className = "tchip " + t.r; b.innerHTML = `<span class="fxd"></span><span class="rbadge">${t.r}</span>${TRAITS[t.t][0]}`; b.addEventListener("click", () => traitSheet(t)); return b; }
+export function traitSheet(t){
   const T = TRAITS[t.t], tl = (TRAIT_TL[rIdx(t.r)] ?? TRAIT_TL[TRAIT_TL.length - 1]), rank = rankFrom(tl, t.s);
   openSheet(sheetHd(T[0]) + `<div class="rankbox ${t.r}"><div class="rt"><span class="rbadge ${t.r}">${t.r}</span>${t.r === "N" ? "常見特性" : `全怪物排名前${FRAC[t.r]}分之一`}</div>
     <div class="big">第 ${fmt(rank)} 名</div><small>${POPTXT} 隻</small></div><p style="font-size:14px">${T[1]}</p><div class="kv"><b>可體現於</b><span>${T[2]}</span></div>`);
   SFX.tap();
 }
-function traitsSheet(card){ openSheet(sheetHd("特性") + `<div class="tgrid" id="ts-g"></div>`); info(card).traits.forEach(t => $("ts-g").appendChild(traitChip(t))); }
+export function traitsSheet(card){ openSheet(sheetHd("特性") + `<div class="tgrid" id="ts-g"></div>`); info(card).traits.forEach(t => $("ts-g").appendChild(traitChip(t))); }

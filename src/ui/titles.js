@@ -1,3 +1,15 @@
+import { S, save } from "../core/state.js";
+import { ce, ownedEntries } from "../core/catalog.js";
+import { ARX, AR_TITLES, AR_TOP, arBadgeFor, arLadder, onArLoad, arMyPts, arTitle } from "./arena.js";
+import { Cloud } from "../core/cloud.js";
+import { $, esc, fmt, hnum, toast } from "../core/util.js";
+import { BT, btBody, btFight, btHooks } from "./battle.js";
+import { openSheet, sheetHd } from "./components.js";
+import { SFX } from "../core/audio.js";
+import { onFriendRow, onShowcaseSnaps } from "./social.js";
+import { CH, onChHeader } from "./chat.js";
+import { onProfile } from "./settings.js";
+
 /* =========================================================
    稱號系統（v32）
    ・排名稱號：依天梯排名自動獲得（混沌、鴻蒙……見習），不用裝配
@@ -8,7 +20,7 @@
    ・人機召喚師約一半會裝配成就稱號，排名越高越常見高階稱號
    ========================================================= */
 /* [id, 名稱, 等級(1 銅 2 銀 3 金 4 彩), 說明, 進度函式() → [目前, 目標]] */
-const TITLES = [
+export const TITLES = [
   ["rookie",  "初出茅廬",   1, "完成第一場對戰",                () => [ttlWins() + ttlLoss(), 1]],
   ["war100",  "百戰勇士",   2, "累積勝利 100 場",               () => [ttlWins(), 100]],
   ["war1000", "千勝傳說",   4, "累積勝利 1,000 場",             () => [ttlWins(), 1000]],
@@ -27,33 +39,33 @@ const TITLES = [
   ["ladder2", "天梯強者",   3, "天梯積分達到 1,500",             () => [ttlPts(), 1500]],
   ["social",  "交際達人",   1, "擁有 5 位好友",                  () => [ttlFriends(), 5]]
 ];
-const TTL = Object.fromEntries(TITLES.map(t => [t[0], { id:t[0], n:t[1], tier:t[2], d:t[3], p:t[4] }]));
+export const TTL = Object.fromEntries(TITLES.map(t => [t[0], { id:t[0], n:t[1], tier:t[2], d:t[3], p:t[4] }]));
 
 /* ---------- 進度來源 ---------- */
-function ttlStat(k){ return (S.ttlStat && S.ttlStat[k]) || 0; }
-function ttlWins(){ return (S.battle && S.battle.w) || 0; }
-function ttlLoss(){ return (S.battle && S.battle.l) || 0; }
-function ttlDex(){ try{ return ownedEntries().size; }catch(e){ return 0; } }
-function ttlRar(r, distinct){ try{ const a = S.cards.filter(c => ce(c).r === r); return distinct ? new Set(a.map(c => c.m)).size : a.length; }catch(e){ return 0; } }
-function ttlPts(){ try{ return typeof arMyPts === "function" ? arMyPts() : 0; }catch(e){ return 0; } }
-function ttlFriends(){ return ((typeof Cloud !== "undefined" && Cloud.friends) ? Cloud.friends.length : 0) + (S.friends || []).length; }
-function ttlProgress(id){ try{ const [a, b] = TTL[id].p(); return [Math.max(0, a || 0), b]; }catch(e){ return [0, 1]; } }
-const ttlUnlocked = id => { const [a, b] = ttlProgress(id); return a >= b; };
+export function ttlStat(k){ return (S.ttlStat && S.ttlStat[k]) || 0; }
+export function ttlWins(){ return (S.battle && S.battle.w) || 0; }
+export function ttlLoss(){ return (S.battle && S.battle.l) || 0; }
+export function ttlDex(){ try{ return ownedEntries().size; }catch(e){ return 0; } }
+export function ttlRar(r, distinct){ try{ const a = S.cards.filter(c => ce(c).r === r); return distinct ? new Set(a.map(c => c.m)).size : a.length; }catch(e){ return 0; } }
+export function ttlPts(){ try{ return typeof arMyPts === "function" ? arMyPts() : 0; }catch(e){ return 0; } }
+export function ttlFriends(){ return ((typeof Cloud !== "undefined" && Cloud.friends) ? Cloud.friends.length : 0) + (S.friends || []).length; }
+export function ttlProgress(id){ try{ const [a, b] = TTL[id].p(); return [Math.max(0, a || 0), b]; }catch(e){ return [0, 1]; } }
+export const ttlUnlocked = id => { const [a, b] = ttlProgress(id); return a >= b; };
 
 /* ---------- 顯示 ---------- */
-function ttlHtml(id){ const t = TTL[id]; return t ? `<span class="ttl q${t.tier}" data-ttl="${id}" role="button" tabindex="0">${t.n}</span>` : ""; }
-function myTitle(){ return S.title && TTL[S.title] && ttlUnlocked(S.title) ? S.title : ""; }
+export function ttlHtml(id){ const t = TTL[id]; return t ? `<span class="ttl q${t.tier}" data-ttl="${id}" role="button" tabindex="0">${t.n}</span>` : ""; }
+export function myTitle(){ return S.title && TTL[S.title] && ttlUnlocked(S.title) ? S.title : ""; }
 /* 從雲端展示卡資料裡讀出對方裝配的稱號 */
-function snapTitle(list){ const x = (list || []).find(o => o && o.t && !o.m); return x && TTL[x.t] ? x.t : ""; }
+export function snapTitle(list){ const x = (list || []).find(o => o && o.t && !o.m); return x && TTL[x.t] ? x.t : ""; }
 /* 人機召喚師的稱號：固定、看起來像真人（排名越前面越常裝高階稱號） */
-function npcTitle(i){
+export function npcTitle(i){
   const h = hnum("npc-title:" + i); if(h % 100 >= 55) return "";
   const pool = TITLES.filter(t => i < 100 ? t[2] >= 3 : i < 400 ? t[2] >= 2 && t[2] <= 3 : t[2] <= 2);
   return pool[(h >>> 7) % pool.length][0];
 }
 
 /* ---------- 戰鬥結束時記錄「滿血勝利」與「以弱勝強」 ---------- */
-function ttlAfterBattle(win){
+export function ttlAfterBattle(win){
   try{
     const u = BT.units || [], A = u.filter(x => x.side === "A"), B = u.filter(x => x.side === "B");
     const hp = A.reduce((s, x) => s + Math.max(0, x.hp || 0), 0) / Math.max(1, A.reduce((s, x) => s + (x.max || 0), 0));
@@ -64,7 +76,7 @@ function ttlAfterBattle(win){
   }catch(e){}
 }
 /* 新解鎖的稱號：提示一次 */
-function ttlCheckNew(){
+export function ttlCheckNew(){
   S.ttlSeen = S.ttlSeen || [];
   const fresh = TITLES.filter(t => !S.ttlSeen.includes(t[0]) && ttlUnlocked(t[0]));
   if(!fresh.length) return;
@@ -73,7 +85,7 @@ function ttlCheckNew(){
 }
 
 /* ---------- 稱號頁 ---------- */
-function showTitles(){
+export function showTitles(){
   const cur = myTitle(), list = [...TITLES].sort((a, b) => ttlUnlocked(b[0]) - ttlUnlocked(a[0]) || b[2] - a[2]);
   const got = TITLES.filter(t => ttlUnlocked(t[0])).length;
   openSheet(sheetHd("稱號") + `<p class="muted">已解鎖 <b>${got}</b> / ${TITLES.length}。裝配的稱號會顯示在天梯、好友列表、聊天室和戰前畫面，不加戰力。排名稱號（混沌、鴻蒙……）依天梯排名自動獲得。</p>
@@ -91,7 +103,7 @@ function showTitles(){
   });
   const off = $("ttl-off"); if(off) off.addEventListener("click", () => ttlEquip(""));
 }
-function ttlEquip(id){
+export function ttlEquip(id){
   S.title = id || ""; save(); SFX.tap(); toast(id ? `已裝配「${TTL[id].n}」` : "已卸下稱號");
   if(typeof Cloud !== "undefined" && Cloud.loggedIn && Cloud.upload){ Cloud.meta && (Cloud.meta.dirty = true); Cloud.upload(true).catch(() => {}); }   // 讓別人也看得到
   if(typeof ARX !== "undefined") ARX.dirty = true;
@@ -101,53 +113,48 @@ function ttlEquip(id){
 /* ---------- 接上其他畫面（包裝，不改原檔） ---------- */
 (function(){
   /* ① 展示卡資料：最後面附上裝配的稱號 */
-  if(typeof showcaseSnaps === "function"){ const _sc = showcaseSnaps; showcaseSnaps = function(){ const a = _sc.apply(this, arguments) || []; const t = myTitle(); return t ? [...a, { t }] : a; }; }
+  onShowcaseSnaps(a => { const t = myTitle(); return t ? [...a, { t }] : a; });
 
   /* ② 天梯：排名稱號擴充到所有名次；每列加上成就稱號 */
   if(typeof AR_TITLES !== "undefined"){
     AR_TITLES.push([31, 100, "精英召喚師", "t9"], [101, 300, "資深召喚師", "t10"], [301, 600, "熟練召喚師", "t11"], [601, 1e9, "見習召喚師", "t12"]);
-    /* 真人玩家：從展示卡資料讀出稱號 */
-    const _load = arLoad;
-    arLoad = function(){ return _load.apply(this, arguments).then(() => { const raw = ARX.rawShow || {}; ["top", "pow", "near"].forEach(k => (ARX.real[k] || []).forEach(r => { r.title = raw[r.id] || ""; })); }); };
+    onArLoad(() => { const raw = ARX.rawShow || {}; ["top", "pow", "near"].forEach(k => (ARX.real[k] || []).forEach(r => { r.title = raw[r.id] || ""; })); });
     if(Cloud.rpc){ const _rpc = Cloud.rpc; Cloud.rpc = async function(fn){ const out = await _rpc.apply(this, arguments);
       if(fn === "mg_arena_list" && Array.isArray(out)){ ARX.rawShow = ARX.rawShow || {}; out.forEach(x => { ARX.rawShow[x.id] = snapTitle(x.showcase); }); }
       return out; }; }
-    /* 規則頁的稱號表：只列榮耀殿堂那幾個，避免太長 */
   }
 
   /* ③ 好友列表、聊天室 */
-  if(typeof friendRow === "function"){ const _fr = friendRow; friendRow = function(f, cloud){ const d = _fr.apply(this, arguments), id = snapTitle(cloud ? f.showcase : f.w); const b = d.querySelector(".grow > b"); if(b && id) b.insertAdjacentHTML("afterend", ttlHtml(id)); return d; }; }
-  if(typeof chHeader === "function"){ const _ch = chHeader; chHeader = function(){ _ch.apply(this, arguments); try{ const id = snapTitle(CH.f.showcase), el = $("ch-name"); el.querySelectorAll(".ttl").forEach(x => x.remove()); if(id) el.insertAdjacentHTML("beforeend", " " + ttlHtml(id)); }catch(e){} }; }
+  onFriendRow((d, f, cloud) => { const id = snapTitle(cloud ? f.showcase : f.w); const b = d.querySelector(".grow > b"); if(b && id) b.insertAdjacentHTML("afterend", ttlHtml(id)); });
+  onChHeader(() => { try{ const id = snapTitle(CH.f.showcase), el = $("ch-name"); el.querySelectorAll(".ttl").forEach(x => x.remove()); if(id) el.insertAdjacentHTML("beforeend", " " + ttlHtml(id)); }catch(e){} });
 
   /* ④ 戰前畫面：雙方名字旁顯示稱號 */
-  const _pre = btPre;
-  btPre = function(b, o){
-    _pre.apply(this, arguments);
+  btHooks.onPre.push((b, o) => {
     try{
-      const g = b.querySelectorAll(".panel .goal"), add = (el, html) => { if(!el || !html) return; const t = el.firstChild, w = document.createElement("span"); w.className = "ttl-nm"; el.insertBefore(w, t); w.appendChild(t); w.insertAdjacentHTML("beforeend", html); };   // 名字和稱號包在一起，稱號緊貼在名字右邊
+      const g = b.querySelectorAll(".panel .goal"), add = (el, html) => { if(!el || !html) return; const t = el.firstChild, w = document.createElement("span"); w.className = "ttl-nm"; el.insertBefore(w, t); w.appendChild(t); w.insertAdjacentHTML("beforeend", html); };
       if(o.kind === "arena" && o.arena && typeof arBadgeFor === "function"){
         add(g[0], arBadgeFor(o.arena.rank, o.arena.title || ""));
         add(g[1], arBadgeFor(arLadder().me.rank, myTitle()));
       } else { add(g[0], o.title ? ttlHtml(o.title) : ""); add(g[1], myTitle() ? ttlHtml(myTitle()) : ""); }
     }catch(e){}
-  };
+  });
 
   /* ⑤ 戰鬥結果：記錄成就進度、檢查新稱號 */
-  const _rw = btReward;
-  btReward = function(kind, win, floor){ ttlAfterBattle(win); const r = _rw.apply(this, arguments); ttlCheckNew(); return r; };
+  btHooks.onReward.push((kind, win) => { ttlAfterBattle(win); ttlCheckNew(); });
 
   /* ⑥ 「我的」頁面：加「稱號」按鈕 */
-  if(typeof showProfile === "function"){ const _pf = showProfile; showProfile = function(){ _pf.apply(this, arguments);
+  onProfile(() => {
     const acts = $("pf-set") && $("pf-set").parentElement; if(!acts) return; const t = myTitle();
     acts.insertAdjacentHTML("beforebegin", `<button class="panel ttl-pf" type="button" id="pf-ttl"><span>🎖 稱號</span><span>${t ? ttlHtml(t) : '<small class="muted">未裝配</small>'}</span><b>›</b></button>`);
-    $("pf-ttl").addEventListener("click", showTitles); }; }
+    $("pf-ttl").addEventListener("click", showTitles);
+  });
 
   setTimeout(ttlCheckNew, 2500);
 })();
 
 /* ---------- 點稱號看說明（天梯、戰前、戰鬥中、好友、聊天室……任何地方都可以點） ---------- */
-const TTL_TIER = ["", "銅", "銀", "金", "彩虹"];
-function ttlInfo(el, who){
+export const TTL_TIER = ["", "銅", "銀", "金", "彩虹"];
+export function ttlInfo(el, who){
   const rk = el.dataset.rk, id = el.dataset.ttl, holder = who ? `<p class="muted" style="text-align:center;margin-top:-4px">持有者：<b>${esc(who)}</b></p>` : "";
   if(rk && typeof arTitle === "function"){
     const r = +rk, t = AR_TITLES.find(x => r >= x[0] && r <= x[1]); if(!t) return;
@@ -171,7 +178,7 @@ function ttlInfo(el, who){
   $("ttl-go").addEventListener("click", showTitles);
 }
 /* 找出這個稱號是誰的（顯示「持有者」） */
-function ttlWho(el){
+export function ttlWho(el){
   const box = el.closest(".ar-nm, .ar-me .grow, .ttl-nm, .ttl-side, .frow .grow, .ch-who");
   const b = box && (box.querySelector("b") || box.firstChild);
   return b ? String(b.textContent || "").trim().slice(0, 16) : "";
@@ -184,22 +191,16 @@ document.addEventListener("click", ev => {
 document.addEventListener("keydown", ev => { if(ev.key !== "Enter") return; const el = ev.target.closest && ev.target.closest(".ar-tt[data-rk], .ttl[data-ttl]"); if(el){ ev.preventDefault(); ttlInfo(el, ttlWho(el)); } });
 
 /* ---------- 戰鬥畫面上方：雙方名字與稱號（點稱號可以看說明） ---------- */
-(function(){
-  if(typeof btFight !== "function") return;
-  const _fight = btFight;
-  btFight = function(o){
-    const p = _fight.apply(this, arguments);
-    try{
-      const body = btBody(), arena = body && body.querySelector(".bt-arena"); if(!arena) return p;
-      let foe = "", mine = myTitle() ? ttlHtml(myTitle()) : "";
-      if(o.kind === "arena" && o.arena && typeof arBadgeFor === "function"){ foe = arBadgeFor(o.arena.rank, o.arena.title || ""); mine = arBadgeFor(arLadder().me.rank, myTitle()); }
-      else if(o.title) foe = ttlHtml(o.title);
-      if(!foe && !mine) return p;
-      arena.insertAdjacentHTML("beforebegin", `<div class="ttl-vsbar"><div class="ttl-side foe"><b>${esc(o.name || "對手")}</b>${foe}</div><span class="ttl-vs">VS</span><div class="ttl-side me"><b>${esc(S.name || "我")}</b>${mine}</div></div>`);
-    }catch(e){}
-    return p;
-  };
-})();
+btHooks.onFight.push(o => {
+  try{
+    const body = btBody(), arena = body && body.querySelector(".bt-arena"); if(!arena) return;
+    let foe = "", mine = myTitle() ? ttlHtml(myTitle()) : "";
+    if(o.kind === "arena" && o.arena && typeof arBadgeFor === "function"){ foe = arBadgeFor(o.arena.rank, o.arena.title || ""); mine = arBadgeFor(arLadder().me.rank, myTitle()); }
+    else if(o.title) foe = ttlHtml(o.title);
+    if(!foe && !mine) return;
+    arena.insertAdjacentHTML("beforebegin", `<div class="ttl-vsbar"><div class="ttl-side foe"><b>${esc(o.name || "對手")}</b>${foe}</div><span class="ttl-vs">VS</span><div class="ttl-side me"><b>${esc(S.name || "我")}</b>${mine}</div></div>`);
+  }catch(e){}
+});
 
 /* ---------- 樣式 ---------- */
 (function(){

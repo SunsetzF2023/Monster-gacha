@@ -1,0 +1,27 @@
+{
+  "name": "monster-gacha",
+  "version": "1.0.0",
+  "description": "從手遊史上的所有怪物中抽一隻！像素風抽卡收集遊戲，純網頁，不需要伺服器。",
+  "main": "index.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SunsetzF2023/Monster-gacha.git"
+  },
+  "keywords": [],
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/SunsetzF2023/Monster-gacha/issues"
+  },
+  "homepage": "https://github.com/SunsetzF2023/Monster-gacha#readme",
+  "devDependencies": {
+    "happy-dom": "^21.0.4",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

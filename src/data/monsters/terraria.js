@@ -1,3 +1,5 @@
+import { addGame } from "../registry.js";
+
 /* 泰拉瑞亞
    欄位說明見 angry-birds.js */
 addGame("泰拉瑞亞", {

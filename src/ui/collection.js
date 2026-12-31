@@ -1,29 +1,39 @@
+import { ENTRIES, M, ORDER, VI, groupDone, groupProgress, memberHas, memberName, ownedEntries, ownedSpecies } from "../core/catalog.js";
+import { S, save } from "../core/state.js";
+import { GROUPS } from "../data/registry.js";
+import { $, esc, toast } from "../core/util.js";
+import { addPacksTo, rwText } from "../core/gacha.js";
+import { SFX, vib } from "../core/audio.js";
+import { go, refresh } from "../main.js";
+import { SP_REWARD } from "./dex.js";
+import { groupBanner, memberPos } from "../core/pixel.js";
+
 /* =========================================================
    收集進度：總進度、各稀有度、怪物組合（集齊領獎）
    ========================================================= */
-let cFil = "all", cSort = "def";
+export let cFil = "all", cSort = "def";
 
-function groupState(g, ownS, ownE){ const n = groupProgress(g, ownS, ownE); return { n, done: n === g.mem.length, claimed: S.claimedG.includes(g.id) }; }
+export function groupState(g, ownS, ownE){ const n = groupProgress(g, ownS, ownE); return { n, done: n === g.mem.length, claimed: S.claimedG.includes(g.id) }; }
 
 /* 一鍵領取：把所有「已集齊、還沒領」的組合一次領完。領的時候重新算一次，不會多領，也不會重複領 */
-function claimableGroups(){ const ownE = ownedEntries(), ownS = ownedSpecies(); return GROUPS.filter(g => !S.claimedG.includes(g.id) && groupDone(g, ownS, ownE)); }
-function claimAllGroups(){
+export function claimableGroups(){ const ownE = ownedEntries(), ownS = ownedSpecies(); return GROUPS.filter(g => !S.claimedG.includes(g.id) && groupDone(g, ownS, ownE)); }
+export function claimAllGroups(){
   const list = claimableGroups(); if(!list.length){ toast("沒有可以領取的組合"); return; }
   const tot = {}; list.forEach(g => { S.claimedG.push(g.id); for(const k in g.reward) tot[k] = (tot[k] || 0) + g.reward[k]; });
   addPacksTo(tot); save(); SFX.reveal("SSR"); vib([30, 40, 60]);
   claimToast(`領取了 ${list.length} 組：`, tot); refresh();
 }
 /* 集齊全部形態的物種（SP_REWARD）：同樣可以一鍵領取 */
-function claimableSpecies(){ const own = ownedEntries(); return M.filter(m => !S.claimedS.includes(m.id) && m.forms.every(f => own.has(f.key))); }
-function claimAllSpecies(){
+export function claimableSpecies(){ const own = ownedEntries(); return M.filter(m => !S.claimedS.includes(m.id) && m.forms.every(f => own.has(f.key))); }
+export function claimAllSpecies(){
   const list = claimableSpecies(); if(!list.length){ toast("沒有可以領取的物種"); return; }
   const tot = {}; list.forEach(m => { S.claimedS.push(m.id); for(const k in SP_REWARD) tot[k] = (tot[k] || 0) + SP_REWARD[k]; });
   addPacksTo(tot); save(); SFX.coin(); vib([30, 40, 60]);
   claimToast(`領取了 ${list.length} 隻物種：`, tot); refresh();
 }
-function claimToast(head, tot){ const t = rwText(tot); toast(head + (t.length > 40 ? t.slice(0, 38) + "…" : t)); }
+export function claimToast(head, tot){ const t = rwText(tot); toast(head + (t.length > 40 ? t.slice(0, 38) + "…" : t)); }
 
-function renderCol(){
+export function renderCol(){
   const ownE = ownedEntries(), ownS = ownedSpecies(), tot = ENTRIES.length, got = ENTRIES.filter(e => ownE.has(e.key)).length;
   const per = r => [ENTRIES.filter(e => e.r === r && ownE.has(e.key)).length, ENTRIES.filter(e => e.r === r).length];
   const fullSp = M.filter(m => m.forms.every(f => ownE.has(f.key))).length;

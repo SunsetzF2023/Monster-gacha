@@ -1,3 +1,5 @@
+import { addGame } from "../registry.js";
+
 /* 寶可夢GO
    欄位說明見 angry-birds.js */
 addGame("寶可夢GO", {

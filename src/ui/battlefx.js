@@ -1,3 +1,7 @@
+import { SKILLS } from "../data/skills.js";
+import { BT, btEl, btHooks } from "./battle.js";
+import { $, esc, fmt } from "../core/util.js";
+
 /* =========================================================
    戰鬥畫面特效（v32）：只改外觀，戰鬥規則、數值、平衡完全不動
    ・每隻怪物腳下有光圈（我方藍、敵方紅），頭上有戰力徽章；血條扣血時有白色殘影
@@ -7,20 +11,20 @@
    ・必殺技有全畫面橫幅和閃光
    ・用包裝的方式接上 battle.js（btUnitEl、btSetHp、btPlay），不改原檔；按「跳過」時不播特效
    ========================================================= */
-const FX_COL = {
+export const FX_COL = {
   fire:["#ff7a2a","#ffd23f"], ice:["#7fd8ff","#e8f9ff"], thunder:["#ffe94a","#ffffff"], poison:["#8fe04a","#3a8a2a"], dark:["#8a4ae0","#2a0f4a"],
   holy:["#fff2a8","#ffd25a"], cosmic:["#b07cff","#5cc8ff"], explode:["#ff5a2a","#ffd25a"], slash:["#ffffff","#ffe3a3"], multi:["#ffffff","#bfe9ff"],
   smash:["#ffcf7a","#a0602a"], arrow:["#ffffff","#7ab8ff"], drain:["#ff3a5a","#8a0f2a"], wave:["#ffffff","#ffd25a"], shield:["#7ab8ff","#d6efff"],
   buff:["#ffd25a","#ff9a3a"], curse:["#b07cff","#5a2a8a"], orb:["#c79cff","#ffffff"], claw:["#ffffff","#9ef0c0"], water:["#5cc8ff","#d6f4ff"]
 };
 /* 技能 → 動畫：先看技能名稱裡的字，再看效果 */
-const FX_WORDS = [
+export const FX_WORDS = [
   [/火|焰|燒|噴火|熔|炎|灼/, "fire"], [/冰|霜|寒|凍|雪|零度/, "ice"], [/雷|電|閃電|霹/, "thunder"], [/毒|腐|瘴/, "poison"],
   [/暗|影|幽|魂|夜|支配|精神|幻/, "dark"], [/聖|光|治|生命|回春|輪迴|綻放|祝福/, "holy"], [/星|宇|天災|吞噬|時空|創世|開天|終焉|奧術|元素|共鳴|命運/, "cosmic"],
   [/爆|玉石|俱焚|自爆/, "explode"], [/咬|吸血|血之|盛宴|吞/, "drain"], [/射|箭|俯衝|彈/, "arrow"], [/吼|咆|尖叫|威壓|震懾/, "wave"],
   [/盾|殼|鋼|堅|護/, "shield"], [/踐踏|重壓|衝撞|鐵頭|重擊|蠻力|撞|全力/, "smash"], [/連|亂|拳|疾|斬|舞/, "multi"], [/水|浪|潮/, "water"]
 ];
-function fxKind(skillId, style){
+export function fxKind(skillId, style){
   const s = (typeof SKILLS !== "undefined" && SKILLS[skillId]) || null;
   if(!s || s.basic) return style === "mag" ? "orb" : style === "spd" ? "claw" : "slash";
   for(const [re, k] of FX_WORDS) if(re.test(s.n)) return k;
@@ -34,34 +38,34 @@ function fxKind(skillId, style){
   if(fx.some(f => f.k === "dmg" && f.st === "mag")) return "orb";
   return "smash";
 }
-const FX_FLY = new Set(["fire", "ice", "poison", "dark", "cosmic", "orb", "arrow", "water"]);   // 會從施放者飛向目標的
-let FXS = { kind:null, ult:false, from:null, name:"", first:true };
+export const FX_FLY = new Set(["fire", "ice", "poison", "dark", "cosmic", "orb", "arrow", "water"]);   // 會從施放者飛向目標的
+export let FXS = { kind:null, ult:false, from:null, name:"", first:true };
 
 /* ---------- 工具 ---------- */
-const fxOn = () => !BT.skip && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
-const fxMs = ms => ms / (BT.speed || 1);
-function fxLayer(){
+export const fxOn = () => !BT.skip && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+export const fxMs = ms => ms / (BT.speed || 1);
+export function fxLayer(){
   const a = $("bt-arena"); if(!a) return null;
   let l = a.querySelector(".fx-layer"); if(!l){ l = document.createElement("div"); l.className = "fx-layer"; a.appendChild(l); }
   return l;
 }
-function fxPos(id){
+export function fxPos(id){
   const a = $("bt-arena"), u = btEl(id); if(!a || !u) return null;
   const ar = a.getBoundingClientRect(), s = (u.querySelector(".bt-spr") || u).getBoundingClientRect();
   return { x:s.left - ar.left + s.width / 2, y:s.top - ar.top + s.height / 2, w:s.width };
 }
-function fxEl(cls, x, y, css){
+export function fxEl(cls, x, y, css){
   const l = fxLayer(); if(!l) return null;
   const e = document.createElement("i"); e.className = "fx " + cls; e.style.left = x + "px"; e.style.top = y + "px";
   if(css) for(const k in css) e.style.setProperty(k, css[k]);
   l.appendChild(e); return e;
 }
-function fxGone(e, ms){ if(e) setTimeout(() => e.remove(), fxMs(ms)); }
-function fxAnim(e, frames, ms, ease){ if(!e) return null; return e.animate(frames, { duration:fxMs(ms), easing:ease || "ease-out", fill:"forwards" }); }
-const fxShake = (el, px) => { if(el) el.animate([{ transform:"translate(0,0)" }, { transform:`translate(${px}px,${-px / 2}px)` }, { transform:`translate(${-px}px,${px / 2}px)` }, { transform:"translate(0,0)" }], { duration:fxMs(260) }); };
+export function fxGone(e, ms){ if(e) setTimeout(() => e.remove(), fxMs(ms)); }
+export function fxAnim(e, frames, ms, ease){ if(!e) return null; return e.animate(frames, { duration:fxMs(ms), easing:ease || "ease-out", fill:"forwards" }); }
+export const fxShake = (el, px) => { if(el) el.animate([{ transform:"translate(0,0)" }, { transform:`translate(${px}px,${-px / 2}px)` }, { transform:`translate(${-px}px,${px / 2}px)` }, { transform:"translate(0,0)" }], { duration:fxMs(260) }); };
 
 /* ---------- 各種動畫 ---------- */
-function fxProjectile(kind, from, to){
+export function fxProjectile(kind, from, to){
   return new Promise(res => {
     const c = FX_COL[kind] || FX_COL.orb, p = fxEl("fx-orb fx-" + kind, from.x, from.y, { "--c1":c[0], "--c2":c[1] }); if(!p){ res(); return; }
     const dx = to.x - from.x, dy = to.y - from.y, ang = Math.atan2(dy, dx) * 180 / Math.PI;
@@ -73,7 +77,7 @@ function fxProjectile(kind, from, to){
     (a ? a.finished : Promise.resolve()).then(() => { p.remove(); res(); }, () => { p.remove(); res(); });
   });
 }
-function fxBurst(kind, at, big){
+export function fxBurst(kind, at, big){
   const c = FX_COL[kind] || FX_COL.slash, n = big ? 14 : 9;
   const ring = fxEl("fx-ring", at.x, at.y, { "--c1":c[0] });
   fxAnim(ring, [{ transform:"translate(-50%,-50%) scale(.2)", opacity:1 }, { transform:`translate(-50%,-50%) scale(${big ? 3.2 : 2.2})`, opacity:0 }], 420); fxGone(ring, 440);
@@ -85,14 +89,14 @@ function fxBurst(kind, at, big){
     fxAnim(s, [{ transform:"translate(-50%,-50%) scale(1)", opacity:1 }, { transform:`translate(calc(-50% + ${Math.cos(a) * d}px), calc(-50% + ${Math.sin(a) * d}px)) scale(.2)`, opacity:0 }], 420 + Math.random() * 120); fxGone(s, 560);
   }
 }
-function fxSlash(at, count, col){
+export function fxSlash(at, count, col){
   const c = col || FX_COL.slash;
   for(let i = 0; i < count; i++) setTimeout(() => {
     const s = fxEl("fx-slash", at.x, at.y, { "--c1":c[0], "--c2":c[1] }); const r = (i % 2 ? 1 : -1) * (35 + Math.random() * 20);
     fxAnim(s, [{ transform:`translate(-50%,-50%) rotate(${r}deg) scaleX(.1)`, opacity:1 }, { transform:`translate(-50%,-50%) rotate(${r}deg) scaleX(1.3)`, opacity:1, offset:.5 }, { transform:`translate(-50%,-50%) rotate(${r}deg) scaleX(1.5)`, opacity:0 }], 260); fxGone(s, 280);
   }, fxMs(i * 90));
 }
-function fxBolt(at){
+export function fxBolt(at){
   const l = fxLayer(); if(!l) return;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), top = -10, pts = [];
   let x = at.x + (Math.random() * 30 - 15), y = top; pts.push([x, y]);
@@ -102,7 +106,7 @@ function fxBolt(at){
   l.appendChild(svg); fxAnim(svg, [{ opacity:1 }, { opacity:.2 }, { opacity:1 }, { opacity:0 }], 300); setTimeout(() => svg.remove(), fxMs(320));
   const a = $("bt-arena"); if(a) fxAnim(fxEl("fx-flash", 0, 0, { "--c1":"rgba(255,250,200,.55)" }), [{ opacity:1 }, { opacity:0 }], 220);
 }
-function fxRise(kind, at, n){
+export function fxRise(kind, at, n){
   const c = FX_COL[kind];
   for(let i = 0; i < (n || 8); i++){
     const s = fxEl(kind === "holy" ? "fx-plus" : "fx-spark", at.x + (Math.random() * 50 - 25), at.y + 18, { "--c1":i % 2 ? c[0] : c[1] });
@@ -110,26 +114,26 @@ function fxRise(kind, at, n){
   }
   const g = fxEl("fx-aura", at.x, at.y, { "--c1":c[0] }); fxAnim(g, [{ transform:"translate(-50%,-50%) scale(.6)", opacity:0 }, { transform:"translate(-50%,-50%) scale(1.15)", opacity:.9, offset:.4 }, { transform:"translate(-50%,-50%) scale(1.3)", opacity:0 }], 640); fxGone(g, 660);
 }
-function fxShield(at){
+export function fxShield(at){
   const s = fxEl("fx-shield", at.x, at.y, { "--c1":FX_COL.shield[0] });
   fxAnim(s, [{ transform:"translate(-50%,-50%) scale(.4)", opacity:0 }, { transform:"translate(-50%,-50%) scale(1.05)", opacity:1, offset:.35 }, { transform:"translate(-50%,-50%) scale(1)", opacity:.85, offset:.75 }, { transform:"translate(-50%,-50%) scale(1.1)", opacity:0 }], 700); fxGone(s, 720);
 }
-function fxCurse(at){
+export function fxCurse(at){
   const s = fxEl("fx-curse", at.x, at.y, { "--c1":FX_COL.curse[0] });
   fxAnim(s, [{ transform:"translate(-50%,-50%) rotate(0) scale(1.4)", opacity:0 }, { transform:"translate(-50%,-50%) rotate(200deg) scale(1)", opacity:1, offset:.5 }, { transform:"translate(-50%,-50%) rotate(360deg) scale(.4)", opacity:0 }], 600); fxGone(s, 620);
 }
-function fxDrain(to, from){
+export function fxDrain(to, from){
   for(let i = 0; i < 6; i++) setTimeout(() => {
     const s = fxEl("fx-spark", to.x + (Math.random() * 20 - 10), to.y + (Math.random() * 20 - 10), { "--c1":i % 2 ? "#ff3a5a" : "#ff9aaa" });
     fxAnim(s, [{ transform:"translate(-50%,-50%) scale(1)", opacity:1 }, { transform:`translate(calc(-50% + ${from.x - to.x}px), calc(-50% + ${from.y - to.y}px)) scale(.4)`, opacity:.2 }], 380, "ease-in"); fxGone(s, 400);
   }, fxMs(i * 40));
 }
-function fxWave(from){
+export function fxWave(from){
   for(let i = 0; i < 3; i++) setTimeout(() => { const r = fxEl("fx-ring", from.x, from.y, { "--c1":"rgba(255,255,255,.85)" });
     fxAnim(r, [{ transform:"translate(-50%,-50%) scale(.3)", opacity:.9 }, { transform:"translate(-50%,-50%) scale(5)", opacity:0 }], 520); fxGone(r, 540); }, fxMs(i * 110));
 }
 /* 必殺：全畫面橫幅 */
-function fxUltBanner(name, side){
+export function fxUltBanner(name, side){
   const l = fxLayer(); if(!l) return;
   const b = document.createElement("div"); b.className = "fx-ult " + (side === "A" ? "me" : "foe"); b.innerHTML = `<small>必殺</small><b>${esc(name)}</b>`; l.appendChild(b);
   fxAnim(b, [{ transform:"translate(-120%,-50%) skewX(-12deg)", opacity:0 }, { transform:"translate(-50%,-50%) skewX(-12deg)", opacity:1, offset:.25 }, { transform:"translate(-50%,-50%) skewX(-12deg)", opacity:1, offset:.75 }, { transform:"translate(20%,-50%) skewX(-12deg)", opacity:0 }], 900, "ease-in-out");
@@ -138,7 +142,7 @@ function fxUltBanner(name, side){
 }
 
 /* 命中時播放：依技能動畫種類 */
-async function fxImpact(e){
+export async function fxImpact(e){
   const kind = FXS.kind || "slash", to = fxPos(e.t), from = FXS.from ? fxPos(FXS.from) : null; if(!to) return;
   const big = FXS.ult, arena = $("bt-arena");
   if(FX_FLY.has(kind) && from && FXS.first) await fxProjectile(kind, from, to);
@@ -160,35 +164,33 @@ async function fxImpact(e){
 }
 
 /* ---------- 接上 battle.js ---------- */
-(function(){
-  const _unit = btUnitEl, _hp = btSetHp, _play = btPlay;
-  btUnitEl = function(u, side){
-    const d = _unit.apply(this, arguments);
-    d.insertAdjacentHTML("afterbegin", `<i class="fx-base ${side}"></i><span class="fx-pw">⚔ ${fmt(Math.round(u.pw || 0))}</span>`);
-    const bar = d.querySelector(".bt-hpb"); if(bar) bar.insertAdjacentHTML("afterbegin", '<b class="fx-ghost"></b>');
-    return d;
-  };
-  btSetHp = function(id, hp){
-    const u = btEl(id), g = u && u.querySelector(".fx-ghost"), i = u && u.querySelector(".bt-hpb i"), before = i ? i.style.width : "";
-    _hp.apply(this, arguments);
-    if(g){ const now = i.style.width; if(!before){ g.style.width = now; return; }
-      if(parseFloat(now) < parseFloat(before)){ g.style.transition = "none"; g.style.width = before; void g.offsetWidth; g.style.transition = `width ${fxMs(600)}ms ease-in ${fxMs(250)}ms`; g.style.width = now; } else g.style.width = now; }
-  };
-  btPlay = async function(e, init){
-    if(e.k === "use"){
-      document.querySelectorAll(".bt-u.acting").forEach(x => x.classList.remove("acting"));
-      const me = init.find(x => x.id === e.u), el = btEl(e.u); if(el) el.classList.add("acting");
-      FXS = { kind:fxKind(e.id, me && me.style), ult:!!e.ult, from:e.u, name:e.n, first:true, side:me && me.side };
-      if(fxOn()){
-        const at = fxPos(e.u), k = FXS.kind;
-        if(at && !e.basic){ const c = FX_COL[k] || FX_COL.orb, g = fxEl("fx-aura", at.x, at.y, { "--c1":c[0] }); fxAnim(g, [{ transform:"translate(-50%,-50%) scale(.5)", opacity:0 }, { transform:"translate(-50%,-50%) scale(1.2)", opacity:.9, offset:.5 }, { transform:"translate(-50%,-50%) scale(1.4)", opacity:0 }], 500); fxGone(g, 520); }
-        if(e.ult) fxUltBanner(e.n, me && me.side);
-        if(at && k === "wave") fxWave(at);
-      }
-      return _play.apply(this, arguments);
-    }
+btHooks.unitEl = function(u, side, orig){
+  const d = orig(u, side);
+  d.insertAdjacentHTML("afterbegin", `<i class="fx-base ${side}"></i><span class="fx-pw">⚔ ${fmt(Math.round(u.pw || 0))}</span>`);
+  const bar = d.querySelector(".bt-hpb"); if(bar) bar.insertAdjacentHTML("afterbegin", '<b class="fx-ghost"></b>');
+  return d;
+};
+btHooks.setHp = function(id, hp, orig){
+  const u = btEl(id), g = u && u.querySelector(".fx-ghost"), i = u && u.querySelector(".bt-hpb i"), before = i ? i.style.width : "";
+  orig(id, hp);
+  if(g){ const now = i.style.width; if(!before){ g.style.width = now; return; }
+    if(parseFloat(now) < parseFloat(before)){ g.style.transition = "none"; g.style.width = before; void g.offsetWidth; g.style.transition = `width ${fxMs(600)}ms ease-in ${fxMs(250)}ms`; g.style.width = now; } else g.style.width = now; }
+};
+btHooks.play = async function(e, init, orig){
+  if(e.k === "use"){
+    document.querySelectorAll(".bt-u.acting").forEach(x => x.classList.remove("acting"));
+    const me = init.find(x => x.id === e.u), el = btEl(e.u); if(el) el.classList.add("acting");
+    FXS = { kind:fxKind(e.id, me && me.style), ult:!!e.ult, from:e.u, name:e.n, first:true, side:me && me.side };
     if(fxOn()){
-      if(e.k === "hit") await fxImpact(e);
+      const at = fxPos(e.u), k = FXS.kind;
+      if(at && !e.basic){ const c = FX_COL[k] || FX_COL.orb, g = fxEl("fx-aura", at.x, at.y, { "--c1":c[0] }); fxAnim(g, [{ transform:"translate(-50%,-50%) scale(.5)", opacity:0 }, { transform:"translate(-50%,-50%) scale(1.2)", opacity:.9, offset:.5 }, { transform:"translate(-50%,-50%) scale(1.4)", opacity:0 }], 500); fxGone(g, 520); }
+      if(e.ult) fxUltBanner(e.n, me && me.side);
+      if(at && k === "wave") fxWave(at);
+    }
+    return orig(e, init);
+  }
+  if(fxOn()){
+    if(e.k === "hit") await fxImpact(e);
       else if(e.k === "heal"){ const at = fxPos(e.t); if(at) fxRise("holy", at, 8); }
       else if(e.k === "shield"){ const at = fxPos(e.t); if(at) fxShield(at); }
       else if(e.k === "buff"){ const at = fxPos(e.t); if(at) e.up ? fxRise("buff", at, 6) : fxCurse(at); }
@@ -197,10 +199,9 @@ async function fxImpact(e){
       else if(e.k === "revive"){ const at = fxPos(e.t); if(at){ fxRise("holy", at, 14); fxBurst("holy", at, true); } }
       else if(e.k === "dead"){ const at = fxPos(e.t); if(at) fxBurst("dark", at, false); }
     }
-    if(e.k === "round") document.querySelectorAll(".bt-u.acting").forEach(x => x.classList.remove("acting"));
-    return _play.apply(this, arguments);
-  };
-})();
+  if(e.k === "round") document.querySelectorAll(".bt-u.acting").forEach(x => x.classList.remove("acting"));
+  return orig(e, init);
+};
 
 /* ---------- 樣式 ---------- */
 (function(){

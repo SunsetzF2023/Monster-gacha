@@ -1,42 +1,66 @@
+import { $, b64d, esc, hstr, toast } from "../core/util.js";
+import { LEGACY_IDS, S, save } from "../core/state.js";
+import { EI, ENTRIES, ce, entryName, rIdx } from "../core/catalog.js";
+import { teamCards } from "./battle.js";
+import { info } from "../core/stats.js";
+import { dAdd } from "./daily.js";
+import { SFX } from "../core/audio.js";
+import { refresh, refreshLite } from "../main.js";
+import { Cloud } from "../core/cloud.js";
+import { entryCanvas } from "../core/pixel.js";
+import { cardEl, closeSheet, openSheet, sheetHd, vanishCards } from "./components.js";
+import { openChat } from "./chat.js";
+import { showAccount } from "./account.js";
+import { cardFrom } from "../core/gacha.js";
+import { legend } from "./opening.js";
+import { showDetail } from "./detail.js";
+import { fateCard, fateOpts } from "./fate.js";
+
 /* =========================================================
    好友 · 分享 · 禮物
    ・登入雲端帳號：用 UID 加好友會「雙方同時」成為好友，禮物直接寄到對方信箱
    ・沒登入（本機模式）：好友只存在自己的手機，雙方都要加一次；禮物用禮物碼傳送
    加好友：直接輸入 8 位數 UID，或打開對方的邀請連結。
    ========================================================= */
-const SALT = "wanguai-2026-gift";
-const BASE = () => location.href.split("#")[0];
-const s36 = n => (n >>> 0).toString(36);
-const p36 = s => parseInt(s, 36) >>> 0;
-const sig = parts => hstr(parts.join(".") + SALT);
+export const SALT = "wanguai-2026-gift";
+export const BASE = () => location.href.split("#")[0];
+export const s36 = n => (n >>> 0).toString(36);
+export const p36 = s => parseInt(s, 36) >>> 0;
+export const sig = parts => hstr(parts.join(".") + SALT);
 
-function avatarEntry(){
+export function avatarEntry(){
   if(S.avatarChoice && EI[S.avatarChoice]) return EI[S.avatarChoice];
   const f = S.cards.filter(c => c.f), pool = f.length ? f : S.cards;
   if(!pool.length) return EI["ter-bunny|base"] || ENTRIES[0];
   return ce(pool.reduce((a, c) => rIdx(ce(c).r) > rIdx(ce(a).r) ? c : a));
 }
-function friendAva(f){ return EI[f.a || f.avatar] || EI["dq-slime|base"] || ENTRIES[0]; }
-function showcaseSnaps(){
-  const tm = (typeof teamCards === "function" ? teamCards() : []); if(tm.length) return tm.map(c => ({ m:c.m, v:c.v || "base", s:c.sd, n:c.no }));   // 玩家配好的防守隊優先
-  return [...S.cards].sort((a, b) => (b.f - a.f) || rIdx(ce(b).r) - rIdx(ce(a).r) || info(b).pw - info(a).pw).slice(0, 3).map(c => ({ m:c.m, v:c.v || "base", s:c.sd, n:c.no })); }
-function defaultName(uid){ return "玩家" + String(uid).slice(-4); }
+export function friendAva(f){ return EI[f.a || f.avatar] || EI["dq-slime|base"] || ENTRIES[0]; }
+const showcaseHooks = [];
+export function onShowcaseSnaps(fn){ showcaseHooks.push(fn); }
+export function showcaseSnaps(){
+  const tm = (typeof teamCards === "function" ? teamCards() : []);
+  let res = tm.length ? tm.map(c => ({ m:c.m, v:c.v || "base", s:c.sd, n:c.no }))
+    : [...S.cards].sort((a, b) => (b.f - a.f) || rIdx(ce(b).r) - rIdx(ce(a).r) || info(b).pw - info(a).pw).slice(0, 3).map(c => ({ m:c.m, v:c.v || "base", s:c.sd, n:c.no }));
+  showcaseHooks.forEach(fn => { try{ res = fn(res) || res; }catch(e){} });
+  return res;
+}
+export function defaultName(uid){ return "玩家" + String(uid).slice(-4); }
 
 /* ---------- 代碼格式（短） ----------
    UID 邀請： F.<uid>.<等級>.<頭像怪物>.<頭像形態>.<暱稱>
    禮物：     G.<送>.<收>.<怪物>.<形態>.<種子>.<編號>.<簽名>.<暱稱>
    分享卡片： C.<uid>.<怪物>.<形態>.<種子>.<簽名>.<暱稱>
    命運：     R.<名字>（轉世） / P.<名字>（前世） */
-function inviteCode(){ const a = avatarEntry(); return `F.${S.uid}.${S.lv}.${a.m.id}.${a.v.id}.${S.name}`; }
-function inviteLink(){ const a = avatarEntry(); return `${BASE()}#f=${S.uid}.${S.lv}.${a.m.id}.${a.v.id}.${encodeURIComponent(S.name)}`; }
-function giftCode(card, to){
+export function inviteCode(){ const a = avatarEntry(); return `F.${S.uid}.${S.lv}.${a.m.id}.${a.v.id}.${S.name}`; }
+export function inviteLink(){ const a = avatarEntry(); return `${BASE()}#f=${S.uid}.${S.lv}.${a.m.id}.${a.v.id}.${encodeURIComponent(S.name)}`; }
+export function giftCode(card, to){
   const gid = s36(Date.now()) + Math.random().toString(36).slice(2, 5), p = [S.uid, to, card.m, card.v || "base", s36(card.sd), gid];
   return "G." + p.join(".") + "." + sig([...p, S.name]) + "." + S.name;
 }
-function cardCode(card){ const p = [S.uid, card.m, card.v || "base", s36(card.sd)]; return "C." + p.join(".") + "." + sig([...p, S.name]) + "." + S.name; }
+export function cardCode(card){ const p = [S.uid, card.m, card.v || "base", s36(card.sd)]; return "C." + p.join(".") + "." + sig([...p, S.name]) + "." + S.name; }
 
 /* 解析：UID、連結、短代碼、舊版長代碼都可以 */
-function parseInput(txt){
+export function parseInput(txt){
   txt = String(txt || "").trim();
   if(/^\d{8}$/.test(txt)) return { type:"f", uid:txt };
   let body = txt;
@@ -57,8 +81,8 @@ function parseInput(txt){
   throw 0;
 }
 /* 舊版（v3/v4）長代碼 */
-function verifyOld(o){ const { h, ...rest } = o; return h === hstr(JSON.stringify(rest) + SALT); }
-function unsnap(o){
+export function verifyOld(o){ const { h, ...rest } = o; return h === hstr(JSON.stringify(rest) + SALT); }
+export function unsnap(o){
   if(!o) return null;
   const m = o.i !== undefined ? LEGACY_IDS[o.i] : o.m, v = o.v || "base";
   if(!m || !EI[m + "|" + v]) return null;
@@ -66,24 +90,24 @@ function unsnap(o){
 }
 
 /* ---------- 複製 / 系統分享 ---------- */
-function copyText(t, msg){
+export function copyText(t, msg){
   const done = () => toast(msg || "已複製，貼給好友吧");
   if(navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, () => fallbackCopy(t, done)); else fallbackCopy(t, done);
 }
-function fallbackCopy(t, cb){ const a = document.createElement("textarea"); a.value = t; a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); try{ document.execCommand("copy"); cb(); }catch(e){ prompt("請手動複製：", t); } a.remove(); }
-async function shareText(title, text, url){
+export function fallbackCopy(t, cb){ const a = document.createElement("textarea"); a.value = t; a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); try{ document.execCommand("copy"); cb(); }catch(e){ prompt("請手動複製：", t); } a.remove(); }
+export async function shareText(title, text, url){
   dAdd("share", 1); S.shared++; save();
   if(navigator.share){ try{ await navigator.share({ title, text, url }); return; }catch(e){ if(e && e.name === "AbortError") return; } }
   copyText(url ? text + "\n" + url : text);
 }
-function shareCard(card){
+export function shareCard(card){
   const e = ce(card);
   shareText("萬怪之一", `我在《萬怪之一》抽到了 ${e.r}「${entryName(e)}」！戰力 ${info(card).pw}，你也來試試？`, BASE() + "#c=" + encodeURIComponent(cardCode(card).slice(2)));
 }
-function shareInvite(){ shareText("萬怪之一", `來《萬怪之一》加我好友！我的 UID：${S.uid}`, inviteLink()); }
+export function shareInvite(){ shareText("萬怪之一", `來《萬怪之一》加我好友！我的 UID：${S.uid}`, inviteLink()); }
 
 /* ---------- 好友 ---------- */
-function addFriend(x, quiet){
+export function addFriend(x, quiet){
   const uid = String(x.uid || "");
   if(!/^\d{8}$/.test(uid)){ toast("UID 是 8 位數字"); return false; }
   if(uid === S.uid){ toast("這是你自己的 UID"); return false; }
@@ -97,7 +121,7 @@ function addFriend(x, quiet){
   save(); refreshLite(); return !old;
 }
 /* 用 UID 加好友：登入時走雲端（雙向），否則加到本機 */
-async function addByUid(uid, name, extra = {}, quiet = false){
+export async function addByUid(uid, name, extra = {}, quiet = false){
   uid = String(uid || "").trim();
   if(!/^\d{8}$/.test(uid)){ toast("UID 是 8 位數字，請再確認"); return null; }
   if(uid === S.uid){ toast("這是你自己的 UID"); return null; }
@@ -112,7 +136,7 @@ async function addByUid(uid, name, extra = {}, quiet = false){
   return addFriend({ uid, name, ...extra }) ? "local" : "exists";
 }
 /* 在線狀態：對方開著遊戲時每 45 秒回報一次；100 秒內有回報就算在線 */
-function presence(f){
+export function presence(f){
   const s = f.seen_ago;
   if(s === undefined || s === null) return { on:false, text:"" };
   if(s < 100) return { on:true, text:"在線" };
@@ -121,14 +145,14 @@ function presence(f){
   return { on:false, text:`${Math.round(s / 86400)} 天前在線` };
 }
 /* ---------- 好友備註：存在存檔的 S.notes（以 UID 為鍵），會跟著雲端存檔同步，重新整理、換裝置都還在 ---------- */
-function applyNote(f){
+export function applyNote(f){
   if(!f) return f;
   if(f.realName === undefined) f.realName = f.name || "";
   const n = S.notes && S.notes[f.uid];
   f.name = n || f.realName || defaultName(f.uid);
   return f;
 }
-function editNote(f, after){
+export function editNote(f, after){
   S.notes = S.notes || {};
   const cur = S.notes[f.uid] || "";
   const v = prompt(`給 ${f.realName || f.name || defaultName(f.uid)} 設定備註（最多 16 字，留空 = 取消備註）`, cur);
@@ -141,7 +165,7 @@ function editNote(f, after){
   save(); SFX.tap(); toast(t ? `已設定備註：${t}` : "已取消備註");
   if(after) after();
 }
-function friendRow(f, cloud){
+export function friendRow(f, cloud){
   applyNote(f);
   const d = document.createElement("div"); d.className = "panel frow"; d.style.alignItems = "flex-start";
   const pr = cloud ? presence(f) : null, un = cloud ? (Cloud.unread[f.id] || 0) : 0;
@@ -161,12 +185,15 @@ function friendRow(f, cloud){
     else { S.friends = S.friends.filter(x => x.uid !== f.uid); save(); }
     showFriends(); refreshLite();
   });
+  friendRowHooks.forEach(fn => { try{ fn(d, f, cloud); }catch(e){} });
   return d;
 }
+const friendRowHooks = [];
+export function onFriendRow(fn){ friendRowHooks.push(fn); }
 /* 排序：有未讀的 → 在線的 → 最近上線的 */
-function sortFriends(list){ return list.slice().sort((a, b) => ((Cloud.unread[b.id] || 0) > 0) - ((Cloud.unread[a.id] || 0) > 0) || presence(b).on - presence(a).on || (a.seen_ago ?? 1e9) - (b.seen_ago ?? 1e9)); }
+export function sortFriends(list){ return list.slice().sort((a, b) => ((Cloud.unread[b.id] || 0) > 0) - ((Cloud.unread[a.id] || 0) > 0) || presence(b).on - presence(a).on || (a.seen_ago ?? 1e9) - (b.seen_ago ?? 1e9)); }
 /* 畫好友列表；開著好友頁時會每 20 秒左右自動更新在線狀態 */
-function fillFriendList(L){
+export function fillFriendList(L){
   const renderLocal = () => { S.friends.forEach(f => L.appendChild(friendRow(f, false))); };
   if(!Cloud.loggedIn){ L.innerHTML = ""; if(!S.friends.length) L.innerHTML = `<div class="empty" style="padding:20px 0">還沒有好友</div>`; renderLocal(); return Promise.resolve(); }
   return Promise.all([Cloud.loadFriends(), Cloud.loadUnread()]).then(([list]) => {
@@ -177,7 +204,7 @@ function fillFriendList(L){
     refreshLite();
   }).catch(e => { if(L.isConnected){ L.innerHTML = `<p class="muted">雲端好友載入失敗：${esc(e.message)}</p>`; renderLocal(); } });
 }
-function showFriends(){
+export function showFriends(){
   const cloud = Cloud.loggedIn;
   openSheet(sheetHd("好友") + `<div class="panel" style="padding:14px;margin-bottom:12px">
       <div class="muted">我的 UID</div>
@@ -196,7 +223,7 @@ function showFriends(){
   fillFriendList($("fr-list"));
 }
 /* 有人加了我 → 提醒把我的 UID 也傳回去 */
-function addedSheet(name){
+export function addedSheet(name){
   openSheet(sheetHd("已加好友 🎉") + `<p style="font-size:15px;margin:6px 0 10px">你已經把 <b>${esc(name)}</b> 加為好友。</p>
     <p class="muted">好友列表存在各自的手機裡。想讓對方也看到你，請把你的 UID 或邀請連結傳給他。</p>
     <div class="panel" style="padding:12px 14px;margin-top:10px;display:flex;align-items:center;gap:10px"><div class="uid" style="flex:1">${S.uid}</div><button class="obtn" type="button" id="ad-copy" style="padding:6px 14px">複製</button></div>
@@ -206,12 +233,12 @@ function addedSheet(name){
 }
 
 /* ---------- 禮物 ---------- */
-async function allFriends(){
+export async function allFriends(){
   let list = [];
   if(Cloud.loggedIn){ try{ list = (Cloud.friends || await Cloud.loadFriends()).slice(); }catch(e){} }
   return list.concat(S.friends.filter(f => !list.some(x => x.uid === f.uid)));
 }
-async function giftPick(card){
+export async function giftPick(card){
   const list = await allFriends();
   if(!list.length){ toast("先加好友才能送卡"); showFriends(); return; }
   openSheet(sheetHd("送給誰？") + `<div id="gp"></div>`);
@@ -219,14 +246,14 @@ async function giftPick(card){
     b.innerHTML = `<div class="av"></div><div class="grow"><b>${f.id ? "☁ " : ""}${esc(f.name || defaultName(f.uid))}</b><small>UID ${esc(f.uid)}${f.id ? " · 直接寄到禮物箱" : " · 用禮物碼傳送"}</small></div>`; b.querySelector(".av").appendChild(entryCanvas(friendAva(f)));
     b.addEventListener("click", () => makeGift(card, f)); $("gp").appendChild(b); });
 }
-function giftChooseCard(f){
+export function giftChooseCard(f){
   const pool = [...S.cards].sort((a, b) => b.u - a.u).slice(0, 60);
   openSheet(sheetHd(`送卡給 ${esc(f.name)}`) + `<p class="muted">選一張卡（最近的 60 張）</p><div class="grid g3" id="gc" style="margin-top:10px"></div>`);
   if(!pool.length) $("gc").innerHTML = `<div class="empty">還沒有卡</div>`;
   pool.forEach(c => $("gc").appendChild(cardEl(c, { mini:1, onClick:() => makeGift(c, f) })));
 }
-const GIVING = new Set();
-async function makeGift(card, f){
+export const GIVING = new Set();
+export async function makeGift(card, f){
   if(GIVING.has(card.u)) return;
   const live = S.cards.find(c => c.u === card.u);
   if(!live){ toast("這張卡已經不在了"); return; }
@@ -252,7 +279,7 @@ async function makeGift(card, f){
   $("g-copy").addEventListener("click", () => copyText(code));
   $("g-share").addEventListener("click", () => shareText("萬怪之一", `${S.name} 送你一張 ${e.r}「${nm}」！`, url));
 }
-function redeemGift(g){
+export function redeemGift(g){
   if(String(g.to) !== S.uid) return toast("這份禮物不是送給你的");
   if(S.redeemed.includes(g.gid)) return toast("這份禮物已經領過了");
   if(!EI[g.m + "|" + g.v]) return toast("禮物碼無效");
@@ -263,7 +290,7 @@ function redeemGift(g){
   const e = ce(c); SFX.reveal(e.r); toast(`收到 ${c.from} 的 ${e.r}「${entryName(e)}」！`);
   if(rIdx(e.r) >= 3) legend(c);
 }
-function redeemOld(o){
+export function redeemOld(o){
   if(String(o.to) !== S.uid) return toast("這份禮物不是送給你的");
   if(S.redeemed.includes(o.g)) return toast("這份禮物已經領過了");
   const c = unsnap(o.c); if(!c) return toast("禮物碼無效");
@@ -272,7 +299,7 @@ function redeemOld(o){
 /* 信箱（原本的禮物箱）已移到 src/ui/mailbox.js：開發團隊的信、好友送卡、歷史、兌換紀錄 */
 
 /* ---------- 打開連結 / 貼上代碼後的處理 ---------- */
-function handleParsed(p){
+export function handleParsed(p){
   switch(p.type){
     case "f": {
       if(Cloud.loggedIn){ addByUid(p.uid, p.name, { lv:p.lv, a:p.a }); break; }
@@ -290,7 +317,7 @@ function handleParsed(p){
     case "oldc": { const c = unsnap(p.o.c); if(c) showDetail(c, { ro:1, owner:`${p.o.n}（UID ${p.o.u}）分享的卡` }); break; }
   }
 }
-function handleHash(){
+export function handleHash(){
   if(!location.hash || location.hash.length < 4) return;
   const h = location.hash; history.replaceState(null, "", BASE());
   try{ handleParsed(parseInput(h)); }catch(e){ toast("連結無效"); }

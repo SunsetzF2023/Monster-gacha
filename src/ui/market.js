@@ -1,19 +1,29 @@
+import { THEMES } from "../core/gacha.js";
+import { S, save } from "../core/state.js";
+import { dAdd } from "./daily.js";
+import { SFX, vib } from "../core/audio.js";
+import { $, fmt, hms, rng, toast } from "../core/util.js";
+import { PACKS } from "../data/registry.js";
+import { refresh } from "../main.js";
+import { packEl } from "./components.js";
+import { fateSheet } from "./fate.js";
+
 /* =========================================================
    市場：等級禮包、免費基礎包、每 5 分鐘刷新的貨架、碎片兌換
    ========================================================= */
-const MK_INT = 60 * 1000, MK_CAP = 30, SHELF_INT = 5 * 60 * 1000;   // 貨架每 5 分鐘重新上架
-const EXCH = [["lucky",800],["variant",1200],["gamble",1500],["super",2000],["gold",6000],["legend",25000]];   // v34 漲價：熔煉 1 個基礎包約得 12~18 碎片
-const EXCH_QTY = [1, 10, 50, 100];
-const SHELF_POOL = () => ["basic","basic","basic", ...THEMES, ...THEMES, "critter","critter","slime","mini","africa"];
-const SHELF_RARE = ["lucky","variant","super"];   // 每次貨架有 15% 機率出現 1 格稀有包（黃金包、傳說包不會上架）
+export const MK_INT = 60 * 1000, MK_CAP = 30, SHELF_INT = 5 * 60 * 1000;   // 貨架每 5 分鐘重新上架
+export const EXCH = [["lucky",800],["variant",1200],["gamble",1500],["super",2000],["gold",6000],["legend",25000]];   // v34 漲價：熔煉 1 個基礎包約得 12~18 碎片
+export const EXCH_QTY = [1, 10, 50, 100];
+export const SHELF_POOL = () => ["basic","basic","basic", ...THEMES, ...THEMES, "critter","critter","slime","mini","africa"];
+export const SHELF_RARE = ["lucky","variant","super"];   // 每次貨架有 15% 機率出現 1 格稀有包（黃金包、傳說包不會上架）
 
 /* 等級禮包：Lv30 起，每升 10 級可以領 1 個黃金包（可以囤著，按住按鈕領取） */
-const LVG_START = 30, LVG_STEP = 10, LVG_PACK = "gold", HOLD_MS = 650;
-function lvGiftTotal(){ return S.lv >= LVG_START ? Math.floor((S.lv - LVG_START) / LVG_STEP) + 1 : 0; }
-function lvGiftAvail(){ return Math.max(0, lvGiftTotal() - (S.lvGift || 0)); }
+export const LVG_START = 30, LVG_STEP = 10, LVG_PACK = "gold", HOLD_MS = 650;
+export function lvGiftTotal(){ return S.lv >= LVG_START ? Math.floor((S.lv - LVG_START) / LVG_STEP) + 1 : 0; }
+export function lvGiftAvail(){ return Math.max(0, lvGiftTotal() - (S.lvGift || 0)); }
 /* 長按按鈕：按住 ms 毫秒才觸發 onHold，中途放開就取消；按鈕上的進度條會跟著填滿。
    觸發後 b._held 會記下時間，讓同一次按壓之後的 click 可以略過（避免「長按領全部」又多領一次）。 */
-function holdButton(b, onHold, ms = HOLD_MS){
+export function holdButton(b, onHold, ms = HOLD_MS){
   let timer = null, t0 = 0, raf = 0;
   const stop = () => { clearTimeout(timer); cancelAnimationFrame(raf); b.style.setProperty("--p", "0%"); b.classList.remove("holding"); };
   const tick = () => { const p = Math.min(1, (Date.now() - t0) / ms); b.style.setProperty("--p", p * 100 + "%"); if(p < 1) raf = requestAnimationFrame(tick); };
@@ -21,15 +31,15 @@ function holdButton(b, onHold, ms = HOLD_MS){
   ["pointerup", "pointerleave", "pointercancel"].forEach(n => b.addEventListener(n, stop));
   b.addEventListener("contextmenu", ev => ev.preventDefault());
 }
-const justHeld = b => b._held && Date.now() - b._held < 900;
+export const justHeld = b => b._held && Date.now() - b._held < 900;
 
 /* 領取等級禮包：預設一次領光所有待領的（長按按鈕） */
-function claimLvGift(){
+export function claimLvGift(){
   const n = lvGiftAvail(); if(n <= 0) return;
   S.lvGift = (S.lvGift || 0) + n; S.packs[LVG_PACK] = (S.packs[LVG_PACK] || 0) + n; dAdd("market", n);
   save(); SFX.coin(); vib(n > 1 ? [30, 40, 60] : 40); toast(`獲得 ${PACKS[LVG_PACK].n} ×${n}`); refresh();
 }
-function renderLvGift(){
+export function renderLvGift(){
   const box = $("m-lvgift"); if(!box) return;
   if(!box.dataset.built){
     box.dataset.built = 1;
@@ -43,10 +53,10 @@ function renderLvGift(){
   $("lg-t").textContent = av ? `Lv${LVG_START} 起，每升 ${LVG_STEP} 級可免費領 1 個` : `再升到 Lv${next} 可免費領取（現在 Lv${S.lv}）`;
   const b = $("lg-b"); b.disabled = !av; b.querySelector("span").textContent = av > 1 ? `長按領取全部（${av}）` : av ? "長按領取" : "尚未解鎖";
 }
-const DARK_SHELF = ["gold","super","boss","legend","space","variant","night","gamble","ancient"];
+export const DARK_SHELF = ["gold","super","boss","legend","space","variant","night","gamble","ancient"];
 
-function mkTick(){ const now = Date.now(), m = S.mk; if(m.stock >= MK_CAP){ m.t = now; return; } const n = Math.floor((now - m.t) / MK_INT); if(n > 0){ m.stock = Math.min(MK_CAP, m.stock + n); m.t = m.stock >= MK_CAP ? now : m.t + n * MK_INT; } }
-function shelf(){
+export function mkTick(){ const now = Date.now(), m = S.mk; if(m.stock >= MK_CAP){ m.t = now; return; } const n = Math.floor((now - m.t) / MK_INT); if(n > 0){ m.stock = Math.min(MK_CAP, m.stock + n); m.t = m.stock >= MK_CAP ? now : m.t + n * MK_INT; } }
+export function shelf(){
   const slot = Math.floor(Date.now() / SHELF_INT);
   if(S.shelf) S.shelf.items = S.shelf.items.filter(x => PACKS[x.k]);
   if(!S.shelf || S.shelf.slot !== slot){
@@ -58,7 +68,7 @@ function shelf(){
   return S.shelf;
 }
 
-function renderMkt(){
+export function renderMkt(){
   mkTick(); renderLvGift(); const fr = $("m-free");
   if(!fr.dataset.built){
     fr.innerHTML = `<div id="mf-p"></div><div class="grow"><h3>基礎包<small id="mf-s"></small></h3><p>每 1 分鐘補充 1 包 · <span id="mf-t"></span></p><button class="pbtn dark hold" type="button" id="mf-b"><i></i><span>免費領取</span></button></div>`;
@@ -110,9 +120,9 @@ function renderMkt(){
     });
   }
 }
-function claimAllFree(){
+export function claimAllFree(){
   mkTick(); const n = S.mk.stock; if(n <= 0) return;
   if(n >= MK_CAP) S.mk.t = Date.now(); S.mk.stock = 0; S.packs.basic = (S.packs.basic || 0) + n; dAdd("market", n);
   save(); SFX.coin(); vib(n > 1 ? [30, 40, 60] : 40); toast(`領取基礎包 ×${n}`); refresh();
 }
-function claimFree(){ mkTick(); if(S.mk.stock <= 0) return; if(S.mk.stock >= MK_CAP) S.mk.t = Date.now(); S.mk.stock--; S.packs.basic = (S.packs.basic || 0) + 1; dAdd("market", 1); save(); SFX.coin(); toast("領取基礎包 ×1"); refresh(); }
+export function claimFree(){ mkTick(); if(S.mk.stock <= 0) return; if(S.mk.stock >= MK_CAP) S.mk.t = Date.now(); S.mk.stock--; S.packs.basic = (S.packs.basic || 0) + 1; dAdd("market", 1); save(); SFX.coin(); toast("領取基礎包 ×1"); refresh(); }

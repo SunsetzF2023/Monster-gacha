@@ -1,3 +1,5 @@
+import { addGame } from "../registry.js";
+
 /* 貓咪大戰爭
    欄位說明見 angry-birds.js */
 addGame("貓咪大戰爭", {

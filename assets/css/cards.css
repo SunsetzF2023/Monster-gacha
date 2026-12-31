@@ -36,9 +36,10 @@
 /* ---------- 小卡 ---------- */
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .grid.g3{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.mc{min-width:0;color:var(--card-ink);background:#efe6d2;border-radius:14px;padding:5px;position:relative;cursor:pointer;box-shadow:0 3px 0 #d6cab2,0 6px 14px rgba(70,50,20,.08);transition:transform .15s}
+.mc{min-width:0;color:var(--card-ink);background:#efe6d2;border-radius:14px;padding:5px;position:relative;cursor:pointer;box-shadow:0 3px 0 #d6cab2,0 6px 14px rgba(70,50,20,.10),inset 0 1px 0 rgba(255,255,255,.5);transition:transform .15s,box-shadow .15s}
+.mc:hover{transform:translateY(-2px)}
 .mc:active{transform:scale(.97)}
-.mc .art{position:relative;border:3px solid #1d1a24;border-radius:10px;overflow:hidden;background:#8fd3ff}
+.mc .art{position:relative;border:2px solid rgba(29,26,36,.88);border-radius:10px;overflow:hidden;background:#8fd3ff}
 .mc .art canvas{width:100%}
 .mc .no{position:absolute;bottom:4px;left:6px;font-size:8px;font-weight:800;color:#fff;letter-spacing:1px;text-shadow:0 1px 0 rgba(0,0,0,.7);font-family:ui-monospace,Menlo,monospace;opacity:.9}
 .mc .fm{position:absolute;top:4px;left:5px;font-size:10px;font-weight:900;padding:1px 6px;border-radius:999px;background:rgba(20,15,30,.6);color:#fff;letter-spacing:1px}
@@ -52,7 +53,7 @@
 .pill.UR{background:var(--rainbow);background-size:200% 100%;animation:slide 3s linear infinite;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.35)}
 .holo{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.6) 45%,transparent 58%);background-size:260% 100%;animation:shine 3.2s ease-in-out infinite;mix-blend-mode:overlay}
 .mc.UR .holo,.dcard.UR .holo{background:linear-gradient(115deg,rgba(255,0,128,.3),rgba(255,200,0,.3),rgba(0,255,160,.3),rgba(0,160,255,.3),rgba(180,0,255,.3),rgba(255,0,128,.3));background-size:300% 300%;animation:holo2 4s linear infinite;mix-blend-mode:color-dodge}
-.mc .info{margin-top:5px;border:3px solid #1d1a24;border-radius:10px;padding:7px 9px;position:relative;
+.mc .info{margin-top:5px;border:2px solid rgba(29,26,36,.88);border-radius:10px;padding:7px 9px;position:relative;
   background:#f4ead6;background-image:repeating-linear-gradient(0deg,rgba(120,90,40,.05) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(120,90,40,.05) 0 1px,transparent 1px 3px)}
 .mc .info b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:30px}
 .mc .info small{display:block;font-size:11px;color:#8a7c66;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:30px}

@@ -1,3 +1,7 @@
+import { info } from "../core/stats.js";
+import { ce } from "../core/catalog.js";
+import { TRAITS } from "./flavor.js";
+
 /* =========================================================
    戰鬥技能資料
    每張卡有 4 個技能：
@@ -11,7 +15,7 @@
    ========================================================= */
 
 /* 對外公開的表（其餘的簡寫都包在下面的封閉區塊裡，不會和別的檔案撞名） */
-const SKILLS = {}, SPECIES_SKILL = {}, ULT_BY_TALENT = {};
+export const SKILLS = {}, SPECIES_SKILL = {}, ULT_BY_TALENT = {};
 (function(){
 /* ---------- 效果的簡寫 ----------
    D(倍率, 選項)      傷害。選項：st 'atk'物理(預設)/'mag'魔法、hits 連擊數、pierce 無視防禦比例、drain 吸血比例、crit 必定暴擊
@@ -176,7 +180,7 @@ ult("u_night",    "夜襲",       "foe",    [D(2.1, { pierce:.3 })]);
 })();
 
 /* ---------- 取得一張卡的 4 個技能 ---------- */
-function skillsOf(card){
+export function skillsOf(card){
   const I = info(card), e = ce(card), m = e.m, v = e.v;
   const a = I.st[1], s = I.st[5], g = I.st[3], style = a >= s && a >= g ? "atk" : s >= g ? "spd" : "mag";
   const sp = SKILLS[SPECIES_SKILL[m.t]] || SKILLS["sp_" + style];
@@ -186,8 +190,8 @@ function skillsOf(card){
 }
 
 /* ---------- 自動產生技能說明 ---------- */
-const SK_STAT = { atk:"攻擊", def:"防禦", mag:"魔力", spd:"速度", luck:"運氣" };
-function skillDesc(s){
+export const SK_STAT = { atk:"攻擊", def:"防禦", mag:"魔力", spd:"速度", luck:"運氣" };
+export function skillDesc(s){
   const tg = { foe:"單體", foeLow:"血最少的敵人", foes:"全體敵人", self:"自己", ally:"血最少的隊友", allies:"全體隊友" }[s.tgt];
   const out = [];
   s.fx.forEach(f => {

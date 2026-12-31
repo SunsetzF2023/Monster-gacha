@@ -1,3 +1,5 @@
+import { addGame } from "../registry.js";
+
 /* 憤怒鳥
    怪物欄位：id 代號(發布後不要改) | n 名稱 | r 稀有度 N/R/SR/SSR/UR | t 像素模板 | c [主色,副色,點綴色] | d 簡介
    選填：k "critter"小動物 / "boss"頭目 | gold:1 金色 | s 場景 | p 地點 | q 專屬台詞 */

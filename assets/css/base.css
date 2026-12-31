@@ -3,50 +3,53 @@
    想改配色，改下面的變數就好
    ========================================================= */
 :root{
-  --gold:#b8893d;--nav:#2a2140;--nav2:#3a2f57;--card-ink:#231d2e;
+  --gold:#c49035;--nav:#251c38;--nav2:#362a52;--card-ink:#231d2e;
   --N:#b3ab9d;--R:#3f7fe0;--SR:#3fae6a;--SSR:#e0a630;--E:#9a5ce6;--L:#ff6bb0;--UR:#ff4f8b;--M:#ff4a3a;
   --rainbow:linear-gradient(90deg,#ff6b9d,#ffb35c,#ffe66b,#7be07b,#5cc8ff,#b07cff,#ff6b9d);
 }
 /* 淺色 */
 :root,:root[data-theme=light]{
   color-scheme:light;
-  --bg:#f3efe6;--gridc:rgba(0,0,0,.028);--ink:#231d2e;--sub:#857c70;--line:#e3d9c6;
-  --p1:#fffdf8;--p2:#f7f1e4;--s1:#ffffff;--s2:#f8f3ea;--field:#fffdf8;--fieldtx:#5b5247;--barbg:#e8e0d0;
-  --tray1:#efe3c9;--tray2:#e8d9b9;--trayink:#5b4a2a;--task1:#fbf3e2;--task2:#f6ecd8;--taskline:#e2d3b3;
-  --white:#ffffff;--fade:rgba(243,239,230,.92);--segoff:#e6dfd2;--on-bg:#231d2e;--on-tx:#ffffff;
-  --sbtn1:#fffaf0;--sbtn2:#efe4cf;--sbtnline:#e3d3b3;--icon:#6b5a3a;--shadow:rgba(80,60,20,.08);--accent:#9a6a1c;
+  --bg:#f6f1e7;--gridc:rgba(90,70,40,.032);--ink:#221c2c;--sub:#7d7366;--line:#e4dac7;
+  --p1:#fffdf9;--p2:#f7f0e2;--s1:#ffffff;--s2:#f8f2e7;--field:#fffdf8;--fieldtx:#564d42;--barbg:#e6decb;
+  --tray1:#efe2c6;--tray2:#e6d5b2;--trayink:#564526;--task1:#fcf5e6;--task2:#f6ecda;--taskline:#e2d2b0;
+  --white:#ffffff;--fade:rgba(246,241,231,.92);--segoff:#e5ddd0;--on-bg:#231d2e;--on-tx:#ffffff;
+  --sbtn1:#fffcf4;--sbtn2:#efe3cb;--sbtnline:#dfd0ae;--icon:#615032;--shadow:rgba(60,45,15,.08);--accent:#9a6a1c;
 }
 /* 深色（手動選擇） */
 :root[data-theme=dark]{
   color-scheme:dark;
-  --bg:#15121b;--gridc:rgba(255,255,255,.035);--ink:#efe8dc;--sub:#9a90a6;--line:#3a3346;
-  --p1:#262130;--p2:#1f1b28;--s1:#2a2434;--s2:#201b29;--field:#2c2637;--fieldtx:#ddd3e6;--barbg:#3a3346;
-  --tray1:#2a2333;--tray2:#221c2a;--trayink:#e0cf9f;--task1:#2c2533;--task2:#252030;--taskline:#463c50;
-  --white:#2a2434;--fade:rgba(21,18,27,.94);--segoff:#3a3346;--on-bg:#f1c45b;--on-tx:#231d2e;
-  --sbtn1:#2e2838;--sbtn2:#231e2c;--sbtnline:#463c50;--icon:#e0cf9f;--shadow:rgba(0,0,0,.35);--accent:#f1c45b;
+  --bg:#120f1a;--gridc:rgba(255,255,255,.03);--ink:#f0e9de;--sub:#9b90aa;--line:#352e44;
+  --p1:#221d2e;--p2:#1a1624;--s1:#272133;--s2:#1d1828;--field:#282235;--fieldtx:#dfd5ea;--barbg:#352e44;
+  --tray1:#251f32;--tray2:#1c1726;--trayink:#e4d3a3;--task1:#282132;--task2:#201b2b;--taskline:#423850;
+  --white:#272133;--fade:rgba(18,15,26,.94);--segoff:#352e44;--on-bg:#f1c45b;--on-tx:#231d2e;
+  --sbtn1:#2b2538;--sbtn2:#201b2b;--sbtnline:#433954;--icon:#e4d3a3;--shadow:rgba(0,0,0,.42);--accent:#f1c45b;
 }
 /* 深色（跟隨系統） */
 @media (prefers-color-scheme:dark){
   :root[data-theme=auto]{
     color-scheme:dark;
-    --bg:#15121b;--gridc:rgba(255,255,255,.035);--ink:#efe8dc;--sub:#9a90a6;--line:#3a3346;
-    --p1:#262130;--p2:#1f1b28;--s1:#2a2434;--s2:#201b29;--field:#2c2637;--fieldtx:#ddd3e6;--barbg:#3a3346;
-    --tray1:#2a2333;--tray2:#221c2a;--trayink:#e0cf9f;--task1:#2c2533;--task2:#252030;--taskline:#463c50;
-    --white:#2a2434;--fade:rgba(21,18,27,.94);--segoff:#3a3346;--on-bg:#f1c45b;--on-tx:#231d2e;
-    --sbtn1:#2e2838;--sbtn2:#231e2c;--sbtnline:#463c50;--icon:#e0cf9f;--shadow:rgba(0,0,0,.35);--accent:#f1c45b;
+    --bg:#120f1a;--gridc:rgba(255,255,255,.03);--ink:#f0e9de;--sub:#9b90aa;--line:#352e44;
+    --p1:#221d2e;--p2:#1a1624;--s1:#272133;--s2:#1d1828;--field:#282235;--fieldtx:#dfd5ea;--barbg:#352e44;
+    --tray1:#251f32;--tray2:#1c1726;--trayink:#e4d3a3;--task1:#282132;--task2:#201b2b;--taskline:#423850;
+    --white:#272133;--fade:rgba(18,15,26,.94);--segoff:#352e44;--on-bg:#f1c45b;--on-tx:#231d2e;
+    --sbtn1:#2b2538;--sbtn2:#201b2b;--sbtnline:#433954;--icon:#e4d3a3;--shadow:rgba(0,0,0,.42);--accent:#f1c45b;
   }
 }
 
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{background:var(--bg)}
 body{color:var(--ink);font-family:-apple-system,"PingFang TC","PingFang SC","Noto Sans TC","Microsoft JhengHei",sans-serif;
-  background-image:linear-gradient(var(--gridc) 1px,transparent 1px),linear-gradient(90deg,var(--gridc) 1px,transparent 1px);
-  background-size:22px 22px;min-height:100vh;user-select:none;-webkit-user-select:none;overflow-x:hidden;transition:background-color .3s,color .3s}
+  background-image:radial-gradient(ellipse 80% 45% at 50% 0%,rgba(241,196,91,.10),transparent 65%),linear-gradient(var(--gridc) 1px,transparent 1px),linear-gradient(90deg,var(--gridc) 1px,transparent 1px);
+  background-size:100% 100%,22px 22px,22px 22px;min-height:100dvh;user-select:none;-webkit-user-select:none;overflow-x:hidden;transition:background-color .3s,color .3s}
 canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
 input,textarea,select{font-family:inherit}
-.app{max-width:520px;margin:0 auto;padding:18px 16px 160px;position:relative}
-.page{display:none}.page.on{display:block;animation:fade .25s}
+.app{width:100%;max-width:440px;min-height:100dvh;margin:0 auto;padding:12px 14px calc(132px + env(safe-area-inset-bottom));position:relative;background:transparent}
+@media (min-width:500px){
+  .app{border-left:1px solid var(--line);border-right:1px solid var(--line);box-shadow:0 0 60px var(--shadow);background:linear-gradient(180deg,rgba(255,255,255,.02),transparent 40%)}
+}
+.page{display:none}.page.on{display:block;animation:fade .22s ease-out}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes slide{to{background-position:200% 0}}
 @keyframes shine{from{background-position:130% 0}to{background-position:-130% 0}}

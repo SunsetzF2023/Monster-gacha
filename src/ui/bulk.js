@@ -1,10 +1,23 @@
+import { ownedKeys, totalPacks } from "./home.js";
+import { $, sleep, toast } from "../core/util.js";
+import { go, refresh } from "../main.js";
+import { SFX } from "../core/audio.js";
+import { ORDER, ce, ownedEntries, rBlank, rIdx } from "../core/catalog.js";
+import { S, SAVE_SOFT, saveSize, saveWarn } from "../core/state.js";
+import { OPEN_MAX, openPacks, pendingLv, rwText } from "../core/gacha.js";
+import { info } from "../core/stats.js";
+import { cardEl, packEl } from "./components.js";
+import { legend } from "./opening.js";
+import { showFurnace, smeltable } from "./dex.js";
+import { playLevelUps } from "./lvup.js";
+
 /* =========================================================
    一鍵開包：把所有卡包（包括升級送的）一次開完，直接看總結
    ========================================================= */
-const BULK_SHOW = 60;   // 總結頁最多顯示幾張重點卡
-let bulkBusy = false; const BK_LV = [];
+export const BULK_SHOW = 60;   // 總結頁最多顯示幾張重點卡
+export let bulkBusy = false; export const BK_LV = [];
 
-async function bulkOpen(){
+export async function bulkOpen(){
   if(bulkBusy) return;
   if(!totalPacks()){ toast("沒有卡包了，去市場領取吧"); go("mkt"); return; }
   bulkBusy = true; SFX.init();
@@ -76,7 +89,7 @@ async function bulkOpen(){
   if(saveSize() > SAVE_SOFT) setTimeout(() => saveWarn(saveSize(), null), 400);   // 存檔已經很大，提醒玩家熔煉
 }
 
-function closeBulk(){ $("bulk").classList.remove("on"); refresh(); if(typeof BK_LV !== "undefined" && BK_LV.length){ pendingLv.push(...BK_LV.splice(0)); setTimeout(playLevelUps, 200); } }
+export function closeBulk(){ $("bulk").classList.remove("on"); refresh(); if(typeof BK_LV !== "undefined" && BK_LV.length){ pendingLv.push(...BK_LV.splice(0)); setTimeout(playLevelUps, 200); } }
 
 $("bulk-btn").addEventListener("click", bulkOpen);
 $("bk-done").addEventListener("click", closeBulk);

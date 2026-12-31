@@ -1,17 +1,27 @@
+import { NPC_SHOW_TAG, NPC_TAG, npcRoster } from "../core/npc.js";
+import { Cloud } from "../core/cloud.js";
+import { S } from "../core/state.js";
+import { BT, btView } from "./battle.js";
+import { $, esc, hms } from "../core/util.js";
+import { SFX } from "../core/audio.js";
+import { friendAva, presence, unsnap } from "./social.js";
+import { entryCanvas } from "../core/pixel.js";
+import { cardEl } from "./components.js";
+
 /* =========================================================
    勝場榜：每 5 分鐘刷新，列出勝場最多的召喚師，可以挑戰他們
    ・真人玩家：從伺服器讀取（需要登入雲端帳號，並執行 supabase/board.sql）
    ・人機召喚師（NPC）：由 core/npc.js 依時間算出來，會隨時間成長，榜單上會標示「人機」
    ・挑戰：打對方的「防守隊」，真人是他在對戰頁設定的隊伍，NPC 是系統依等級算出的陣容
    ========================================================= */
-const BD_REFRESH = 300000, BD_SHOW = 30;
-let BD = { slot:-1, real:[], mine:null, npc:[], npcSlot:-1, loading:false, err:"" };
+export const BD_REFRESH = 300000, BD_SHOW = 30;
+export let BD = { slot:-1, real:[], mine:null, npc:[], npcSlot:-1, loading:false, err:"" };
 
-const bdMedal = n => n <= 3 ? `<span class="mdl m${n}">${n}</span>` : String(n);   // 前三名用 CSS 畫的獎牌，不依賴 emoji 字型
-const bdRate = r => (r.wins + r.losses) ? Math.round(r.wins / (r.wins + r.losses) * 100) + "%" : "—";
+export const bdMedal = n => n <= 3 ? `<span class="mdl m${n}">${n}</span>` : String(n);   // 前三名用 CSS 畫的獎牌，不依賴 emoji 字型
+export const bdRate = r => (r.wins + r.losses) ? Math.round(r.wins / (r.wins + r.losses) * 100) + "%" : "—";
 
 /* ---------- 讀取資料（每 5 分鐘一次） ---------- */
-async function bdLoad(force){
+export async function bdLoad(force){
   const slot = Math.floor(Date.now() / BD_REFRESH);
   if(!force && BD.slot === slot && !BD.loading) return;
   BD.loading = true;
@@ -28,7 +38,7 @@ async function bdLoad(force){
 }
 
 /* ---------- 合併排名 ---------- */
-function bdRows(){
+export function bdRows(){
   const mineLocal = (S.battle && S.battle.w) || 0, loggedMe = Cloud.loggedIn && Cloud.boardOk;
   let rows = BD.real.concat(BD.npc);
   rows.sort((a, b) => b.wins - a.wins || a.losses - b.losses || (a.npc ? 1 : 0) - (b.npc ? 1 : 0) || String(a.id).localeCompare(String(b.id)));
@@ -44,7 +54,7 @@ function bdRows(){
 }
 
 /* ---------- 畫面 ---------- */
-function btBoard(b){
+export function btBoard(b){
   const run = BT.run;
   b.innerHTML = `<div class="bd-head"><div><b>勝場榜</b><small class="muted" id="bd-next"></small></div><button class="obtn" type="button" id="bd-re">立即刷新</button></div>
     <div class="panel bd-me" id="bd-me"></div><div id="bd-note"></div><div id="bd-list"><p class="muted" style="text-align:center;padding:30px 0">載入中…</p></div>`;
@@ -64,7 +74,7 @@ function btBoard(b){
   bdLoad().then(draw);
 }
 
-function bdRow(r, rank){
+export function bdRow(r, rank){
   const d = document.createElement("div"); d.className = "panel frow bd-r" + (r.me ? " me" : "") + (rank <= 3 ? " top" + rank : ""); d.style.alignItems = "flex-start";
   const cards = r.npc ? r.team : (r.snaps || []).map(unsnap).filter(Boolean).slice(0, 3), pr = presence({ seen_ago:r.seen_ago });
   d.innerHTML = `<div class="bd-n">${bdMedal(rank)}</div><div class="av"><i class="pdot ${pr.on ? "on" : ""}"></i></div>

@@ -1,10 +1,23 @@
+import { CLOUD_CONFIG } from "../config.js";
+import { $, toast } from "./util.js";
+import { I18N } from "./i18n.js";
+import { refresh, refreshLite } from "../main.js";
+import { KEY, S, fresh, migrate, save, saveSize, setState } from "./state.js";
+import { applyNote, avatarEntry, showcaseSnaps } from "../ui/social.js";
+import { ownedSpecies } from "./catalog.js";
+import { conflictSheet } from "../ui/account.js";
+import { INFO } from "./stats.js";
+import { applyTheme } from "../ui/settings.js";
+import { settlePending } from "../ui/hall.js";
+import { settleCodes } from "../ui/codes.js";
+
 /* =========================================================
    雲端（Supabase）：帳號、存檔同步、好友、禮物
    直接呼叫 Supabase 的 REST API，不需要額外的程式庫
    ========================================================= */
-const SESS_KEY = "wanguai-session", META_KEY = "wanguai-sync";
+export const SESS_KEY = "wanguai-session", META_KEY = "wanguai-sync";
 
-const Cloud = {
+export const Cloud = {
   on: !!(CLOUD_CONFIG.url && CLOUD_CONFIG.key),
   sess: null,        // { access_token, refresh_token, expires_at, user:{ id }, username }
   meta: {},          // { user, at（雲端存檔時間）, dirty（本機有未上傳的變更） }
@@ -145,16 +158,17 @@ const Cloud = {
     if(!row){ fixUid(); this.meta = { user:this.user, at:null, dirty:true }; await this.upload(true); return; }
     const remoteNewer = !sameUser || row.updated_at !== this.meta.at;
     const localDirty = sameUser && this.meta.dirty;
-    if(!remoteNewer && !localDirty) return;
-    if(!remoteNewer && localDirty){ fixUid(); await this.upload(true); return; }
-    if(localEmpty || (sameUser && !localDirty)){ this.adopt(row, prof.uid); return; }
+    if(!remoteNewer && !localDirty){ await this.syncCardsInit().catch(() => {}); return; }
+    if(!remoteNewer && localDirty){ fixUid(); await this.upload(true); await this.syncCardsInit().catch(() => {}); return; }
+    if(localEmpty || (sameUser && !localDirty)){ this.adopt(row, prof.uid); await this.syncCardsInit().catch(() => {}); return; }
     return new Promise(res => conflictSheet(row, async useCloud => {
       if(useCloud) this.adopt(row, prof.uid); else { fixUid(); await this.upload(true); }
+      await this.syncCardsInit().catch(() => {});
       res();
     }));
   },
   adopt(row, uid){
-    S = migrate(Object.assign(fresh(), row.data)); INFO.clear(); if(uid) S.uid = uid;
+    setState(migrate(Object.assign(fresh(), row.data))); INFO.clear(); if(uid) S.uid = uid;
     if(row.data.lang === undefined) S.lang = "zh-Hant";   // 舊的雲端存檔沒有語言欄位 → 保持繁體
     this.lastJson = JSON.stringify(S); localStorage.setItem(KEY, this.lastJson);
     this.meta = { user:this.user, at:row.updated_at, dirty:false }; this.saveMeta();
@@ -170,8 +184,47 @@ const Cloud = {
     save(); try{ await this.loadFriends(); }catch(e){}
   },
 
+  /* ---------- 伺服器權威卡牌同步 ---------- */
+  async syncCardsInit(){
+    if(!this.loggedIn) return;
+    const missing = S.cards.filter(c => !c.cid);
+    if(!missing.length) return;
+    try{
+      const r = await this.rpc("mg_sync_cards_init", { p_cards:missing.slice(0, 5000).map(c => ({ u:c.u, m:c.m, v:c.v || "base", sd:c.sd, no:c.no })) });
+      if(r && r.ok && r.map){
+        let ch = false;
+        S.cards.forEach(c => { const cid = r.map[String(c.u)]; if(cid){ c.cid = cid; ch = true; } });
+        if(ch) save();
+      }
+    }catch(e){}
+  },
+  async mintCards(cards){
+    if(!this.loggedIn || !cards || !cards.length) return;
+    try{
+      const r = await this.rpc("mg_mint_cards", { p_cards:cards.map(c => ({ u:c.u, m:c.m, v:c.v || "base" })) });
+      if(r && r.ok && Array.isArray(r.cards)){
+        const byU = new Map(r.cards.map(x => [Number(x.u), x]));
+        let ch = false;
+        S.cards.forEach(c => {
+          const m = byU.get(c.u);
+          if(m){ c.cid = m.cid; c.sd = Number(m.sd) >>> 0; c.no = String(m.no); ch = true; }
+        });
+        if(ch) save();
+      }
+    }catch(e){}
+  },
+  async smeltServerCards(cids){
+    if(!this.loggedIn || !cids || !cids.length) return;
+    try{ await this.rpc("mg_smelt_cards", { p_card_ids:cids }); }catch(e){}
+  },
+
   /* ---------- 禮物 ---------- */
   async sendGift(friendId, card){
+    if(card.cid){
+      const r = await this.rpc("mg_send_gift_v2", { p_to_id:friendId, p_card_id:card.cid });
+      if(r && r.ok) return r;
+      if(r && r.error) throw new Error(r.error);
+    }
     await this.req("/rest/v1/mg_gifts", { method:"POST", headers:{ Prefer:"return=minimal" },
       body:{ from_id:this.user, to_id:friendId, from_name:S.name.slice(0, 16), card:{ m:card.m, v:card.v || "base", s:card.sd, fu:S.uid } } });
   },
@@ -180,7 +233,16 @@ const Cloud = {
     this.inbox = await this.req(`/rest/v1/mg_gifts?select=id,from_name,card,created_at&to_id=eq.${this.user}&claimed_at=is.null&order=created_at.asc&limit=50`) || [];
     refreshLite(); return this.inbox;
   },
-  async claim(id){ return this.rpc("mg_claim_gift", { gift_id:id }); },
+  async claim(id){
+    try{
+      const r = await this.rpc("mg_claim_gift_v2", { gift_id:id });
+      if(r && r.ok && r.card) return Object.assign({}, r.card, { cid:r.card_id });
+      if(r && !r.ok) return null;
+    }catch(e){
+      if(!/PGRST202|42883/i.test((e && e.message) || "")) throw e;
+    }
+    return this.rpc("mg_claim_gift", { gift_id:id });
+  },
 
   /* ---------- 在線狀態與留言 ---------- */
   unread:{}, unreadRows:[], chatOk:true,
@@ -215,10 +277,22 @@ const Cloud = {
   /* 瀏覽：只讀進行中的商品；篩選與排序在手機上做（商品數量不大） */
   async browseListings(){ return await this.req(`/rest/v1/mg_listings?select=id,seller_id,seller_name,card,price,tags,created_at,expires_at&status=eq.open&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&order=id.desc&limit=300`) || []; },
   async myListings(){ return await this.req(`/rest/v1/mg_listings?select=id,card,price,tags,created_at,expires_at,status,closed_at&seller_id=eq.${this.user}&order=id.desc&limit=60`) || []; },
-  async listCard(card, price, tags, req){ return await this.rpc("mg_list_card", { p_card:card, p_price:price, p_tags:tags, p_seller_name:S.name.slice(0, 16), p_req:req }) || { ok:false }; },
+  async listCard(card, price, tags, req, cid){
+    if(cid){
+      try{ return await this.rpc("mg_list_card_v2", { p_card_id:cid, p_price:price, p_tags:tags, p_req:req }) || { ok:false }; }
+      catch(e){ if(!/PGRST202|42883/i.test((e && e.message) || "")) throw e; }
+    }
+    return await this.rpc("mg_list_card", { p_card:card, p_price:price, p_tags:tags, p_seller_name:S.name.slice(0, 16), p_req:req }) || { ok:false };
+  },
   async listingByReq(req){ return await this.rpc("mg_listing_by_req", { p_req:req }); },
-  async buyListing(id){ return await this.rpc("mg_buy_listing", { p_id:id }) || { ok:false }; },
-  async cancelListing(id){ return await this.rpc("mg_cancel_listing", { p_id:id }) || { ok:false }; },
+  async buyListing(id){
+    try{ return await this.rpc("mg_buy_listing_v2", { p_id:id }) || { ok:false }; }
+    catch(e){ if(!/PGRST202|42883/i.test((e && e.message) || "")) throw e; return await this.rpc("mg_buy_listing", { p_id:id }) || { ok:false }; }
+  },
+  async cancelListing(id){
+    try{ return await this.rpc("mg_cancel_listing_v2", { p_id:id }) || { ok:false }; }
+    catch(e){ if(!/PGRST202|42883/i.test((e && e.message) || "")) throw e; return await this.rpc("mg_cancel_listing", { p_id:id }) || { ok:false }; }
+  },
   async grantStars(n){ return await this.rpc("mg_grant_stars", { p_amount:n }) || { ok:false }; },
 
   /* ---------- 勝場榜 ---------- */

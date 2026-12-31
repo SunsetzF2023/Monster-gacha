@@ -1,3 +1,12 @@
+import { $, toast } from "../core/util.js";
+import { PACKS } from "../data/registry.js";
+import { baseRates, pendingLv } from "../core/gacha.js";
+import { refresh } from "../main.js";
+import { showLevelUps } from "./opening.js";
+import { SFX, vib } from "../core/audio.js";
+import { packEl } from "./components.js";
+import { S } from "../core/state.js";
+
 /* =========================================================
    升級動畫：寶箱打開，卡包一個接一個彈出，劃過弧線落進主頁的卡包托盤
    ・卡包早就在存檔裡了（升級當下就加進去了），這裡只是「演出」，不會多給也不會少給
@@ -5,22 +14,22 @@
    ・在主頁以外的畫面升級（例如一鍵開包），會先留著，回到主頁再播
    ・「減少動態效果」或沒有可落點時，直接用原本的彈窗顯示結果
    ========================================================= */
-const LU_MAX_FLY = 8;                    // 最多同時飛出幾種卡包
-const LU_HIGH = new Set(["gold", "legend", "super", "boss", "lucky", "variant"]);   // 高級卡包：金色光尾與特別的音效
-let LU_BUSY = false, LU_QUEUE = [];
+export const LU_MAX_FLY = 8;                    // 最多同時飛出幾種卡包
+export const LU_HIGH = new Set(["gold", "legend", "super", "boss", "lucky", "variant"]);   // 高級卡包：金色光尾與特別的音效
+export let LU_BUSY = false, LU_QUEUE = [];
 
-const luReduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const luOnHome = () => { const h = $("pg-home"); return !!h && h.classList.contains("on") && !$("open").classList.contains("on") && !$("bulk").classList.contains("on"); };
+export const luReduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const luOnHome = () => { const h = $("pg-home"); return !!h && h.classList.contains("on") && !$("open").classList.contains("on") && !$("bulk").classList.contains("on"); };
 
 /* 把一批升級合併成「卡包種類 → 數量」，並整理成要彈出的列表（高級的排後面，最後登場） */
-function luPlan(list){
+export function luPlan(list){
   const tot = {}; list.forEach(x => { for(const k in x.rw) tot[k] = (tot[k] || 0) + x.rw[k]; });
   const keys = Object.keys(tot).filter(k => PACKS[k]).sort((a, b) => (LU_HIGH.has(a) ? 1 : 0) - (LU_HIGH.has(b) ? 1 : 0) || tot[b] - tot[a]);
   return { tot, keys, total:keys.reduce((a, k) => a + tot[k], 0) };
 }
 
 /* 入口：開包結束 / 一鍵開包結束後呼叫 */
-function playLevelUps(){
+export function playLevelUps(){
   if(!pendingLv.length) return;
   if(!luOnHome()){                                 // 不在主頁：先用提示告知，回到主頁時再播動畫（見 main.js 的 go()）
     if(!playLevelUps.told){ const p = luPlan(pendingLv), L = pendingLv[pendingLv.length - 1]; toast(`升到 Lv ${L.lv}！獲得 ${p.total} 個卡包，回主頁看看`); playLevelUps.told = true; }
@@ -36,9 +45,9 @@ function playLevelUps(){
 }
 
 /* 沒辦法演出時：用原本的彈窗 */
-function luFallback(list){ pendingLv.unshift(...list); showLevelUps(); }
+export function luFallback(list){ pendingLv.unshift(...list); showLevelUps(); }
 
-async function luRun(list, plan, last, chest, tray){
+export async function luRun(list, plan, last, chest, tray){
   SFX.init();
   const layer = document.createElement("div"); layer.className = "lu-layer"; document.body.appendChild(layer);
   let skipped = false; layer.addEventListener("click", () => { skipped = true; });
@@ -98,13 +107,13 @@ async function luRun(list, plan, last, chest, tray){
 }
 
 /* 讓托盤裡的某一格捲進可視範圍（托盤可以橫向捲動，新種類的卡包會排在最右邊） */
-function luReveal(tray, t){
+export function luReveal(tray, t){
   const tr = tray.getBoundingClientRect(), b = t.getBoundingClientRect();
   if(b.left < tr.left + 4 || b.right > tr.right - 4) tray.scrollTo({ left:tray.scrollLeft + (b.left + b.width / 2) - (tr.left + tr.width / 2), behavior:"smooth" });
 }
 
 /* 卡包落進托盤：托盤那一格彈一下、數字跳動、閃光 */
-function luLand(t, k, n, high, quiet){
+export function luLand(t, k, n, high, quiet){
   const x = t.querySelector(".x"); if(!x) return;
   x.textContent = "×" + (S.packs[k] || 0); x.classList.remove("pop"); void x.offsetWidth; x.classList.add("pop");
   t.classList.remove("lu-hit"); void t.offsetWidth; t.classList.add("lu-hit"); if(high) t.classList.add("hi");

@@ -1,7 +1,10 @@
+import { S } from "./state.js";
+import { rIdx } from "./catalog.js";
+
 /* =========================================================
    音效（用 WebAudio 即時合成，不需要音檔）與震動
    ========================================================= */
-const SFX = {
+export const SFX = {
   ctx:null, nb:null,
   init(){
     if(this.ctx) return;
@@ -48,5 +51,5 @@ const SFX = {
   msg(){ this.t(988, .09, { type:"sine", vol:.07 }); this.t(1319, .18, { type:"sine", vol:.07, at:.09 }); },
   coin(){ this.t(988, .08, { type:"square", vol:.05 }); this.t(1319, .28, { type:"square", vol:.05, at:.08 }); }
 };
-function vib(p){ if(S.vib && navigator.vibrate) try{ navigator.vibrate(p); }catch(e){} }
-document.addEventListener("pointerdown", () => { SFX.init(); if(SFX.ctx && SFX.ctx.state === "suspended") SFX.ctx.resume(); }, { capture:true });
+export function vib(p){ if(S.vib && navigator.vibrate) try{ navigator.vibrate(p); }catch(e){} }
+if(typeof document !== "undefined") document.addEventListener("pointerdown", () => { SFX.init(); if(SFX.ctx && SFX.ctx.state === "suspended") SFX.ctx.resume(); }, { capture:true });

@@ -1,3 +1,5 @@
+import { addMonsters } from "../registry.js";
+
 /* 泰拉瑞亞（續）：更多雜兵與小動物
    欄位說明見 angry-birds.js */
 addMonsters("泰拉瑞亞", [

@@ -1,3 +1,13 @@
+import { $, esc, toast } from "../core/util.js";
+import { Cloud } from "../core/cloud.js";
+import { refreshLite } from "../main.js";
+import { applyNote, defaultName, editNote, fillFriendList, friendAva, presence, unsnap } from "./social.js";
+import { entryCanvas } from "../core/pixel.js";
+import { SFX, vib } from "../core/audio.js";
+import { dAdd } from "./daily.js";
+import { closeSheet } from "./components.js";
+import { btOpen } from "./battle.js";
+
 /* =========================================================
    好友聊天
    ・只能和「雲端好友」聊天（需要登入雲端帳號）
@@ -5,23 +15,23 @@
    ・在線狀態：開著遊戲時每 45 秒回報一次；100 秒內有回報就算在線
    ・沒有伺服器推播，所以用輪詢：開著聊天室每 3 秒檢查一次，沒開時每 25 秒檢查未讀
    ========================================================= */
-const CH_QUICK = ["👋 嗨！", "來對戰！", "GG", "謝謝！", "哈哈", "等我一下", "借我看看你的卡", "今天抽到好東西了"];
-const CH_POLL = 3000, CH_BG_EVERY = 8, CH_FRIENDS_EVERY = 7;   // 3 秒 × 8 ≈ 25 秒；3 秒 × 7 ≈ 21 秒
-let CH = null, chTick = 0, chBusy = false;
+export const CH_QUICK = ["👋 嗨！", "來對戰！", "GG", "謝謝！", "哈哈", "等我一下", "借我看看你的卡", "今天抽到好東西了"];
+export const CH_POLL = 3000, CH_BG_EVERY = 8, CH_FRIENDS_EVERY = 7;   // 3 秒 × 8 ≈ 25 秒；3 秒 × 7 ≈ 21 秒
+export let CH = null, chTick = 0, chBusy = false;
 
 /* ---------- 工具 ---------- */
-const chTime = iso => { const d = new Date(iso); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
-function chDay(iso){
+export const chTime = iso => { const d = new Date(iso); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+export function chDay(iso){
   const d = new Date(iso), t = new Date(), y = new Date(Date.now() - 864e5), same = (a, b) => a.toDateString() === b.toDateString();
   return same(d, t) ? "今天" : same(d, y) ? "昨天" : `${d.getMonth() + 1} 月 ${d.getDate()} 日`;
 }
-const chOpen = () => !!CH && $("chat").classList.contains("on");
-function chNearBottom(){ const l = $("ch-list"); return l.scrollHeight - l.scrollTop - l.clientHeight < 90; }
-function chToBottom(force){ const l = $("ch-list"); if(force || chNearBottom()) l.scrollTop = l.scrollHeight; }
-function chFriend(id){ return (Cloud.friends || []).find(f => f.id === id); }
+export const chOpen = () => !!CH && $("chat").classList.contains("on");
+export function chNearBottom(){ const l = $("ch-list"); return l.scrollHeight - l.scrollTop - l.clientHeight < 90; }
+export function chToBottom(force){ const l = $("ch-list"); if(force || chNearBottom()) l.scrollTop = l.scrollHeight; }
+export function chFriend(id){ return (Cloud.friends || []).find(f => f.id === id); }
 
 /* ---------- 打開／關閉 ---------- */
-async function openChat(f){
+export async function openChat(f){
   if(!Cloud.loggedIn){ toast("登入雲端帳號後才能聊天"); return; }
   if(!f.id){ toast("本機好友不能聊天，請對方也註冊雲端帳號"); return; }
   CH = { f, msgs:[], oldest:false };
@@ -32,20 +42,25 @@ async function openChat(f){
   if(!chOpen() || CH.f.id !== f.id) return;
   chRender(true); chMarkRead();
 }
-function closeChat(){
+const chHeaderHooks = [], closeChatHooks = [];
+export function onChHeader(fn){ chHeaderHooks.push(fn); }
+export function onCloseChat(fn){ closeChatHooks.push(fn); }
+export function closeChat(){
   $("chat").classList.remove("on"); document.body.classList.remove("noscroll"); CH = null; $("ch-in").blur();
+  closeChatHooks.forEach(fn => { try{ fn(); }catch(e){} });
   Cloud.loadUnread().then(() => { refreshLite(); const L = $("fr-list"); if(L && L.isConnected) fillFriendList(L); });
 }
 
 /* ---------- 畫面 ---------- */
-function chHeader(){
+export function chHeader(){
   const f = applyNote(CH.f), p = presence(f), av = $("ch-av"); av.innerHTML = ""; av.appendChild(entryCanvas(friendAva(f)));
   $("ch-name").textContent = f.name || defaultName(f.uid);
   $("ch-st").innerHTML = `<i class="pdot inl ${p.on ? "on" : ""}"></i>${esc(p.text || "—")}`;
   $("ch-off").style.display = p.on ? "none" : "";
+  chHeaderHooks.forEach(fn => { try{ fn(CH); }catch(e){} });
 }
-const chPresenceHint = () => presence(CH.f).on ? "" : `<br><small>對方現在不在線，留言會保存 30 天，他上線後就看得到。</small>`;
-function chRender(toBottom){
+export const chPresenceHint = () => presence(CH.f).on ? "" : `<br><small>對方現在不在線，留言會保存 30 天，他上線後就看得到。</small>`;
+export function chRender(toBottom){
   const box = $("ch-list"), me = Cloud.user, keep = box.scrollHeight - box.scrollTop;
   let html = "", lastDay = "", lastMine = null;
   if(!CH.msgs.length) html = `<div class="ch-empty"><b>還沒有留言</b>打個招呼吧！${chPresenceHint()}</div>`;
@@ -62,14 +77,14 @@ function chRender(toBottom){
   const mb = $("ch-more"); if(mb) mb.addEventListener("click", chOlder);
   box.scrollTop = toBottom ? box.scrollHeight : box.scrollHeight - keep;
 }
-async function chOlder(){
+export async function chOlder(){
   if(!CH || !CH.msgs.length) return; const b = $("ch-more"); if(b) b.disabled = true;
   try{ const rows = await Cloud.conversation(CH.f.id, { beforeId:CH.msgs[0].id }); if(rows.length < 40) CH.oldest = true; CH.msgs = rows.concat(CH.msgs); chRender(false); }
   catch(e){ toast(e.message); }
 }
 
 /* ---------- 傳送 ---------- */
-async function chSend(text){
+export async function chSend(text){
   if(!CH || chBusy) return; text = (text ?? $("ch-in").value).trim(); if(!text) return;
   chBusy = true; $("ch-send").disabled = true;
   try{
@@ -84,16 +99,16 @@ async function chSend(text){
   chBusy = false; if($("ch-send")) $("ch-send").disabled = false;
 }
 /* 輸入框是 <textarea>，i18n 轉換器為了不改到玩家輸入的內容會整個跳過它，連 placeholder 也不轉，所以自己處理 */
-function chPlaceholder(){ const t = $("ch-in"); if(t) t.placeholder = (window.I18N && I18N.lang && I18N.lang() === "zh-Hans") ? I18N.toSimp("輸入留言…") : "輸入留言…"; }
-function chAutosize(){ const t = $("ch-in"); t.style.height = "auto"; t.style.height = Math.min(110, t.scrollHeight) + "px"; }
+export function chPlaceholder(){ const t = $("ch-in"); if(t) t.placeholder = (window.I18N && I18N.lang && I18N.lang() === "zh-Hans") ? I18N.toSimp("輸入留言…") : "輸入留言…"; }
+export function chAutosize(){ const t = $("ch-in"); t.style.height = "auto"; t.style.height = Math.min(110, t.scrollHeight) + "px"; }
 
 /* ---------- 標已讀、收新訊息 ---------- */
-async function chMarkRead(){
+export async function chMarkRead(){
   if(!CH) return; const id = CH.f.id;
   if(!(Cloud.unread[id] > 0) && !CH.msgs.some(m => m.from_id === id && !m.read_at)) return;
   await Cloud.markRead(CH.f.uid); delete Cloud.unread[id]; refreshLite();
 }
-async function chPoll(){
+export async function chPoll(){
   if(!CH || document.visibilityState !== "visible") return;
   const f = CH.f, last = CH.msgs.length ? CH.msgs[CH.msgs.length - 1].id : 0;
   try{
@@ -106,18 +121,18 @@ async function chPoll(){
 }
 
 /* ---------- 對戰捷徑 ---------- */
-function chVs(){
+export function chVs(){
   if(!CH) return; const f = CH.f, cards = (f.showcase || []).map(unsnap).filter(Boolean).slice(0, 3);
   if(!cards.length){ toast("對方還沒有設定防守隊"); return; }
-  const name = f.name || defaultName(f.uid); closeChat(); closeSheet(); btOpen("pre", { kind:"friend", name, cards, scale:1, label:"好友", fid:f.id || null });
+  const name = f.name || defaultName(f.uid); closeChat(); closeSheet(); btOpen("pre", { kind:"friend", name, cards, scale:1, label:"好友", fid:f.id || null, returnTo:() => openChat(f) });
 }
 
 /* ---------- 手機鍵盤：讓聊天室高度跟著可視範圍 ---------- */
-function chFit(){ const c = $("chat"), vv = window.visualViewport; if(!vv) return; c.style.height = vv.height + "px"; c.style.top = vv.offsetTop + "px"; }
+export function chFit(){ const c = $("chat"), vv = window.visualViewport; if(!vv) return; c.style.height = vv.height + "px"; c.style.top = vv.offsetTop + "px"; }
 if(window.visualViewport){ ["resize", "scroll"].forEach(ev => window.visualViewport.addEventListener(ev, () => { if(chOpen()){ chFit(); chToBottom(true); } })); }
 
 /* ---------- 背景輪詢：在線回報、未讀提醒、好友狀態 ---------- */
-async function chBackground(){
+export async function chBackground(){
   if(!Cloud.loggedIn || !Cloud.ready || !Cloud.chatOk) return;
   const prev = Cloud.totalUnread, prevMax = Math.max(0, ...(Cloud.unreadRows || []).map(r => r.id));
   await Cloud.loadUnread();
@@ -129,7 +144,7 @@ async function chBackground(){
   if(chOpen()) await chMarkRead();
   refreshLite(); const L = $("fr-list"); if(L && L.isConnected && Cloud.totalUnread !== prev) fillFriendList(L);
 }
-async function chFriendsRefresh(){
+export async function chFriendsRefresh(){
   if(!Cloud.loggedIn || !Cloud.ready) return;
   try{ await Cloud.loadFriends(); }catch(e){ return; }
   if(chOpen()){ const nf = chFriend(CH.f.id); if(nf){ CH.f = nf; chHeader(); } }

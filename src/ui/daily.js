@@ -1,9 +1,17 @@
+import { S, save } from "../core/state.js";
+import { $, rng, toast, today } from "../core/util.js";
+import { THEMES } from "../core/gacha.js";
+import { openSheet, sheetHd } from "./components.js";
+import { PACKS } from "../data/registry.js";
+import { SFX } from "../core/audio.js";
+import { refresh } from "../main.js";
+
 /* =========================================================
    每日任務：每天 00:00 換一批，每項可刷新兩次
    rw:["T",1] 代表送一個主題包（每天輪流）
    ⚠ 新任務請加在最後面
    ========================================================= */
-const TASKS = [
+export const TASKS = [
   { k:"open",    n:3,  d:"開啟 3 包",            lv:"e", rw:["basic",1] },
   { k:"market",  n:1,  d:"在市場領取 1 次",      lv:"e", rw:["basic",1] },
   { k:"fav",     n:1,  d:"收藏 1 張卡",          lv:"e", rw:["basic",1] },
@@ -21,7 +29,7 @@ const TASKS = [
   { k:"duel",    n:2,  d:"完成 2 場對戰",        lv:"e", rw:["basic",2] },
   { k:"duelwin", n:2,  d:"對戰勝利 2 場",        lv:"m", rw:["lucky",1] }
 ];
-function daily(){
+export function daily(){
   if(!S.daily || S.daily.date !== today()){
     const r = rng(+today().replace(/-/g, "") ^ +S.uid);
     const pick = (lv, n) => { const p = TASKS.map((t, i) => i).filter(i => TASKS[i].lv === lv), out = []; while(out.length < n && p.length) out.push(p.splice(Math.floor(r() * p.length), 1)[0]); return out; };
@@ -29,11 +37,11 @@ function daily(){
   }
   return S.daily;
 }
-function dAdd(k, n){ const d = daily(); d.p[k] = (d.p[k] || 0) + n; S.tot = S.tot || {}; S.tot[k] = (S.tot[k] || 0) + n; }   // 每日進度 + 累計（獎盃用）
-function taskReady(x){ const t = TASKS[x.i]; return !x.done && (daily().p[t.k] || 0) >= t.n; }
-function rwKey(t, salt){ return t.rw[0] === "T" ? THEMES[(salt + S.lv) % THEMES.length] : t.rw[0]; }
+export function dAdd(k, n){ const d = daily(); d.p[k] = (d.p[k] || 0) + n; S.tot = S.tot || {}; S.tot[k] = (S.tot[k] || 0) + n; }   // 每日進度 + 累計（獎盃用）
+export function taskReady(x){ const t = TASKS[x.i]; return !x.done && (daily().p[t.k] || 0) >= t.n; }
+export function rwKey(t, salt){ return t.rw[0] === "T" ? THEMES[(salt + S.lv) % THEMES.length] : t.rw[0]; }
 
-function showDaily(){
+export function showDaily(){
   const d = daily();
   openSheet(sheetHd("每日任務") + `<p class="muted" style="margin-bottom:12px">${d.date} · 00:00 更新 · 每項可刷新兩次</p><div id="dl"></div>`);
   d.list.forEach((x, i) => {

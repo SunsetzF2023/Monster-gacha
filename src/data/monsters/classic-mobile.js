@@ -1,3 +1,5 @@
+import { addGame } from "../registry.js";
+
 /* 經典手遊：勇者鬥惡龍、植物大戰殭屍、部落衝突、皇室戰爭、Minecraft、Among Us、星際戰士、神廟逃亡、割繩子
    欄位說明見 angry-birds.js */
 
