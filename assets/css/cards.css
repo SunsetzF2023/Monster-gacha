@@ -249,15 +249,15 @@
   80%{transform:translate(65%,-12%) rotate(-16deg) scale(1.05);opacity:1}
   92%,100%{transform:translate(175%,-24%) rotate(-20deg) scale(.7);opacity:0}
 }
-.rbadge.M{background:linear-gradient(115deg,#660905,#d42210 32%,#ff7820 52%,#c4180c 74%,#660905);background-size:240% 100%;color:#fff9de;text-shadow:0 1px 2px rgba(70,0,0,.9),0 0 4px rgba(255,190,60,.55);animation:fx-holo 3.2s linear infinite,m-badge-fire 1.4s ease-in-out infinite alternate}
-.rbadge.M::before,.pill.M::before{content:"";position:absolute;inset:-25%;z-index:0;pointer-events:none;opacity:1;
-  background:radial-gradient(circle at 72% 45%,rgba(255,252,215,.95) 0 10%,rgba(255,190,55,.78) 24%,rgba(255,75,15,.42) 48%,transparent 68%),
-    radial-gradient(ellipse at 25% 105%,rgba(255,120,25,.85),transparent 52%),
-    radial-gradient(ellipse at 80% 105%,rgba(255,205,70,.8),transparent 50%);
+.rbadge.M,.rfil .M{position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(115deg,#5a0704,#d42210 30%,#ff7b20 50%,#c4180c 72%,#5a0704);background-size:240% 100%;color:#fff9de;text-shadow:0 1px 2px rgba(70,0,0,.9),0 0 4px rgba(255,190,60,.6);animation:fx-holo 3.2s linear infinite,m-badge-fire 1.4s ease-in-out infinite alternate}
+.rbadge.M::before,.pill.M::before,.rfil .M::before{content:"";position:absolute;inset:-25%;z-index:0;pointer-events:none;opacity:1;
+  background:radial-gradient(circle at 74% 46%,rgba(255,252,215,.98) 0 11%,rgba(255,195,55,.82) 26%,rgba(255,75,15,.44) 50%,transparent 70%),
+    radial-gradient(ellipse at 24% 108%,rgba(255,120,25,.88),transparent 54%),
+    radial-gradient(ellipse at 82% 108%,rgba(255,205,70,.85),transparent 52%);
   mix-blend-mode:screen;animation:m-badge-sun 2.2s ease-in-out infinite alternate}
-.rbadge.M::after,.pill.M::after{content:"";position:absolute;inset:-2px 0;width:100%;z-index:2;pointer-events:none;opacity:0;
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 36'%3E%3Cpath d='M4 24C14 12 24 10 31 16C36 10 46 5 60 7C49 13 44 19 40 22C45 23 50 26 54 30C44 28 37 27 31 25C25 30 16 32 8 34C14 29 17 25 19 22C13 22 8 23 4 24Z' fill='%23ffe67a'/%3E%3C/svg%3E") center/26px 15px no-repeat;
-  filter:drop-shadow(0 0 3px #fff2a6) drop-shadow(0 0 6px #ff4d12);
+.rbadge.M::after,.pill.M::after,.rfil .M::after{content:"";position:absolute;inset:-2px 0;width:100%;z-index:2;pointer-events:none;opacity:0;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 36'%3E%3Cpath d='M4 22C13 15 21 15 29 19C32 14 40 7 53 6C45 12 41 16 38 19L45 18L39 22C44 23 49 25 53 28C43 27 36 25 30 23C25 27 18 29 10 30C15 26 18 23 20 21C14 21 9 21 4 22Z' fill='%23ffef96'/%3E%3C/svg%3E") center/24px 14px no-repeat;
+  filter:drop-shadow(0 0 3px #fff5b8) drop-shadow(0 0 6px #ff4d12);
   animation:m-badge-crow 3.4s cubic-bezier(.25,.6,.35,1) infinite}
 
 .tchip.R{--c1:#7db0ff;--c2:#2f68c8;--bd:#1f4aa0}
@@ -266,16 +266,16 @@
 .tchip.E{--c1:#c79cff;--c2:#6f35cf;--bd:#4a1f9a;animation:fx-breathe 2.8s ease-in-out infinite;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,0,.25),0 1px 2px rgba(40,25,10,.22),0 0 10px rgba(160,100,255,.55)}
 .tchip.L{--bd:#b73a7c;background:linear-gradient(115deg,#ffc3e0,#ff7fbd 25%,#ffd6ea 50%,#ff7fbd 75%,#ffc3e0);background-size:200% 100%;animation:fx-pearl 6s linear infinite;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(150,20,90,.35),0 1px 2px rgba(40,25,10,.22),0 0 10px rgba(255,120,190,.5)}
 .tchip.UR{--bd:#4a3a9a;background:linear-gradient(100deg,#ff6b9d,#ffb35c,#ffe66b,#7be07b,#5cc8ff,#b07cff,#ff6b9d);background-size:200% 100%;animation:fx-holo 4s linear infinite;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.25),0 1px 2px rgba(40,25,10,.22),0 0 12px rgba(180,120,255,.6);text-shadow:0 1px 2px rgba(20,0,60,.85),0 0 1px rgba(20,0,60,.9);font-weight:900}
-.tchip.M{--bd:#ff641e;background:linear-gradient(115deg,#660905,#d42210 32%,#ff7820 52%,#c4180c 74%,#660905);background-size:240% 100%;animation:fx-holo 3.5s linear infinite,m-badge-fire 1.5s ease-in-out infinite alternate}
+.tchip.M{--bd:#ff641e;background:linear-gradient(115deg,#5a0704,#d42210 30%,#ff7b20 50%,#c4180c 72%,#5a0704);background-size:240% 100%;animation:fx-holo 3.5s linear infinite,m-badge-fire 1.5s ease-in-out infinite alternate}
 
 .tchip::after{background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,.65) 50%,transparent 60%);background-size:300% 100%;mix-blend-mode:soft-light}
 .tchip.SR::after,.tchip.SSR::after,.tchip.L::after,.tchip.UR::after{opacity:1;animation:fx-sweep 5s ease-in-out infinite}
 .tchip.SSR::after{animation-duration:3.6s;mix-blend-mode:overlay;background:linear-gradient(100deg,transparent 38%,rgba(255,255,255,.95) 50%,transparent 62%);background-size:300% 100%}
 .tchip.UR::after{animation-duration:3s}
 .tchip.E::after{opacity:1;animation:none;background:none}
-.tchip.M::after{opacity:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 36'%3E%3Cpath d='M4 24C14 12 24 10 31 16C36 10 46 5 60 7C49 13 44 19 40 22C45 23 50 26 54 30C44 28 37 27 31 25C25 30 16 32 8 34C14 29 17 25 19 22C13 22 8 23 4 24Z' fill='%23ffe67a'/%3E%3C/svg%3E") center/32px 18px no-repeat;filter:drop-shadow(0 0 4px #ffe66b);mix-blend-mode:normal;animation:m-badge-crow 3.6s cubic-bezier(.25,.6,.35,1) infinite}
+.tchip.M::after{opacity:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 36'%3E%3Cpath d='M4 22C13 15 21 15 29 19C32 14 40 7 53 6C45 12 41 16 38 19L45 18L39 22C44 23 49 25 53 28C43 27 36 25 30 23C25 27 18 29 10 30C15 26 18 23 20 21C14 21 9 21 4 22Z' fill='%23ffef96'/%3E%3C/svg%3E") center/30px 17px no-repeat;filter:drop-shadow(0 0 4px #ffe66b);mix-blend-mode:normal;animation:m-badge-crow 3.6s cubic-bezier(.25,.6,.35,1) infinite}
 .tchip .fxd{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 .tchip.E .fxd{background:radial-gradient(circle at 12% 30%,#fff 0 1px,transparent 1.8px),radial-gradient(circle at 38% 72%,#fff 0 1px,transparent 1.8px),radial-gradient(circle at 63% 28%,#fff 0 1px,transparent 1.8px),radial-gradient(circle at 88% 66%,#fff 0 1px,transparent 1.8px);animation:fx-spark 2.6s ease-in-out infinite}
 .tchip.M .fxd{background:radial-gradient(circle at 80% 42%,rgba(255,250,210,.9) 0 12%,rgba(255,185,55,.68) 28%,rgba(255,70,15,.32) 52%,transparent 70%),radial-gradient(ellipse at 20% 115%,rgba(255,225,130,.85),transparent 55%),radial-gradient(ellipse at 70% 120%,rgba(255,140,40,.8),transparent 50%);animation:m-badge-sun 2.4s ease-in-out infinite alternate}
 .tchip>*:not(.fxd){position:relative;z-index:1}
-@media (prefers-reduced-motion:reduce){.rbadge,.rbadge::before,.rbadge::after,.pill.M,.pill.M::before,.pill.M::after,.tchip,.tchip::after,.tchip .fxd{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.rbadge,.rbadge::before,.rbadge::after,.pill.M,.pill.M::before,.pill.M::after,.rfil .M,.rfil .M::before,.rfil .M::after,.tchip,.tchip::after,.tchip .fxd{animation:none!important}}

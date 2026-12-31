@@ -191,7 +191,8 @@ select.sort{margin-left:auto;border:1.5px solid var(--line);background:var(--fie
 /* ---------- 新稀有度：篩選按鈕、進度欄 ---------- */
 .rfil .SR{background:linear-gradient(180deg,#6fd197,#2f9a5c);color:#fff}
 .rfil .L{background:linear-gradient(180deg,#ff9fcf,#e0488f);color:#fff}
-.rfil .M{background:linear-gradient(180deg,#ff7a5a,#c01a10);color:#fff}
+.rfil .M{color:#fff9de}
+.rfil .M.on{border-color:#ffbe42}
 .rcols{grid-template-columns:repeat(4,1fr)!important;row-gap:12px}
 .rcols div:nth-child(4n+1){border-left:0!important}
 .rcols div:nth-child(n+5){border-top:1px solid var(--line);padding-top:10px}
