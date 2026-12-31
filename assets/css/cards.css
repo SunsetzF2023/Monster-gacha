@@ -60,10 +60,13 @@
 .heart{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;border:1.5px solid #d8cbb2;display:flex;align-items:center;justify-content:center;color:#c9bba3;background:rgba(255,255,255,.4)}
 .heart.on{color:#ff4f6b;border-color:#ffb3c0;background:#fff0f3}
 .heart svg{width:15px;height:15px}
-.mc.R{background:linear-gradient(180deg,#e3edfd,#cbdcf7);box-shadow:0 3px 0 #9fbcea,0 0 0 2px #4a87e6}
-.mc.E{background:linear-gradient(180deg,#f1e7fd,#dccbf7);box-shadow:0 3px 0 #bf9fea,0 0 0 2px #9a5ce6}
-.mc.SSR{background:linear-gradient(135deg,#fff3c4,#e8b84a 35%,#fff1b0 55%,#d39a1f 80%,#ffe08a);box-shadow:0 3px 0 #b8791a,0 0 0 2px #e0a630,0 0 16px rgba(224,166,48,.45)}
-.mc.UR{background:linear-gradient(135deg,#ffb3cf,#ffe3a0,#b9f2c0,#b3e4ff,#dcc6ff,#ffb3cf);background-size:300% 300%;animation:holo2 6s linear infinite;box-shadow:0 3px 0 #d9a8c8,0 0 0 2px #ff4f8b,0 0 22px rgba(255,79,139,.45)}
+.mc.R{background:linear-gradient(180deg,#e3edfd,#cbdcf7);box-shadow:0 3px 0 #8fb0e6,0 0 0 2px #4a87e6,0 6px 14px rgba(63,127,224,.18)}
+.mc.E{background:linear-gradient(180deg,#f1e7fd,#dccbf7);box-shadow:0 3px 0 #b48ee6,0 0 0 2px #9a5ce6,0 6px 16px rgba(154,92,230,.28)}
+.mc.SSR{background:linear-gradient(135deg,#fff5cc,#e8b84a 35%,#fff3b8 55%,#d39a1f 80%,#ffe08a);box-shadow:0 3px 0 #b8791a,0 0 0 2px #e0a630,0 0 18px rgba(224,166,48,.5)}
+.mc.UR{background:linear-gradient(135deg,#ffb3cf,#ffe3a0,#b9f2c0,#b3e4ff,#dcc6ff,#ffb3cf);background-size:300% 300%;animation:holo2 5s linear infinite;box-shadow:0 3px 0 #d9a8c8,0 0 0 2px #ff4f8b,0 0 24px rgba(255,79,139,.5)}
+.mc.R .holo,.dcard.R .holo{background:linear-gradient(115deg,transparent 34%,rgba(160,210,255,.45) 48%,transparent 62%);background-size:260% 100%;animation:shine 4s ease-in-out infinite}
+.mc.E .holo,.dcard.E .holo{background:linear-gradient(115deg,transparent 30%,rgba(200,150,255,.6) 46%,rgba(255,255,255,.45) 52%,transparent 64%);background-size:260% 100%;animation:shine 3s ease-in-out infinite;mix-blend-mode:screen}
+.mc.SSR .holo,.dcard.SSR .holo{background:linear-gradient(115deg,transparent 28%,rgba(255,245,190,.75) 46%,rgba(255,210,90,.45) 54%,transparent 68%);background-size:260% 100%;animation:shine 2.8s ease-in-out infinite;mix-blend-mode:overlay}
 .mc.lock{filter:grayscale(1);opacity:.5}
 .mc.lock .info small{padding-right:0}
 .mc.mini .info{padding:4px 6px}
@@ -89,13 +92,13 @@
 .tchip.more i{font-style:normal;background:#231d2e;color:#fff;border-radius:9px;padding:0 6px;font-size:11px}
 
 /* ---------- 詳情大卡 ---------- */
-.dcard{position:relative;color:var(--card-ink);border-radius:18px;padding:8px;background:#efe6d2;box-shadow:0 4px 0 #d6cab2,0 18px 40px rgba(60,40,10,.18);transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .2s ease-out;transform-style:preserve-3d}
-.dcard.R{background:linear-gradient(160deg,#e3edfd,#bcd2f5);box-shadow:0 4px 0 #8fb0e6,0 0 0 2px #4a87e6,0 18px 40px rgba(40,80,160,.2)}
-.dcard.E{background:linear-gradient(160deg,#f1e7fd,#d3bdf5);box-shadow:0 4px 0 #b08ee6,0 0 0 2px #9a5ce6,0 18px 40px rgba(100,50,180,.22)}
-.dcard.SSR{background:linear-gradient(135deg,#fff3c4,#e8b84a 30%,#fff1b0 50%,#d39a1f 75%,#ffe08a);box-shadow:0 4px 0 #a86c12,0 0 0 2px #e0a630,0 0 40px rgba(224,166,48,.45),0 18px 40px rgba(120,80,10,.25)}
-.dcard.UR{background:linear-gradient(135deg,#ffb3cf,#ffe3a0,#b9f2c0,#b3e4ff,#dcc6ff,#ffb3cf);background-size:300% 300%;animation:holo2 6s linear infinite;box-shadow:0 4px 0 #c98ab0,0 0 0 2px #ff4f8b,0 0 50px rgba(255,79,139,.45),0 18px 40px rgba(120,40,90,.25)}
-.dcard .glare{position:absolute;inset:0;border-radius:18px;pointer-events:none;background:radial-gradient(circle at var(--mx,50%) var(--my,30%),rgba(255,255,255,.45),transparent 45%);mix-blend-mode:soft-light;z-index:5}
-.dart{position:relative;border:3px solid #1d1a24;border-radius:12px;overflow:hidden}
+.dcard{position:relative;color:var(--card-ink);border-radius:18px;padding:8px;background:#efe6d2;box-shadow:0 4px 0 #d6cab2,0 18px 40px rgba(60,40,10,.18);transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .2s ease-out;transform-style:preserve-3d;will-change:transform}
+.dcard.R{background:linear-gradient(160deg,#e3edfd,#bcd2f5);box-shadow:0 4px 0 #8fb0e6,0 0 0 2px #4a87e6,0 18px 40px rgba(40,80,160,.25)}
+.dcard.E{background:linear-gradient(160deg,#f1e7fd,#d3bdf5);box-shadow:0 4px 0 #b08ee6,0 0 0 2px #9a5ce6,0 0 32px rgba(154,92,230,.35),0 18px 40px rgba(100,50,180,.25)}
+.dcard.SSR{background:linear-gradient(135deg,#fff3c4,#e8b84a 30%,#fff1b0 50%,#d39a1f 75%,#ffe08a);box-shadow:0 4px 0 #a86c12,0 0 0 2px #e0a630,0 0 42px rgba(224,166,48,.5),0 18px 40px rgba(120,80,10,.25)}
+.dcard.UR{background:linear-gradient(135deg,#ffb3cf,#ffe3a0,#b9f2c0,#b3e4ff,#dcc6ff,#ffb3cf);background-size:300% 300%;animation:holo2 5s linear infinite;box-shadow:0 4px 0 #c98ab0,0 0 0 2px #ff4f8b,0 0 54px rgba(255,79,139,.5),0 18px 40px rgba(120,40,90,.25)}
+.dcard .glare{position:absolute;inset:0;border-radius:18px;pointer-events:none;background:radial-gradient(circle at var(--mx,50%) var(--my,30%),rgba(255,255,255,.58),transparent 48%);mix-blend-mode:soft-light;z-index:5}
+.dart{position:relative;border:2px solid rgba(29,26,36,.88);border-radius:12px;overflow:hidden}
 .dart canvas{width:100%}
 .dart .no{position:absolute;left:10px;bottom:7px;font-size:10px;color:#fff;font-weight:800;letter-spacing:2px;text-shadow:0 1px 0 rgba(0,0,0,.7);font-family:ui-monospace,Menlo,monospace}
 .dbody{margin-top:7px;border:3px solid #1d1a24;border-radius:12px;padding:14px 16px 16px;position:relative;
