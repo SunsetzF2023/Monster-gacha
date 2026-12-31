@@ -289,7 +289,7 @@ export function arMeCard(rank, me, label, extra){
   try{ if(typeof recordArRank === "function") recordArRank(rank); }catch(e){}
   const local = !(arUseCloud() && ARX.me), n = local ? arLocal().n : (ARX.me.today || 0);
   $("ar-me").innerHTML = `<div class="ar-rk"><small>${label}</small><b>第 ${arFmt(rank)} 名</b></div><div class="grow"><b>${arEsc(me.name)}</b>${arBadgeFor(rank, arTitleIdOf(me))}${typeof showTitles === "function" ? '<button class="ar-ttl-btn" type="button" id="ar-ttl">稱號 ›</button>' : ""}
-    <small class="muted">積分 <b>${arFmt(me.points)}</b> · 費用 <b>${arFmt(me.cards ? me.cards.reduce((s, c) => s + (info(c).hs ? info(c).hs.cost : 1), 0) : 0)}/15</b> · 今天計分 ${n} / ${AR_DAY}${local ? " · 本機" : ""}</small>${extra || ""}</div>`;
+    <small class="muted">積分 <b>${arFmt(me.points)}</b> · 戰力 <b>${arFmt(me.power)}</b> · 今天計分 ${n} / ${AR_DAY}${local ? " · 本機" : ""}</small>${extra || ""}</div>`;
   const tb = $("ar-ttl"); if(tb) tb.addEventListener("click", () => showTitles());
 }
 export function arRow(r, o){

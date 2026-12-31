@@ -1,5 +1,5 @@
 import { S, save } from "../core/state.js";
-import { HS_KW_META, info } from "../core/stats.js";
+import { info } from "../core/stats.js";
 import { $, esc, hnum, rng, toast, today } from "../core/util.js";
 import { M, MI, ORDER, ce, rIdx, sceneOf } from "../core/catalog.js";
 import { addPacksTo, cardFrom, rwText } from "../core/gacha.js";
@@ -40,21 +40,9 @@ export function btFloorReward(f){
 
 /* ---------- 隊伍 ---------- */
 export const btHooks = { onView:[], onReward:[], onPre:[], onClose:[], onFight:[], teamOverride:null, unitEl:null, setHp:null, play:null };
-export const BT_COST_CAP = 15;
 export function teamCards(){ if(btHooks.teamOverride){ const r = btHooks.teamOverride(); if(r) return r; } return (S.team || []).map(u => S.cards.find(c => c.u === u)).filter(Boolean); }
 export function teamPower(cards){ return cards.reduce((a, c) => a + info(c).pw, 0); }
-export function teamCost(cards){ return cards.reduce((a, c) => a + (info(c).hs ? info(c).hs.cost : 1), 0); }
-export function bestTeam(){
-  const sorted = [...S.cards].sort((a, b) => info(b).pw - info(a).pw);
-  const picked = []; let cost = 0;
-  for(const c of sorted){
-    const cc = info(c).hs.cost;
-    if(picked.length < 3 && cost + cc <= BT_COST_CAP){ picked.push(c); cost += cc; }
-    if(picked.length === 3) break;
-  }
-  if(!picked.length && sorted.length) return [...S.cards].sort((a, b) => info(a).hs.cost - info(b).hs.cost).slice(0, 3);
-  return picked;
-}
+export function bestTeam(){ return [...S.cards].sort((a, b) => info(b).pw - info(a).pw).slice(0, 3); }
 export function btEnsureTeam(){ let t = teamCards(); if(!t.length && S.cards.length){ S.team = bestTeam().map(c => c.u); save(); t = teamCards(); } return t; }
 
 /* 怪物塔每層的敵人（固定） */
@@ -127,7 +115,7 @@ export function btHub(b){
     <div class="panel bt-how"><b>怎麼打</b><p class="muted">雙方 3 張卡自動輪流出手，速度快的先動；每出手 3 次放一次必殺。<br>屬性相剋：<span style="color:#e0533c">力</span>克<span style="color:#3fae6a">敏</span>、<span style="color:#3fae6a">敏</span>克<span style="color:#9a5ce6">智</span>、<span style="color:#9a5ce6">智</span>克<span style="color:#e0533c">力</span>。卡片是哪一系，看它最高的是攻擊、速度還是魔力。<br>天賦越好，整張卡都會更強；吸血、再生、不死、劇毒、瞬移……這些天賦也會真的生效。</p></div>`;
   const box = $("bt-myteam");
   if(!t.length) box.innerHTML = `<p class="muted" style="padding:14px 0;text-align:center">你還沒有卡片，先去開幾包再來吧</p>`;
-  else { box.appendChild(btCardRow(t)); $("bt-pw").textContent = ` · 戰力 ${teamPower(t)} · 💎 ${teamCost(t)}/${BT_COST_CAP}`; }
+  else { box.appendChild(btCardRow(t)); $("bt-pw").textContent = ` · 戰力 ${teamPower(t)}`; }
   $("bt-team").addEventListener("click", () => btView("team"));
   $("bt-m1").addEventListener("click", () => btView("friends"));
   $("bt-m2").addEventListener("click", () => btView("tower"));
@@ -137,26 +125,23 @@ export function btHub(b){
 /* ---------- 配將 ---------- */
 export function btTeamView(b){
   let sel = teamCards().map(c => c.u), sort = "pow", lim = 60;
-  b.innerHTML = `<p class="muted">選 1~3 張卡，總費用上限 <b>${BT_COST_CAP} 💎</b>。這支隊伍就是你的「防守隊」，好友挑戰你時打的就是它。</p>
-    <div class="panel" style="margin:10px 0"><div id="tm-slots" class="grid g3"></div>
-      <div class="goal" style="margin-top:10px">隊伍費用<span id="tm-cost" style="font-size:16px"></span></div>
-      <div class="goal" style="margin-top:4px">隊伍戰力<span id="tm-pw" style="color:var(--gold);font-size:16px"></span></div>
+  b.innerHTML = `<p class="muted">選 1~3 張卡。這支隊伍就是你的「防守隊」，好友挑戰你時打的就是它。</p>
+    <div class="panel" style="margin:10px 0"><div id="tm-slots" class="grid g3"></div><div class="goal" style="margin-top:10px">隊伍戰力<span id="tm-pw" style="color:var(--gold);font-size:16px"></span></div>
       <div class="acts"><button class="obtn" type="button" id="tm-auto">一鍵最強</button><button class="pbtn gold" type="button" id="tm-save">儲存</button></div></div>
-    <div class="seg" id="tm-seg" style="margin-bottom:10px"><button type="button" data-v="pow" class="on">戰力</button><button type="button" data-v="cost">費用</button><button type="button" data-v="rar">稀有度</button><button type="button" data-v="new">最新</button></div>
+    <div class="seg" id="tm-seg" style="margin-bottom:10px"><button type="button" data-v="pow" class="on">戰力</button><button type="button" data-v="rar">稀有度</button><button type="button" data-v="new">最新</button></div>
     <div class="grid g3" id="tm-list"></div><button class="obtn more" type="button" id="tm-more">載入更多</button>`;
   const draw = () => {
-    const cards = sel.map(u => S.cards.find(c => c.u === u)).filter(Boolean), curCost = teamCost(cards);
+    const cards = sel.map(u => S.cards.find(c => c.u === u)).filter(Boolean);
     $("tm-slots").innerHTML = ""; cards.forEach(c => $("tm-slots").appendChild(cardEl(c, { mini:1, onClick:() => { sel = sel.filter(x => x !== c.u); draw(); } })));
     for(let i = cards.length; i < 3; i++) $("tm-slots").insertAdjacentHTML("beforeend", `<div class="bt-empty">空位</div>`);
-    const costEl = $("tm-cost"); costEl.textContent = `💎 ${curCost} / ${BT_COST_CAP}`; costEl.style.color = curCost > BT_COST_CAP ? "#ff5c5c" : "#6ec8ff";
     $("tm-pw").textContent = teamPower(cards);
-    const list = [...S.cards].sort(sort === "rar" ? (a, c) => rIdx(ce(c).r) - rIdx(ce(a).r) || info(c).pw - info(a).pw : sort === "cost" ? (a, c) => info(a).hs.cost - info(c).hs.cost || info(c).pw - info(a).pw : sort === "new" ? (a, c) => c.u - a.u : (a, c) => info(c).pw - info(a).pw);
-    $("tm-list").innerHTML = ""; list.slice(0, lim).forEach(c => { const el = cardEl(c, { mini:1, onClick:() => { if(sel.includes(c.u)) sel = sel.filter(x => x !== c.u); else if(sel.length >= 3) toast("最多 3 張，先點上面的卡取消一張"); else if(curCost + info(c).hs.cost > BT_COST_CAP) toast(`超出費用上限 ${BT_COST_CAP} 💎（目前 ${curCost} + ${info(c).hs.cost}）`); else sel.push(c.u); draw(); } }); if(sel.includes(c.u)) el.classList.add("picked"); $("tm-list").appendChild(el); });
+    const list = [...S.cards].sort(sort === "rar" ? (a, c) => rIdx(ce(c).r) - rIdx(ce(a).r) || info(c).pw - info(a).pw : sort === "new" ? (a, c) => c.u - a.u : (a, c) => info(c).pw - info(a).pw);
+    $("tm-list").innerHTML = ""; list.slice(0, lim).forEach(c => { const el = cardEl(c, { mini:1, onClick:() => { if(sel.includes(c.u)) sel = sel.filter(x => x !== c.u); else if(sel.length < 3) sel.push(c.u); else toast("最多 3 張，先點上面的卡取消一張"); draw(); } }); if(sel.includes(c.u)) el.classList.add("picked"); $("tm-list").appendChild(el); });
     $("tm-more").style.display = list.length > lim ? "block" : "none";
     if(!S.cards.length) $("tm-list").innerHTML = `<div class="empty">還沒有卡片</div>`;
   };
   $("tm-auto").addEventListener("click", () => { sel = bestTeam().map(c => c.u); draw(); });
-  $("tm-save").addEventListener("click", () => { if(!sel.length){ toast("至少要選 1 張卡"); return; } const cards = sel.map(u => S.cards.find(c => c.u === u)).filter(Boolean); if(teamCost(cards) > BT_COST_CAP){ toast(`隊伍總費用不能超過 ${BT_COST_CAP} 💎`); return; } S.team = sel.slice(0, 3); save(); SFX.coin(); toast("防守隊已儲存"); btView("hub"); });
+  $("tm-save").addEventListener("click", () => { if(!sel.length){ toast("至少要選 1 張卡"); return; } S.team = sel.slice(0, 3); save(); SFX.coin(); toast("防守隊已儲存"); btView("hub"); });
   $("tm-more").addEventListener("click", () => { lim += 60; draw(); });
   $("tm-seg").querySelectorAll("button").forEach(x => x.addEventListener("click", () => { sort = x.dataset.v; $("tm-seg").querySelectorAll("button").forEach(y => y.classList.toggle("on", y === x)); draw(); }));
   draw();
@@ -223,8 +208,7 @@ export function btPre(b, o){
 /* ---------- 戰鬥回放 ---------- */
 export function _btUnitEl(u, side){
   const d = document.createElement("div"); d.className = "bt-u " + side; d.dataset.id = u.id;
-  const kws = ((u.hs && u.hs.keywords) || []).map(k => `<span class="sty" style="background:rgba(30,20,55,.82);border:1px solid rgba(255,255,255,.22)" title="${k}">${(HS_KW_META[k] && HS_KW_META[k].ic) || ""}${k}</span>`).join("");
-  d.innerHTML = `<div class="bt-fl"></div><div class="bt-spr"></div><div class="bt-nm">${esc(u.name)}</div><div class="bt-hpb"><i></i></div><div class="bt-ap"></div><div class="bt-tags"><span class="rbadge ${u.r}">${u.r}</span><span class="sty" style="background:${BT_STYLE[u.style].c}">${BT_STYLE[u.style].n}</span>${kws}</div>`;
+  d.innerHTML = `<div class="bt-fl"></div><div class="bt-spr"></div><div class="bt-nm">${esc(u.name)}</div><div class="bt-hpb"><i></i></div><div class="bt-ap"></div><div class="bt-tags"><span class="rbadge ${u.r}">${u.r}</span><span class="sty" style="background:${BT_STYLE[u.style].c}">${BT_STYLE[u.style].n}</span></div>`;
   const cv = entryCanvas(u.e); d.querySelector(".bt-spr").appendChild(cv); return d;
 }
 export function btUnitEl(u, side){ return btHooks.unitEl ? btHooks.unitEl(u, side, _btUnitEl) : _btUnitEl(u, side); }

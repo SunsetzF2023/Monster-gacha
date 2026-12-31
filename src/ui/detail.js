@@ -1,6 +1,6 @@
 import { S } from "../core/state.js";
 import { RCOL, ce, entryName, kindOf, ownedEntries, place, rIdx } from "../core/catalog.js";
-import { FRAC, HS_KW_META, POPTXT, TRAIT_TL, fmtAge, fmtLeft, fmtSize, info, rankFrom, statTier, topLog } from "../core/stats.js";
+import { FRAC, POPTXT, TRAIT_TL, fmtAge, fmtLeft, fmtSize, info, rankFrom, statTier, topLog } from "../core/stats.js";
 import { $, esc, fmt, toast } from "../core/util.js";
 import { IC, openSheet, sheetHd, smeltCards, toggleFav, vanishCards } from "./components.js";
 import { fateBanner, fateSheet, shareFate } from "./fate.js";
@@ -30,12 +30,6 @@ export function showDetail(card, o = {}){
     <div class="dart" id="dt-art"></div>
     <div class="dbody">
       <div class="dname"><span class="rbadge ${e.r}">${e.r}</span><b>${esc(entryName(e))}</b><em class="pw">${I.pw}</em></div>
-      <div class="hs-bar">
-        <span class="hs-pill cost">💎 ${I.hs.cost} 費</span>
-        <span class="hs-pill atk">⚔️ ${I.hs.atk} 攻</span>
-        <span class="hs-pill hp">❤️ ${I.hs.hp} 血</span>
-        ${(I.hs.keywords || []).map(k => `<span class="hs-pill kw" title="${esc((HS_KW_META[k] && HS_KW_META[k].desc) || "")}">${(HS_KW_META[k] && HS_KW_META[k].ic) || ""} ${esc(k)}</span>`).join("")}
-      </div>
       <div class="dmeta">戰力構成：物種基礎 ${I.breakdown.base} ${I.breakdown.variant >= 0 ? "+" : ""}${I.breakdown.variant} 形態 ${I.breakdown.iv >= 0 ? "+" : ""}${I.breakdown.iv} 個體值(IV) + ${I.breakdown.talent} 天賦</div>
       <div class="dmeta">《${esc(m.g)}》· 出沒於${esc(place(m))} · ${kindOf(m)} · ${v.label}形態<br>${I.sex} · 性格${I.pers} · 身長 ${fmtSize(I.size)}</div>
       ${o.ro ? "" : `<button class="formbtn" type="button" id="dt-forms">形態收集 ${got} / ${m.forms.length} ›</button>`}

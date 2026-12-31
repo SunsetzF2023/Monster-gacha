@@ -24,12 +24,10 @@ export const canUse = (u, e) => u.alive && e.left > 0 && u.ap >= e.sk.cost;
 export function btStyle(st){ const a = st[1], s = st[5], m = st[3]; return a >= s && a >= m ? "atk" : s >= m ? "spd" : "mag"; }
 export function btUnit(card, side, i, scale){
   const I = info(card), e = ce(card), names = new Set(I.traits.map(t => TRAITS[t.t][0]));
-  const kw = new Set((I.hs && I.hs.keywords) || []);
   const mult = (1 + I.talent / 255 * .35) * (scale || 1), g = names.has("創世") ? 1.1 : 1, st = I.st.map(v => v * g);
   const hp = Math.round((120 + st[0] * 2.5) * mult);
   return { id:side + i, side, i, card, e, name:entryName(e), r:e.r, style:btStyle(st), hp, max:hp,
-    atk:st[1] * mult, def:st[2], mag:st[3] * mult, luck:st[4], spd:st[5] * (kw.has("突襲") ? 1.25 : 1), n:names, pw:I.pw, hs:I.hs, kw,
-    taunt:kw.has("嘲諷"), divine:kw.has("聖盾"), rush:kw.has("突襲"), drDone:false,
+    atk:st[1] * mult, def:st[2], mag:st[3] * mult, luck:st[4], spd:st[5], n:names, pw:I.pw,
     skills:skillsOf(card).map(sk => ({ sk, left:sk.uses })), ap:BT_AP_START,
     alive:true, stun:0, dots:[], buffs:[], shield:0, sr:0, dodge:names.has("隱身") ? 1 : 0, revived:false };
 }
@@ -41,7 +39,7 @@ export function btBattle(cardsA, cardsB, seed, opt = {}){
   const foesOf = u => alive(u.side === "A" ? "B" : "A"), alliesOf = u => alive(u.side);
   let round = 0;
   [A, Bs].forEach(side => { if(side.some(u => u.n.has("群體指揮"))) side.forEach(u => { u.atk *= 1.08; u.mag *= 1.08; }); });   // 光環
-  const init = all.map(u => ({ id:u.id, side:u.side, name:u.name, e:u.e, r:u.r, style:u.style, hp:u.hp, max:u.max, pw:u.pw, hs:u.hs,
+  const init = all.map(u => ({ id:u.id, side:u.side, name:u.name, e:u.e, r:u.r, style:u.style, hp:u.hp, max:u.max, pw:u.pw,
     ap:u.ap, sk:u.skills.map(x => ({ id:x.sk.id, n:x.sk.n, cost:x.sk.cost, ult:x.sk.ult ? 1 : 0 })) }));
 
   /* 屬性（含增益／減益） */
@@ -50,17 +48,8 @@ export function btBattle(cardsA, cardsB, seed, opt = {}){
   const advOf = (u, t) => BT_BEATS[u.style] === t.style ? 1 : BT_BEATS[t.style] === u.style ? -1 : 0;
 
   function kill(t){
-    if(t.n.has("不死") && !t.revived){ t.revived = true; t.hp = Math.round(t.max * .35); ev.push({ k:"revive", t:t.id, hp:t.hp }); return; }
-    t.alive = false; t.shield = 0; t.divine = false; ev.push({ k:"dead", t:t.id });
-    if(t.kw.has("亡語") && !t.drDone){
-      t.drDone = true;
-      const foes = foesOf(t);
-      if(foes.length){
-        const ft = foes[Math.floor(R() * foes.length)];
-        ev.push({ k:"use", u:t.id, id:"sp_mag", n:"亡語衝擊", ult:0, basic:0, cost:0, ap:t.ap, left:0 });
-        hit(t, ft, { k:"dmg", p:.85, st:"mag" }, true);
-      }
-    }
+    if(t.n.has("不死") && !t.revived){ t.revived = true; t.hp = Math.round(t.max * .35); ev.push({ k:"revive", t:t.id, hp:t.hp }); }
+    else { t.alive = false; t.shield = 0; ev.push({ k:"dead", t:t.id }); }
   }
   function addBuff(t, s, p, r){
     t.buffs = t.buffs.filter(b => !(b.s === s && Math.sign(b.p) === Math.sign(p)));   // 同種效果不疊加，只刷新
@@ -77,34 +66,32 @@ export function btBattle(cardsA, cardsB, seed, opt = {}){
     if(t.dodge > 0){ t.dodge--; ev.push({ k:"hit", u:u.id, t:t.id, dodge:1 }); return; }
     const dodgeP = Math.min(.45, stat(t, "luck") / 1200 + (t.n.has("瞬移") ? .15 : 0) + (t.n.has("飛行") ? .08 : 0));
     if(R() < dodgeP){ ev.push({ k:"hit", u:u.id, t:t.id, dodge:1 }); return; }
-    if(t.divine){ t.divine = false; ev.push({ k:"hit", u:u.id, t:t.id, d:0, ab:1, divine:1, hp:t.hp }); return; }
     const phys = (fx.st || "atk") === "atk", adv = advOf(u, t);
     const crit = fx.crit || R() < Math.min(.45, .05 + stat(u, "luck") / 700 + (u.n.has("億中無一") ? .15 : 0));
     const dfac = 100 / (100 + stat(t, "def") * (phys ? .7 : .35) * (1 - (fx.pierce || 0)));
-    const rushMul = u.rush ? (u.rush = false, 1.2) : 1;
-    let d = stat(u, phys ? "atk" : "mag") * fx.p * rushMul * rage(u) * (!phys && u.n.has("元素操控") ? 1.2 : 1) * dfac * (adv > 0 ? 1.2 : adv < 0 ? .85 : 1) * (crit ? 1.6 : 1) * (t.n.has("鋼鐵皮膚") ? .85 : 1) * (.92 + R() * .16);
+    let d = stat(u, phys ? "atk" : "mag") * fx.p * rage(u) * (!phys && u.n.has("元素操控") ? 1.2 : 1) * dfac * (adv > 0 ? 1.2 : adv < 0 ? .85 : 1) * (crit ? 1.6 : 1) * (t.n.has("鋼鐵皮膚") ? .85 : 1) * (.92 + R() * .16);
     d = Math.max(1, Math.round(d));
     let ab = 0; if(t.shield > 0){ ab = Math.min(t.shield, d); t.shield -= ab; d -= ab; }
     t.hp = Math.max(0, t.hp - d);
     ev.push({ k:"hit", u:u.id, t:t.id, d, ab, crit:crit ? 1 : 0, skill:fromSkill ? 1 : 0, adv, hp:t.hp });
-    const dr = (fx.drain || 0) + (u.n.has("吸血") ? .2 : 0) + (u.kw.has("吸血") ? .15 : 0);
+    const dr = (fx.drain || 0) + (u.n.has("吸血") ? .2 : 0);
     if(dr && d > 0){ const h = Math.min(u.max - u.hp, Math.round(d * dr)); if(h > 0){ u.hp += h; ev.push({ k:"heal", t:u.id, h, hp:u.hp }); } }
     if(t.hp > 0){
       if(u.n.has("冰凍吐息") && R() < .25){ t.stun = Math.max(t.stun, 1); ev.push({ k:"status", t:t.id, s:"stun" }); }
-      if(u.n.has("劇毒") || u.kw.has("劇毒")) addDot(t, "poison", .04, 3);
+      if(u.n.has("劇毒")) addDot(t, "poison", .04, 3);
     } else kill(t);
   }
 
   /* 一個技能的目標 */
   function targetsOf(u, sk, pick){
-    const foes = foesOf(u), allies = alliesOf(u), taunts = foes.filter(f => f.taunt), pool = taunts.length ? taunts : foes;
+    const foes = foesOf(u), allies = alliesOf(u);
     switch(sk.tgt){
       case "foes": return foes;
       case "self": return [u];
       case "allies": return allies;
       case "ally": return [allies.slice().sort((a, b) => a.hp / a.max - b.hp / b.max)[0]];
-      case "foeLow": return [pick && pool.includes(pick) ? pick : pool.slice().sort((a, b) => a.hp / a.max - b.hp / b.max)[0]];
-      default: return [pick && pool.includes(pick) ? pick : pool[0]];
+      case "foeLow": return [pick && foes.includes(pick) ? pick : foes.slice().sort((a, b) => a.hp / a.max - b.hp / b.max)[0]];
+      default: return [pick && foes.includes(pick) ? pick : foes[0]];
     }
   }
   function perform(u, ent, pick){
@@ -129,7 +116,6 @@ export function btBattle(cardsA, cardsB, seed, opt = {}){
         }
       }
     }
-    if(sk.basic && u.alive && u.kw.has("風怒") && tg[0] && tg[0].alive) hit(u, tg[0], { k:"dmg", p:.65 }, false);
   }
 
   /* ---------- AI：自動選技能 ---------- */
@@ -143,9 +129,9 @@ export function btBattle(cardsA, cardsB, seed, opt = {}){
     for(const ent of u.skills){
       const sk = ent.sk; if(ent === basic || !canUse(u, ent)) continue;
       let pick = null, sc = 0, kills = false;
-      if(sk.tgt === "foe"){   // 挑最合適的目標：若有嘲諷則優先打嘲諷
-        const dm = sk.fx.find(f => f.k === "dmg"), taunts = foes.filter(f => f.taunt), pool = taunts.length ? taunts : foes;
-        pick = pool.slice().sort((a, b) => { const ka = dm && est(u, a, dm) >= a.hp + a.shield ? 0 : 1, kb = dm && est(u, b, dm) >= b.hp + b.shield ? 0 : 1; return ka - kb || a.hp / a.max - b.hp / b.max; })[0];
+      if(sk.tgt === "foe"){   // 挑最合適的目標：打得死的先，其次血比例最低
+        const dm = sk.fx.find(f => f.k === "dmg");
+        pick = foes.slice().sort((a, b) => { const ka = dm && est(u, a, dm) >= a.hp + a.shield ? 0 : 1, kb = dm && est(u, b, dm) >= b.hp + b.shield ? 0 : 1; return ka - kb || a.hp / a.max - b.hp / b.max; })[0];
       }
       const tg = targetsOf(u, sk, pick);
       for(const fx of sk.fx){
@@ -188,17 +174,6 @@ export function btBattle(cardsA, cardsB, seed, opt = {}){
 
   /* ---------- 回合流程（輪到玩家時會暫停） ---------- */
   function* run(){
-    all.forEach(u => {
-      if(u.divine) ev.push({ k:"shield", t:u.id, v:1 });
-      if(u.kw.has("戰吼") && u.alive){
-        const foes = foesOf(u);
-        if(foes.length){
-          const ft = foes[Math.floor(R() * foes.length)];
-          ev.push({ k:"use", u:u.id, id:"sp_mag", n:"戰吼衝擊", ult:0, basic:0, cost:0, ap:u.ap, left:0 });
-          hit(u, ft, { k:"dmg", p:.65, st:"mag" }, true);
-        }
-      }
-    });
     while(round < BT_MAX_ROUNDS && alive("A").length && alive("B").length){
       round++; ev.push({ k:"round", n:round });
       const order = all.filter(u => u.alive).sort((x, y) => (y.n.has("時間感知") - x.n.has("時間感知")) || (stat(y, "spd") + R() * 6) - (stat(x, "spd") + R() * 6));
